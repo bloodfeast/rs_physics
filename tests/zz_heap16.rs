@@ -43,6 +43,11 @@ fn stat(v: &[f64]) -> (f64, f64, f64) {
     let at = |q: f64| s[((s.len() as f64 - 1.0) * q).round() as usize];
     (at(0.5), at(0.9), s[s.len() - 1])
 }
+/// Per step: (step, ms of s.step alone, allocations in it, heap stats, max joint gap,
+/// median joint gap, max rig-rig depth).
+type Rec = (usize, f64, usize, ZzHeapStats, f64, f64, f64);
+type Field<'a> = (&'a str, &'a dyn Fn(&Rec) -> f64);
+
 const DT: f64 = 1.0 / 60.0;
 const G: (f64, f64, f64) = (0.0, -9.80665, 0.0);
 const BONES: [&str; 17] = [
@@ -196,7 +201,7 @@ fn h16_trace() {
         let mut tail_ke: Vec<f64> = Vec::new();
         // Per step from step 61: (step, ms of s.step alone, allocations in it, heap stats,
         // max joint gap, median joint gap, max rig-rig depth).
-        let mut rec: Vec<(usize, f64, usize, ZzHeapStats, f64, f64, f64)> = Vec::new();
+        let mut rec: Vec<Rec> = Vec::new();
         for step in 1..=steps {
             let a0 = ALLOCS.load(AtOrd::Relaxed);
             let t0 = Instant::now();
@@ -272,7 +277,7 @@ fn h16_trace() {
         let last_step = rec.last().map(|r| r.0).unwrap_or(0);
         for (label, lo, hi) in [("61-600", 61, 600), ("61-end", 61, usize::MAX)] {
             let w: Vec<_> = rec.iter().filter(|r| r.0 >= lo && r.0 <= hi).collect();
-            let col = |f: &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64| stat(&w.iter().map(|r| f(r)).collect::<Vec<_>>());
+            let col = |f: &dyn Fn(&Rec) -> f64| stat(&w.iter().map(|r| f(r)).collect::<Vec<_>>());
             let (m, p90, mx) = col(&|r| r.1);
             println!("TIME draw {draw} steps {label} (to {last_step}) step ms median {m:.3} p90 {p90:.3} max {mx:.3}");
             let ms = |x: f64| x * 1e3;
@@ -295,8 +300,8 @@ fn h16_trace() {
             println!("ALLOC draw {draw} steps {label} allocations per step median {am} p90 {ap} max {ax} total {atot}");
         }
         let w: Vec<_> = rec.iter().collect();
-        let col = |f: &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64| stat(&w.iter().map(|r| f(r)).collect::<Vec<_>>());
-        let fields: [(&str, &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64); 17] = [
+        let col = |f: &dyn Fn(&Rec) -> f64| stat(&w.iter().map(|r| f(r)).collect::<Vec<_>>());
+        let fields: [Field; 17] = [
             ("rows", &|r| r.3.rows as f64),
             ("joint_pos", &|r| r.3.rows_joint as f64),
             ("hinge_align", &|r| r.3.rows_hinge as f64),
@@ -326,7 +331,7 @@ fn h16_trace() {
         let maxr = w.iter().map(|r| r.3.max_rounds).max().unwrap_or(0);
         println!("ACTIVESET draw {draw} solves needing more than one round {multi} of {solves}, max rounds {maxr}");
         let t: Vec<_> = rec.iter().filter(|r| r.0 + tail > last_step).collect();
-        let tcol = |f: &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64| stat(&t.iter().map(|r| f(r)).collect::<Vec<_>>());
+        let tcol = |f: &dyn Fn(&Rec) -> f64| stat(&t.iter().map(|r| f(r)).collect::<Vec<_>>());
         let (gm, _, gx) = tcol(&|r| r.4 * 1e3);
         let (gmm, _, _) = tcol(&|r| r.5 * 1e3);
         let (dm, _, dx) = tcol(&|r| r.6 * 1e3);

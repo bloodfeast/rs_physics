@@ -425,9 +425,8 @@ impl Sparse {
                 let i = self.ai[p] as usize;
                 self.ax[p] = entry(&rows[self.perm[i] as usize], rk);
             }
-            if self.active[self.perm[k] as usize] {
-                largest = largest.max(self.ax[self.ap[k + 1] as usize - 1]);
-            }
+            // Over every row, as the dense block takes it.
+            largest = largest.max(self.ax[self.ap[k + 1] as usize - 1]);
         }
         largest
     }
@@ -435,12 +434,25 @@ impl Sparse {
     /// Up-looking numeric Cholesky of the permuted `A` over the active rows; an inactive
     /// row or a pivot at or under `tiny` is dropped (its row and column of `L` zero, unit
     /// diagonal).
-    fn factor(&mut self, tiny: f64) {
+    ///
+    /// Rows before `from` are kept as they are: row `k` of an up-looking factor reads only
+    /// rows before it, so a refactor after the active set drops a row starts at that row
+    /// and computes exactly what a whole refactor would.
+    fn factor(&mut self, tiny: f64, from: usize) {
         let n = self.n;
-        for k in 0..n {
-            self.lc[k] = self.lp[k];
+        for i in 0..n {
+            if i >= from {
+                self.lc[i] = self.lp[i];
+            } else {
+                // Column i keeps its diagonal and its entries in rows before `from`.
+                let mut c = self.lc[i] as usize;
+                while c > self.lp[i] as usize + 1 && self.li[c - 1] as usize >= from {
+                    c -= 1;
+                }
+                self.lc[i] = c as u32;
+            }
         }
-        for k in 0..n {
+        for k in from..n {
             let top = self.ereach(k);
             let live = self.active[self.perm[k] as usize];
             let mut d = 0.0;
@@ -599,10 +611,11 @@ impl Heap {
         let tiny = largest * f64::EPSILON * n as f64;
         s.rhs.clear();
         s.rhs.resize(n, 0.0);
+        let mut from = 0;
         for _ in 0..=n {
             stats.rounds += 1;
             let t = clock(timed);
-            s.factor(tiny);
+            s.factor(tiny, from);
             stats.factor_s += lap(t);
             let t = clock(timed);
             for k in 0..n {
@@ -622,7 +635,10 @@ impl Heap {
                 }
             }
             match worst {
-                Some(i) => s.active[i] = false,
+                Some(i) => {
+                    s.active[i] = false;
+                    from = s.iperm[i] as usize;
+                }
                 None => break,
             }
         }

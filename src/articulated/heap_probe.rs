@@ -392,9 +392,7 @@ impl Skeleton {
                     matrix[i * n + j] = v;
                     matrix[j * n + i] = v;
                 }
-                if active[i] {
-                    largest = largest.max(matrix[i * n + i]);
-                }
+                largest = largest.max(matrix[i * n + i]);
             }
             let tiny = largest * f64::EPSILON * n as f64;
             let (mut factor, mut kept) = (Vec::new(), Vec::new());

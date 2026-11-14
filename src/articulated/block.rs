@@ -314,8 +314,10 @@ mod tests {
         let x = (1.0, 0.0, 0.0);
         let y = (0.0, 1.0, 0.0);
         let rows = [linear(0, 1, x, false), linear(1, 2, y, false), linear(2, 0, (0.6, 0.8, 0.0), true)];
-        let total = [0.01, -0.02, 0.004];
-        let moving = [0.01, -0.02, 0.001];
+        // The contact row must push for the whole of it (a pull would be released and the
+        // sum would not satisfy it): at 0.004 it pulls, at 0.01 it pushes.
+        let total = [0.01, -0.02, 0.01];
+        let moving = [0.01, -0.02, 0.007];
         let free = [0.0, 0.0, 0.003];
         let mut scratch = Scratch::default();
         let (mut lm, mut lf) = (Vec::new(), Vec::new());
