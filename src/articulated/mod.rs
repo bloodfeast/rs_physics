@@ -2105,8 +2105,13 @@ use rayon::prelude::*;
 
 use crate::models::Quaternion;
 
+#[allow(dead_code)]
+mod block;
 mod broadphase;
 mod contacts;
+mod heap_probe;
+mod heap_solve;
+pub use heap_probe::ZzHeapStats;
 mod crew;
 mod field;
 pub use field::Field;
@@ -3117,6 +3122,9 @@ pub struct Skeleton {
     background: BitSet,
     background_iterations: usize,
     any_background: bool,
+    /// PROBE (RAGDOLL heap-solve cost probe): the coupled heap solve's state, off unless
+    /// `SCRATCH_HEAP` is set. See [`heap_probe`].
+    heap_probe: heap_probe::HeapProbe,
 }
 
 impl Default for Skeleton {
@@ -3218,6 +3226,7 @@ impl Default for Skeleton {
             background: BitSet::default(),
             background_iterations: 1,
             any_background: false,
+            heap_probe: heap_probe::HeapProbe::default(),
         }
     }
 }
@@ -4927,6 +4936,8 @@ impl Skeleton {
         // they name, so the choice is one branch a pass rather than a test per
         // constraint. See [`Skeleton::set_background`].
         let background = self.background_iterations.clamp(1, iterations);
+        let heap = heap_probe::knobs().heap;
+        self.heap_probe_begin_step();
         for pass in 0..iterations {
             let which = if self.any_background && pass >= background {
                 Which::Near
@@ -4934,6 +4945,11 @@ impl Skeleton {
                 Which::Full
             };
             self.solve_pass(which, dt);
+            if heap {
+                self.heap_probe_trace(pass, "sweep");
+                self.solve_heap(pass);
+                self.heap_probe_trace(pass, "heap");
+            }
         }
 
         self.read_velocities(dt);

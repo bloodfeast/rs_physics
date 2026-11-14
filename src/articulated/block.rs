@@ -71,7 +71,7 @@ fn dot(a: (f64, f64, f64), b: (f64, f64, f64)) -> f64 {
 
 /// Row `i`'s error change under a unit push of row `j`: the entry `(J M^-1 J^T)_ij`.
 #[inline]
-fn entry(i: &Row, j: &Row) -> f64 {
+pub(super) fn entry(i: &Row, j: &Row) -> f64 {
     let mut sum = 0.0;
     if i.a == j.a {
         sum += dot(i.lin_a, j.dx_a) + dot(i.ang_a, j.dw_a);
@@ -184,7 +184,7 @@ pub(super) fn solve(
 /// Cholesky of the active rows of `matrix`, lower triangle into `factor` (`k x k`, the
 /// rows listed in `kept`). A row whose pivot is below `tiny` depends on rows already kept
 /// and is left out.
-fn factorise(matrix: &[f64], n: usize, active: &[bool], tiny: f64, factor: &mut Vec<f64>, kept: &mut Vec<usize>) {
+pub(super) fn factorise(matrix: &[f64], n: usize, active: &[bool], tiny: f64, factor: &mut Vec<f64>, kept: &mut Vec<usize>) {
     kept.clear();
     factor.clear();
     factor.resize(n * n, 0.0);
@@ -220,7 +220,7 @@ fn factorise(matrix: &[f64], n: usize, active: &[bool], tiny: f64, factor: &mut 
 
 /// Solve `L L^T x = rhs` in place, `L` the first `k` rows of `factor` (stride `n` where
 /// `n * n == factor.len()`).
-fn substitute(factor: &[f64], k: usize, rhs: &mut [f64]) {
+pub(super) fn substitute(factor: &[f64], k: usize, rhs: &mut [f64]) {
     let n = (factor.len() as f64).sqrt() as usize;
     for i in 0..k {
         let mut s = rhs[i];

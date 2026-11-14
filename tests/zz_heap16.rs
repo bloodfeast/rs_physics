@@ -1,11 +1,48 @@
-//! SCRATCH, never committed (RAGDOLL-3E): the heap law's heap of 16, traced per body.
+//! PROBE (ragdoll-heap-probe): the heap law's heap of 16, traced per body, from RAGDOLL-3E
+//! scratch, plus per-step timing of `s.step` alone, a counting allocator, joint gaps,
+//! rig-rig depths and the coupled heap solve's statistics (`SCRATCH_HEAP`).
 //! Env: H16_DRAWS (comma list, default 0), H16_STICK (default 1), H16_STEPS (3600),
 //! H16_EVERY (report period, 300), H16_LANES (0 = default), H16_TAIL (window for reset counts, 600).
-//! The zz:: per-term trace in mod.rs runs on SCRATCH_TRACE with _FROM/_TO/_BODIES.
 
-use rs_physics::articulated::{Body, Joint, Skeleton};
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering as AtOrd};
+use std::time::Instant;
+
+use rs_physics::articulated::{Body, Joint, Skeleton, ZzHeapStats};
 use rs_physics::models::Quaternion;
 
+struct Counting;
+static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        ALLOCS.fetch_add(1, AtOrd::Relaxed);
+        unsafe { System.alloc(l) }
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        unsafe { System.dealloc(p, l) }
+    }
+    unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+        ALLOCS.fetch_add(1, AtOrd::Relaxed);
+        unsafe { System.alloc_zeroed(l) }
+    }
+    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+        ALLOCS.fetch_add(1, AtOrd::Relaxed);
+        unsafe { System.realloc(p, l, n) }
+    }
+}
+#[global_allocator]
+static GLOBAL: Counting = Counting;
+
+/// (median, p90, max) of a list.
+fn stat(v: &[f64]) -> (f64, f64, f64) {
+    if v.is_empty() {
+        return (0.0, 0.0, 0.0);
+    }
+    let mut s = v.to_vec();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let at = |q: f64| s[((s.len() as f64 - 1.0) * q).round() as usize];
+    (at(0.5), at(0.9), s[s.len() - 1])
+}
 const DT: f64 = 1.0 / 60.0;
 const G: (f64, f64, f64) = (0.0, -9.80665, 0.0);
 const BONES: [&str; 17] = [
@@ -157,8 +194,30 @@ fn h16_trace() {
         let mut last: Vec<(f64, f64, f64)> = (0..n).map(|i| s.position(i)).collect();
         let mut first = last.clone();
         let mut tail_ke: Vec<f64> = Vec::new();
+        // Per step from step 61: (step, ms of s.step alone, allocations in it, heap stats,
+        // max joint gap, median joint gap, max rig-rig depth).
+        let mut rec: Vec<(usize, f64, usize, ZzHeapStats, f64, f64, f64)> = Vec::new();
         for step in 1..=steps {
+            let a0 = ALLOCS.load(AtOrd::Relaxed);
+            let t0 = Instant::now();
             s.step(DT, G, 8);
+            let ms = t0.elapsed().as_secs_f64() * 1e3;
+            let allocs = ALLOCS.load(AtOrd::Relaxed) - a0;
+            if step > 60 {
+                let mut gaps = s.zz_joint_gaps();
+                gaps.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                let gmax = gaps.last().copied().unwrap_or(0.0);
+                let gmed = gaps.get(gaps.len() / 2).copied().unwrap_or(0.0);
+                let dmax = s.zz_contact_depths().iter().filter(|c| c.0 / 17 != c.1 / 17).map(|c| c.2).fold(0.0f64, f64::max);
+                let h = s.zz_heap_stats();
+                if h.dense_n > 0 && h.step == step {
+                    println!(
+                        "DENSE draw {draw} step {step} n {} dense factor+solve {:.3} s rel lambda diff {:.3e} residual dense {:.3e} sparse {:.3e} cut mismatches {}",
+                        h.dense_n, h.dense_s, h.dense_rel, h.dense_residual, h.sparse_residual, h.dense_cut_diff
+                    );
+                }
+                rec.push((step, ms, allocs, h, gmax, gmed, dmax));
+            }
             let in_tail = step + tail > steps;
             if step + tail == steps + 1 {
                 first = (0..n).map(|i| s.position(i)).collect();
@@ -210,6 +269,68 @@ fn h16_trace() {
         let tot_path: f64 = path.iter().sum();
         let tot_net: f64 = (0..n).map(|i| { let p = s.position(i); len((p.0 - first[i].0, p.1 - first[i].1, p.2 - first[i].2)) }).sum();
         println!("H16 draw {draw} stick={stick} RESULT rested {rested:?} tail median KE {med:.3e} J, path {tot_path:.3e} m vs net {tot_net:.3e} m over the tail");
+        let last_step = rec.last().map(|r| r.0).unwrap_or(0);
+        for (label, lo, hi) in [("61-600", 61, 600), ("61-end", 61, usize::MAX)] {
+            let w: Vec<_> = rec.iter().filter(|r| r.0 >= lo && r.0 <= hi).collect();
+            let col = |f: &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64| stat(&w.iter().map(|r| f(r)).collect::<Vec<_>>());
+            let (m, p90, mx) = col(&|r| r.1);
+            println!("TIME draw {draw} steps {label} (to {last_step}) step ms median {m:.3} p90 {p90:.3} max {mx:.3}");
+            let ms = |x: f64| x * 1e3;
+            let split = [
+                ("analyse", col(&|r| ms(r.3.t_analyse))),
+                ("assemble", col(&|r| ms(r.3.t_assemble))),
+                ("factor", col(&|r| ms(r.3.t_factor))),
+                ("solves", col(&|r| ms(r.3.t_solve))),
+                ("apply", col(&|r| ms(r.3.t_apply))),
+                ("heap_total", col(&|r| ms(r.3.t_analyse + r.3.t_assemble + r.3.t_factor + r.3.t_solve + r.3.t_apply))),
+                ("rest", col(&|r| r.1 - ms(r.3.t_analyse + r.3.t_assemble + r.3.t_factor + r.3.t_solve + r.3.t_apply))),
+            ];
+            let mut line = format!("SPLIT draw {draw} steps {label} ms median/p90/max:");
+            for (name, (a, b, c)) in split {
+                line += &format!(" {name} {a:.3}/{b:.3}/{c:.3}");
+            }
+            println!("{line}");
+            let (am, ap, ax) = col(&|r| r.2 as f64);
+            let atot: usize = w.iter().map(|r| r.2).sum();
+            println!("ALLOC draw {draw} steps {label} allocations per step median {am} p90 {ap} max {ax} total {atot}");
+        }
+        let w: Vec<_> = rec.iter().collect();
+        let col = |f: &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64| stat(&w.iter().map(|r| f(r)).collect::<Vec<_>>());
+        let fields: [(&str, &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64); 17] = [
+            ("rows", &|r| r.3.rows as f64),
+            ("joint_pos", &|r| r.3.rows_joint as f64),
+            ("hinge_align", &|r| r.3.rows_hinge as f64),
+            ("contact_self", &|r| r.3.rows_self as f64),
+            ("contact_rigrig", &|r| r.3.rows_rigrig as f64),
+            ("contact_free", &|r| r.3.rows_free as f64),
+            ("groups", &|r| r.3.groups as f64),
+            ("nnzA", &|r| r.3.nnz_a as f64),
+            ("nnzL", &|r| r.3.nnz_l as f64),
+            ("fill", &|r| r.3.nnz_l as f64 / (r.3.nnz_a as f64).max(1.0)),
+            ("flops", &|r| r.3.flops),
+            ("other_nnzL", &|r| r.3.other_nnz_l as f64),
+            ("other_fill", &|r| r.3.other_nnz_l as f64 / (r.3.other_nnz_a as f64).max(1.0)),
+            ("other_flops", &|r| r.3.other_flops),
+            ("factorisations", &|r| r.3.factorisations as f64),
+            ("multi_round_solves", &|r| r.3.multi_round_solves as f64),
+            ("max_rounds", &|r| r.3.max_rounds as f64),
+        ];
+        let mut line = format!("HEAP draw {draw} steps 61-end median/max:");
+        for (name, f) in fields {
+            let (a, _, c) = col(f);
+            line += &format!(" {name} {a:.4e}/{c:.4e}");
+        }
+        println!("{line}");
+        let multi: usize = w.iter().map(|r| r.3.multi_round_solves).sum();
+        let solves = w.iter().filter(|r| r.3.rows > 0).count() * 8;
+        let maxr = w.iter().map(|r| r.3.max_rounds).max().unwrap_or(0);
+        println!("ACTIVESET draw {draw} solves needing more than one round {multi} of {solves}, max rounds {maxr}");
+        let t: Vec<_> = rec.iter().filter(|r| r.0 + tail > last_step).collect();
+        let tcol = |f: &dyn Fn(&(usize, f64, usize, ZzHeapStats, f64, f64, f64)) -> f64| stat(&t.iter().map(|r| f(r)).collect::<Vec<_>>());
+        let (gm, _, gx) = tcol(&|r| r.4 * 1e3);
+        let (gmm, _, _) = tcol(&|r| r.5 * 1e3);
+        let (dm, _, dx) = tcol(&|r| r.6 * 1e3);
+        println!("GAP draw {draw} tail end-of-step joint gap mm: per-step max median {gm:.4} max {gx:.4}; per-step median median {gmm:.5}; rig-rig depth mm per-step max median {dm:.4} max {dx:.4}");
         if rested.is_some() {
             continue;
         }
