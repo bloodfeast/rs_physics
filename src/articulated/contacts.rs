@@ -1872,3 +1872,6 @@ fn solve_patch(depth: [f64; 2], k00: f64, k11: f64, k01: f64) -> [f64; 2] {
     }
     [0.0, 0.0]
 }
+
+#[cfg(test)]
+mod untwist_tests;
