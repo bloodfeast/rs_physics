@@ -1982,3 +1982,27 @@ mod tests {
         fx.emit_one([0.0; 3], [0.0; 3], 1.0, 1.0, MAX_CLASSES as u8);
     }
 }
+
+#[cfg(test)]
+mod landing_once_tests {
+    use super::*;
+
+    /// A particle that arrives at the floor and stays is reported once, at any step.
+    #[test]
+    fn a_resting_particle_lands_once_at_any_timestep() {
+        for hz in [60u32, 300] {
+            let mut fx = ParticleEffects::with_capacity(8);
+            fx.set_class(0, ParticleClass { gravity: 9.8, drag: 0.0, restitution: 0.0 });
+            for k in 0..4 {
+                fx.emit_one([k as f32, 1.0 + k as f32, 0.0], [0.0; 3], 30.0, 1.0, 0);
+            }
+            let dt = 1.0 / hz as f32;
+            let mut landed = 0;
+            for _ in 0..(hz * 4) {
+                fx.integrate(dt);
+                fx.collide_ground_with(|_, _| 0.0, |_| landed += 1);
+            }
+            assert_eq!(landed, 4, "{hz} Hz");
+        }
+    }
+}

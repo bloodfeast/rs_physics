@@ -1061,3 +1061,57 @@ fn every_class_to_the_cap_integrates_and_bounces_as_the_cpu() {
     assert_eq!(landed_cpu, landed_gpu);
     assert!(worst <= bound, "position or velocity {worst} past {bound}");
 }
+
+/// A landing is the arrival at the floor, not every frame spent resting on it: dropping
+/// the same particles for the same time at 60 Hz and at 300 Hz reports the same landings,
+/// one per particle, and a particle at rest reports nothing more.
+#[test]
+fn a_landing_is_counted_once_at_any_timestep() {
+    let Some(gpu) = gpu(wgpu::Features::empty()) else {
+        return;
+    };
+    let corners = [4u32, 4];
+    let heights = vec![0.0f32; 16];
+    let texture = heights_texture(&gpu, corners, &heights);
+    let drops = 200usize;
+    let run = |hz: u32| -> (usize, usize) {
+        let mut pool = GpuParticlePool::new(&gpu, GpuPoolConfig::new(4_096)).unwrap();
+        let mut fx = ParticleEffects::with_capacity(4_096);
+        // No bounce: a landing is final, so one landing per particle is the right count.
+        fx.set_class(
+            0,
+            ParticleClass { gravity: 9.8, drag: 0.0, restitution: 0.0 },
+        );
+        pool.copy_classes_from(&fx);
+        pool.set_ground(Some(GroundHeights {
+            view: texture.create_view(&Default::default()),
+            min: [-8.0, -8.0],
+            cell: 4.0,
+            corners,
+        }));
+        for k in 0..drops {
+            let p = [(k % 10) as f32 - 5.0, 0.5 + 0.01 * k as f32, (k / 10) as f32 - 5.0];
+            pool.emit_one(p, [0.0, 0.0, 0.0], 30.0, k as f32 + 1.0, 0);
+        }
+        let dt = 1.0 / hz as f32;
+        let mut landed = 0usize;
+        // 1.5 s of flight: the highest drop (2.5 m) takes about 0.71 s.
+        for _ in 0..(hz * 3 / 2) {
+            pool.step(dt);
+            landed += pool.read_landings_blocking().len();
+        }
+        // Then a second of rest on the floor.
+        let mut resting = 0usize;
+        for _ in 0..hz {
+            pool.step(dt);
+            resting += pool.read_landings_blocking().len();
+        }
+        (landed, resting)
+    };
+    let (at_60, rest_60) = run(60);
+    let (at_300, rest_300) = run(300);
+    println!("landings: {at_60} at 60 Hz, {at_300} at 300 Hz; resting {rest_60} / {rest_300}");
+    assert_eq!(at_60, drops, "60 Hz landings");
+    assert_eq!(at_300, drops, "300 Hz landings");
+    assert_eq!(rest_60 + rest_300, 0, "a resting particle landed again");
+}
