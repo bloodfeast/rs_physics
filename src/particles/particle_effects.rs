@@ -213,6 +213,8 @@ pub struct ParticleEffects {
     vel_x: Vec<f32>,
     vel_y: Vec<f32>,
     vel_z: Vec<f32>,
+    /// On the ground since its last landing: a resting particle is not reported again.
+    grounded: Vec<bool>,
     /// Seconds remaining. Retirement is `remaining <= 0`.
     remaining: Vec<f32>,
     /// Total lifetime, so a renderer can compute a 0..1 fade without a second pass.
@@ -280,6 +282,7 @@ impl ParticleEffects {
             vel_x: Vec::with_capacity(capacity),
             vel_y: Vec::with_capacity(capacity),
             vel_z: Vec::with_capacity(capacity),
+            grounded: Vec::with_capacity(capacity),
             remaining: Vec::with_capacity(capacity),
             lifetime: Vec::with_capacity(capacity),
             size: Vec::with_capacity(capacity),
@@ -506,6 +509,7 @@ impl ParticleEffects {
         self.vel_x.clear();
         self.vel_y.clear();
         self.vel_z.clear();
+        self.grounded.clear();
         self.remaining.clear();
         self.lifetime.clear();
         self.size.clear();
@@ -599,6 +603,7 @@ impl ParticleEffects {
             self.vel_x.push(vel[0]);
             self.vel_y.push(vel[1]);
             self.vel_z.push(vel[2]);
+            self.grounded.push(false);
             self.remaining.push(lifetime);
             self.lifetime.push(lifetime);
             self.size.push(size);
@@ -619,6 +624,7 @@ impl ParticleEffects {
         self.vel_x[i] = vel[0];
         self.vel_y[i] = vel[1];
         self.vel_z[i] = vel[2];
+        self.grounded[i] = false;
         self.remaining[i] = lifetime;
         self.lifetime[i] = lifetime;
         self.size[i] = size;
@@ -1145,6 +1151,7 @@ impl ParticleEffects {
             self.vel_x.swap_remove(i);
             self.vel_y.swap_remove(i);
             self.vel_z.swap_remove(i);
+            self.grounded.swap_remove(i);
             self.remaining.swap_remove(i);
             self.lifetime.swap_remove(i);
             self.size.swap_remove(i);
@@ -1205,9 +1212,9 @@ impl ParticleEffects {
     /// Recovering it afterwards is impossible: by the next frame the particle has
     /// either bounced or been retired.
     ///
-    /// Only the *first* contact of each particle in a given call is reported, which
-    /// is the one decals care about; a particle that bounces reports again on the
-    /// frame it lands again.
+    /// Only an arrival is reported: a particle that stays on the ground is not
+    /// reported again, so the count does not depend on the step. A particle that
+    /// bounces reports again when it comes back down.
     ///
     /// # Arguments
     ///
@@ -1233,6 +1240,7 @@ impl ParticleEffects {
         for i in 0..self.len() {
             let floor = ground_height(self.pos_x[i], self.pos_z[i]);
             if self.pos_y[i] >= floor {
+                self.grounded[i] = false;
                 continue;
             }
             let c = (self.class[i] as usize) & (MAX_CLASSES - 1);
@@ -1241,12 +1249,17 @@ impl ParticleEffects {
             // Reported before the bounce, so `speed` is the speed it arrived at
             // rather than the speed it left with. A decal should scale with the
             // impact, not with what survived it.
-            on_land(Landing {
-                position: [self.pos_x[i], floor, self.pos_z[i]],
-                impact_speed: -self.vel_y[i].min(0.0),
-                class: self.class[i],
-                size: self.size[i],
-            });
+            // A particle already on the ground since its last landing is resting on it,
+            // and is not reported again.
+            if !self.grounded[i] {
+                on_land(Landing {
+                    position: [self.pos_x[i], floor, self.pos_z[i]],
+                    impact_speed: -self.vel_y[i].min(0.0),
+                    class: self.class[i],
+                    size: self.size[i],
+                });
+                self.grounded[i] = true;
+            }
 
             self.pos_y[i] = floor;
             self.vel_y[i] = -self.vel_y[i] * restitution;
