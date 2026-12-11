@@ -51,8 +51,8 @@
 //! the wrong axis, so no method here takes an unnamed frame.
 
 use crate::models::Quaternion;
-use crate::utils::PhysicsError;
 use crate::utils::vector3::{add, cross_product, dot_product, magnitude, scale, sub, Vec3};
+use crate::utils::PhysicsError;
 
 use super::inertia::InertiaTensor;
 
@@ -732,9 +732,19 @@ impl RigidBodyRotation {
     /// right rate about the wrong axis without anything failing.
     #[inline]
     fn orientation_derivative(q: Quaternion, w: Vec3) -> Quaternion {
-        let omega = Quaternion { w: 0.0, x: w.0, y: w.1, z: w.2 };
+        let omega = Quaternion {
+            w: 0.0,
+            x: w.0,
+            y: w.1,
+            z: w.2,
+        };
         let d = q.multiply(&omega);
-        Quaternion { w: 0.5 * d.w, x: 0.5 * d.x, y: 0.5 * d.y, z: 0.5 * d.z }
+        Quaternion {
+            w: 0.5 * d.w,
+            x: 0.5 * d.x,
+            y: 0.5 * d.y,
+            z: 0.5 * d.z,
+        }
     }
 
     /// One classical RK4 substep on the joint state `(q, ω)`.
@@ -800,7 +810,12 @@ impl RigidBodyRotation {
 /// four-dimensional space the Runge-Kutta stages live in.
 #[inline]
 fn q_axpy(q: Quaternion, d: Quaternion, s: f64) -> Quaternion {
-    Quaternion { w: q.w + d.w * s, x: q.x + d.x * s, y: q.y + d.y * s, z: q.z + d.z * s }
+    Quaternion {
+        w: q.w + d.w * s,
+        x: q.x + d.x * s,
+        y: q.y + d.y * s,
+        z: q.z + d.z * s,
+    }
 }
 
 #[inline]
@@ -877,7 +892,10 @@ mod tests {
     /// that the difference between the two is a fact the test suite states rather than
     /// something a reader has to take on trust.
     #[test]
-    #[allow(deprecated, reason = "the test pins what the deprecated apply_torque does, on purpose")]
+    #[allow(
+        deprecated,
+        reason = "the test pins what the deprecated apply_torque does, on purpose"
+    )]
     fn angular_state_3d_apply_torque_is_an_accumulator_and_does_not_tumble() {
         let inertia = inertia_3d::solid_cuboid(1.28, 0.09, 0.26, 0.07);
         let mut state = AngularState3D::new((4.0, 0.7, 11.0));
@@ -1148,7 +1166,10 @@ mod tests {
             "ω_z came out {} against the closed form {expected}",
             w.2
         );
-        assert!(w.0.abs() < 1e-12 && w.1.abs() < 1e-12, "torque about z leaked into x/y: {w:?}");
+        assert!(
+            w.0.abs() < 1e-12 && w.1.abs() < 1e-12,
+            "torque about z leaked into x/y: {w:?}"
+        );
     }
 
     /// The accumulator is consumed by the step. Two torques in one frame sum; the next
@@ -1194,11 +1215,12 @@ mod tests {
     /// and no body has those moments. `AngularState3D` accepts it; this type does not.
     #[test]
     fn angular_impulse_is_immediate_and_exact() {
-        let mut body =
-            RigidBodyRotation::new(InertiaTensor::diagonal_only(4.0, 6.0, 8.0)).unwrap();
+        let mut body = RigidBodyRotation::new(InertiaTensor::diagonal_only(4.0, 6.0, 8.0)).unwrap();
         body.apply_angular_impulse_body((4.0, 6.0, 8.0)).unwrap();
         let w = body.angular_velocity_body();
-        assert!((w.0 - 1.0).abs() < 1e-12 && (w.1 - 1.0).abs() < 1e-12 && (w.2 - 1.0).abs() < 1e-12);
+        assert!(
+            (w.0 - 1.0).abs() < 1e-12 && (w.1 - 1.0).abs() < 1e-12 && (w.2 - 1.0).abs() < 1e-12
+        );
         assert_eq!(body.pending_torque_body(), (0.0, 0.0, 0.0));
     }
 
@@ -1338,7 +1360,10 @@ mod tests {
             body.step(1.0 / 120.0).unwrap();
         }
         let drift = (magnitude(body.angular_momentum_body()) - momentum_0).abs() / momentum_0;
-        assert!(drift < 1e-8, "|Iω| drifted {drift} for a non-diagonal tensor");
+        assert!(
+            drift < 1e-8,
+            "|Iω| drifted {drift} for a non-diagonal tensor"
+        );
     }
 
     #[test]
@@ -1347,7 +1372,10 @@ mod tests {
         body.set_angular_velocity_body((1.0, 2.0, 3.0)).unwrap();
 
         assert_eq!(body.step(f64::NAN).unwrap_err(), PhysicsError::InvalidTime);
-        assert_eq!(body.step(f64::INFINITY).unwrap_err(), PhysicsError::InvalidTime);
+        assert_eq!(
+            body.step(f64::INFINITY).unwrap_err(),
+            PhysicsError::InvalidTime
+        );
         assert_eq!(body.step(-0.1).unwrap_err(), PhysicsError::InvalidTime);
         // Zero is not an error, and does nothing.
         assert_eq!(body.step(0.0).unwrap(), 1);
@@ -1358,15 +1386,18 @@ mod tests {
     fn non_finite_inputs_are_refused_at_the_edge() {
         let mut body = brick();
         assert_eq!(
-            body.set_angular_velocity_body((f64::NAN, 0.0, 0.0)).unwrap_err(),
+            body.set_angular_velocity_body((f64::NAN, 0.0, 0.0))
+                .unwrap_err(),
             PhysicsError::InvalidVelocity
         );
         assert_eq!(
-            body.apply_torque_body((0.0, f64::INFINITY, 0.0)).unwrap_err(),
+            body.apply_torque_body((0.0, f64::INFINITY, 0.0))
+                .unwrap_err(),
             PhysicsError::InvalidForce
         );
         assert_eq!(
-            body.apply_angular_impulse_body((0.0, 0.0, f64::NAN)).unwrap_err(),
+            body.apply_angular_impulse_body((0.0, 0.0, f64::NAN))
+                .unwrap_err(),
             PhysicsError::InvalidForce
         );
         // None of the rejected values landed.
@@ -1415,7 +1446,11 @@ mod tests {
         body.apply_torque_body((1.0, 0.0, 0.0)).unwrap();
 
         let limit = body.max_resolvable_dt();
-        assert!(limit < 1.0, "a body at {} rad/s should not resolve a one-second step", body.speed());
+        assert!(
+            limit < 1.0,
+            "a body at {} rad/s should not resolve a one-second step",
+            body.speed()
+        );
 
         assert_eq!(body.step(1.0).unwrap_err(), PhysicsError::InvalidTime);
         assert_eq!(body.angular_velocity_body(), fast, "a refused step moved ω");
@@ -1477,9 +1512,15 @@ mod tests {
     #[test]
     fn step_many_skips_what_it_cannot_resolve_and_says_how_many() {
         let mut bodies = vec![brick(), brick(), brick()];
-        bodies[0].set_angular_velocity_body((1.0, 2.0, 3.0)).unwrap();
-        bodies[1].set_angular_velocity_body((5000.0, 0.0, 9000.0)).unwrap();
-        bodies[2].set_angular_velocity_body((0.5, 0.0, 0.0)).unwrap();
+        bodies[0]
+            .set_angular_velocity_body((1.0, 2.0, 3.0))
+            .unwrap();
+        bodies[1]
+            .set_angular_velocity_body((5000.0, 0.0, 9000.0))
+            .unwrap();
+        bodies[2]
+            .set_angular_velocity_body((0.5, 0.0, 0.0))
+            .unwrap();
         let untouched = bodies[1];
 
         let skipped = RigidBodyRotation::step_many(&mut bodies, 1.0 / 120.0).unwrap();
@@ -1504,7 +1545,9 @@ mod tests {
         let mut both = brick();
         let mut omega_only = brick();
         both.set_angular_velocity_body((4.0, 0.7, 11.0)).unwrap();
-        omega_only.set_angular_velocity_body((4.0, 0.7, 11.0)).unwrap();
+        omega_only
+            .set_angular_velocity_body((4.0, 0.7, 11.0))
+            .unwrap();
         both.set_orientation(Quaternion::from_axis_angle((1.0, 2.0, 3.0), 0.7))
             .unwrap();
 
@@ -1513,7 +1556,10 @@ mod tests {
             let torque = (0.3, -0.1 * (i as f64 * 0.01).sin(), 0.05);
             both.apply_torque_body(torque).unwrap();
             omega_only.apply_torque_body(torque).unwrap();
-            assert_eq!(both.step(dt).unwrap(), omega_only.step_angular_velocity(dt).unwrap());
+            assert_eq!(
+                both.step(dt).unwrap(),
+                omega_only.step_angular_velocity(dt).unwrap()
+            );
             assert_eq!(
                 both.angular_velocity_body(),
                 omega_only.angular_velocity_body(),
@@ -1528,7 +1574,8 @@ mod tests {
     #[test]
     fn step_angular_velocity_reports_bad_and_unresolvable_timesteps() {
         let mut body = brick();
-        body.set_angular_velocity_body((300.0, 40.0, 700.0)).unwrap();
+        body.set_angular_velocity_body((300.0, 40.0, 700.0))
+            .unwrap();
         assert_eq!(
             body.step_angular_velocity(-1.0).unwrap_err(),
             PhysicsError::InvalidTime
@@ -1543,7 +1590,9 @@ mod tests {
     #[test]
     fn step_many_validates_dt_once_and_touches_nothing_when_it_is_bad() {
         let mut bodies = vec![brick(), brick()];
-        bodies[0].set_angular_velocity_body((1.0, 2.0, 3.0)).unwrap();
+        bodies[0]
+            .set_angular_velocity_body((1.0, 2.0, 3.0))
+            .unwrap();
         let before = bodies.clone();
         assert_eq!(
             RigidBodyRotation::step_many(&mut bodies, f64::NAN).unwrap_err(),
@@ -1572,7 +1621,10 @@ mod tests {
             fine.step(1.0 / 2400.0).unwrap();
         }
 
-        let gap = magnitude(sub(coarse.angular_velocity_body(), fine.angular_velocity_body()));
+        let gap = magnitude(sub(
+            coarse.angular_velocity_body(),
+            fine.angular_velocity_body(),
+        ));
         assert!(
             gap / fine.speed() < 1e-6,
             "a tenfold change in dt moved ω by {gap} rad/s after one second"

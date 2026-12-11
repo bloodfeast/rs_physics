@@ -1,7 +1,7 @@
 // src/fluid_dynamics.rs
 
-use crate::utils::PhysicsError;
 use super::validation::{validate_finite, validate_positive};
+use crate::utils::PhysicsError;
 
 /// Represents a fluid with physical properties for analytical calculations.
 ///
@@ -13,7 +13,6 @@ pub struct Fluid {
 }
 
 impl Fluid {
-
     /// Creates a new `Fluid` instance with the given density and viscosity.
     /// # Arguments
     /// * `density` - The density of the fluid in kg/m³.
@@ -106,7 +105,10 @@ impl Fluid {
         // Infallible: `Air`'s constructor guarantees a positive temperature and
         // pressure, so density and viscosity are both finite and strictly positive —
         // which is exactly what `Fluid::new` would have checked for.
-        Self { density: air.density(), viscosity: air.dynamic_viscosity() }
+        Self {
+            density: air.density(),
+            viscosity: air.dynamic_viscosity(),
+        }
     }
 
     /// Creates a `Fluid` representing motor oil (SAE 30) at 40°C.
@@ -497,7 +499,11 @@ fn check_property(value: f64, name: &str) -> Result<(), PhysicsError> {
 /// let water = Fluid::new(1000.0, 0.001).unwrap();
 /// let re = calculate_reynolds_number(&water, 1.0, 0.1).unwrap();
 /// ```
-pub fn calculate_reynolds_number(fluid: &Fluid, velocity: f64, characteristic_length: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_reynolds_number(
+    fluid: &Fluid,
+    velocity: f64,
+    characteristic_length: f64,
+) -> Result<f64, PhysicsError> {
     if !non_negative_finite(velocity) {
         return Err(PhysicsError::InvalidVelocity);
     }
@@ -544,7 +550,12 @@ pub fn calculate_reynolds_number(fluid: &Fluid, velocity: f64, characteristic_le
 /// let air = Fluid::new(1.225, 1.81e-5).unwrap();
 /// let drag = calculate_drag_force(&air, 10.0, 1.0, 0.5).unwrap();
 /// ```
-pub fn calculate_drag_force(fluid: &Fluid, velocity: f64, area: f64, drag_coefficient: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_drag_force(
+    fluid: &Fluid,
+    velocity: f64,
+    area: f64,
+    drag_coefficient: f64,
+) -> Result<f64, PhysicsError> {
     if !non_negative_finite(velocity) {
         return Err(PhysicsError::InvalidVelocity);
     }
@@ -587,12 +598,18 @@ pub fn calculate_drag_force(fluid: &Fluid, velocity: f64, area: f64, drag_coeffi
 /// let water = Fluid::new(1000.0, 0.001).unwrap();
 /// let buoyant_force = calculate_buoyant_force(&water, 0.1, 9.81).unwrap();
 /// ```
-pub fn calculate_buoyant_force(fluid: &Fluid, displaced_volume: f64, gravity: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_buoyant_force(
+    fluid: &Fluid,
+    displaced_volume: f64,
+    gravity: f64,
+) -> Result<f64, PhysicsError> {
     if !non_negative_finite(displaced_volume) {
         return Err(PhysicsError::InvalidArea);
     }
     if !positive_finite(gravity) {
-        return Err(PhysicsError::CalculationError("Gravity must be positive and finite".to_string()));
+        return Err(PhysicsError::CalculationError(
+            "Gravity must be positive and finite".to_string(),
+        ));
     }
     check_property(fluid.density, "density")?;
     if displaced_volume == 0.0 {
@@ -628,7 +645,13 @@ pub fn calculate_buoyant_force(fluid: &Fluid, displaced_volume: f64, gravity: f6
 /// let water = Fluid::new(1000.0, 0.001).unwrap();
 /// let pressure_drop = calculate_pressure_drop(&water, 10.0, 0.05, 2.0, 0.02).unwrap();
 /// ```
-pub fn calculate_pressure_drop(fluid: &Fluid, pipe_length: f64, pipe_diameter: f64, velocity: f64, friction_factor: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_pressure_drop(
+    fluid: &Fluid,
+    pipe_length: f64,
+    pipe_diameter: f64,
+    velocity: f64,
+    friction_factor: f64,
+) -> Result<f64, PhysicsError> {
     if !positive_finite(pipe_length) || !positive_finite(pipe_diameter) {
         return Err(PhysicsError::InvalidArea);
     }
@@ -684,11 +707,7 @@ pub fn calculate_pressure_drop(fluid: &Fluid, pipe_length: f64, pipe_diameter: f
 /// let cold = thermal_buoyancy(250.0, 290.0, 9.81).unwrap();
 /// assert!(cold < 0.0);
 /// ```
-pub fn thermal_buoyancy(
-    temperature: f64,
-    ambient: f64,
-    gravity: f64,
-) -> Result<f64, PhysicsError> {
+pub fn thermal_buoyancy(temperature: f64, ambient: f64, gravity: f64) -> Result<f64, PhysicsError> {
     if !positive_finite(temperature) || !positive_finite(ambient) {
         return Err(PhysicsError::CalculationError(
             "temperatures must be absolute, finite and above zero".to_string(),

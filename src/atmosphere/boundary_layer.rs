@@ -129,27 +129,51 @@ pub struct Surface {
 
 impl Surface {
     /// Open sea, ice, tidal flat. `z₀ = 0.0002 m`.
-    pub const OPEN_SEA: Surface = Surface { roughness_m: 0.0002, displacement_m: 0.0 };
+    pub const OPEN_SEA: Surface = Surface {
+        roughness_m: 0.0002,
+        displacement_m: 0.0,
+    };
     /// Snow-covered flat ground with no vegetation showing. `z₀ = 0.005 m`.
-    pub const SNOW: Surface = Surface { roughness_m: 0.005, displacement_m: 0.0 };
+    pub const SNOW: Surface = Surface {
+        roughness_m: 0.005,
+        displacement_m: 0.0,
+    };
     /// Open flat terrain: mown grass, bare soil, airfield. `z₀ = 0.03 m`.
     ///
     /// The reference class. Most quoted "open country" wind figures are for this.
-    pub const OPEN_GRASS: Surface = Surface { roughness_m: 0.03, displacement_m: 0.0 };
+    pub const OPEN_GRASS: Surface = Surface {
+        roughness_m: 0.03,
+        displacement_m: 0.0,
+    };
     /// Low crops, occasional large obstacles well separated. `z₀ = 0.10 m`.
-    pub const LOW_CROPS: Surface = Surface { roughness_m: 0.10, displacement_m: 0.0 };
+    pub const LOW_CROPS: Surface = Surface {
+        roughness_m: 0.10,
+        displacement_m: 0.0,
+    };
     /// High crops, scattered obstacles at 12–15 obstacle heights. `z₀ = 0.25 m`.
-    pub const HIGH_CROPS: Surface = Surface { roughness_m: 0.25, displacement_m: 0.0 };
+    pub const HIGH_CROPS: Surface = Surface {
+        roughness_m: 0.25,
+        displacement_m: 0.0,
+    };
     /// Parkland, bushes, scrub; obstacles at about 8 obstacle heights. `z₀ = 0.5 m`.
-    pub const SCRUB: Surface = Surface { roughness_m: 0.5, displacement_m: 0.0 };
+    pub const SCRUB: Surface = Surface {
+        roughness_m: 0.5,
+        displacement_m: 0.0,
+    };
     /// Regular cover by large obstacles: mature forest, low-rise suburb. `z₀ = 1.0 m`.
     ///
     /// Note the displacement is zero here: this is the class for *flow over* a forest
     /// measured from the ground datum a long way away. For a profile near or inside a
     /// specific canopy, use [`Surface::canopy`], which sets `d` as well.
-    pub const FOREST: Surface = Surface { roughness_m: 1.0, displacement_m: 0.0 };
+    pub const FOREST: Surface = Surface {
+        roughness_m: 1.0,
+        displacement_m: 0.0,
+    };
     /// City centre with tall and irregular buildings. `z₀ = 2.0 m`.
-    pub const CITY: Surface = Surface { roughness_m: 2.0, displacement_m: 0.0 };
+    pub const CITY: Surface = Surface {
+        roughness_m: 2.0,
+        displacement_m: 0.0,
+    };
 
     /// A surface from a measured roughness length and displacement height.
     ///
@@ -175,7 +199,10 @@ impl Surface {
                 "displacement height d must be finite and non-negative, got {displacement_m}"
             )));
         }
-        Ok(Surface { roughness_m, displacement_m })
+        Ok(Surface {
+            roughness_m,
+            displacement_m,
+        })
     }
 
     /// The surface presented by standing vegetation of a given height.
@@ -456,7 +483,10 @@ pub fn crest_speedup(
             "hill half-length must be finite and above zero, got {half_length_m}"
         )));
     }
-    Ok(fractional_speedup_from_slope(height_m / half_length_m, form))
+    Ok(fractional_speedup_from_slope(
+        height_m / half_length_m,
+        form,
+    ))
 }
 
 /// Fractional speed-up from a sampled ground gradient, dimensionless.
@@ -711,7 +741,10 @@ impl WindProfile {
     ) -> Result<WindProfile, PhysicsError> {
         let friction_velocity_ms =
             friction_velocity(reference_speed_ms, reference_height_m, surface)?;
-        Ok(WindProfile { friction_velocity_ms, surface })
+        Ok(WindProfile {
+            friction_velocity_ms,
+            surface,
+        })
     }
 
     /// A profile from a friction velocity directly, in m/s.
@@ -728,7 +761,10 @@ impl WindProfile {
                 "friction velocity must be finite and non-negative, got {friction_velocity_ms}"
             )));
         }
-        Ok(WindProfile { friction_velocity_ms, surface })
+        Ok(WindProfile {
+            friction_velocity_ms,
+            surface,
+        })
     }
 
     /// The friction velocity `u*` of this profile, in m/s.
@@ -880,7 +916,11 @@ mod tests {
         assert!((forest.profile_floor_m() - 16.0).abs() < 1e-12);
 
         let wind = WindProfile::new(15.0, 60.0, forest).unwrap();
-        assert_eq!(wind.at_height(10.0), 0.0, "log profile still non-zero inside the trunks");
+        assert_eq!(
+            wind.at_height(10.0),
+            0.0,
+            "log profile still non-zero inside the trunks"
+        );
     }
 
     /// A reference measured from inside the roughness sublayer does not pin a profile,
@@ -892,9 +932,18 @@ mod tests {
             WindProfile::new(5.0, 10.0, forest).is_err(),
             "accepted a reference speed measured 10 m up inside a 20 m canopy",
         );
-        assert!(WindProfile::new(5.0, 0.03, Surface::OPEN_GRASS).is_err(), "accepted z = z0");
-        assert!(WindProfile::new(f64::NAN, 10.0, Surface::OPEN_GRASS).is_err(), "accepted NaN");
-        assert!(WindProfile::new(-3.0, 10.0, Surface::OPEN_GRASS).is_err(), "accepted -3 m/s");
+        assert!(
+            WindProfile::new(5.0, 0.03, Surface::OPEN_GRASS).is_err(),
+            "accepted z = z0"
+        );
+        assert!(
+            WindProfile::new(f64::NAN, 10.0, Surface::OPEN_GRASS).is_err(),
+            "accepted NaN"
+        );
+        assert!(
+            WindProfile::new(-3.0, 10.0, Surface::OPEN_GRASS).is_err(),
+            "accepted -3 m/s"
+        );
     }
 
     /// Zero roughness is not a smooth surface, it is `ln(z/0)`. The constructor is where
@@ -904,7 +953,10 @@ mod tests {
         assert!(Surface::new(0.0, 0.0).is_err(), "z0 = 0 accepted");
         assert!(Surface::new(-0.1, 0.0).is_err(), "negative z0 accepted");
         assert!(Surface::new(f64::NAN, 0.0).is_err(), "NaN z0 accepted");
-        assert!(Surface::new(0.03, -1.0).is_err(), "negative displacement accepted");
+        assert!(
+            Surface::new(0.03, -1.0).is_err(),
+            "negative displacement accepted"
+        );
         assert!(Surface::canopy(0.0).is_err(), "zero-height canopy accepted");
     }
 
@@ -922,7 +974,11 @@ mod tests {
             let wind = WindProfile::new(12.0, 100.0, surface).unwrap();
             for &z in &[-1e6, -1.0, 0.0, 1e-9, 0.01, 1.0, 100.0, 1e6] {
                 let u = wind.at_height(z);
-                assert!(u.is_finite(), "at_height({z}) over z0={} gave {u}", surface.roughness_m());
+                assert!(
+                    u.is_finite(),
+                    "at_height({z}) over z0={} gave {u}",
+                    surface.roughness_m()
+                );
                 assert!(u >= 0.0, "at_height({z}) gave a negative speed {u}");
                 // NaN is deliberately absent: it trips the `debug_assert` in
                 // `fractional_speedup_from_slope` by design, and has its own test below.
@@ -944,9 +1000,15 @@ mod tests {
     #[test]
     fn counihans_exponents_match_the_quoted_values() {
         let open = Surface::OPEN_GRASS.power_law_exponent();
-        assert!((0.12..0.16).contains(&open), "open country came out {open:.3}, not ~1/7");
+        assert!(
+            (0.12..0.16).contains(&open),
+            "open country came out {open:.3}, not ~1/7"
+        );
         let suburb = Surface::FOREST.power_law_exponent();
-        assert!((0.22..0.26).contains(&suburb), "suburban came out {suburb:.3}, not ~0.24");
+        assert!(
+            (0.22..0.26).contains(&suburb),
+            "suburban came out {suburb:.3}, not ~0.24"
+        );
         assert!(
             Surface::OPEN_SEA.power_law_exponent() < open,
             "the sea came out rougher than a field",
@@ -982,9 +1044,15 @@ mod tests {
     #[test]
     fn crest_speedup_matches_the_published_coefficient() {
         let s = crest_speedup(50.0, 500.0, HillForm::Ridge).unwrap();
-        assert!((s - 0.2).abs() < 1e-12, "H/L = 0.1 ridge gave {s}, not 0.20");
+        assert!(
+            (s - 0.2).abs() < 1e-12,
+            "H/L = 0.1 ridge gave {s}, not 0.20"
+        );
         let hill = crest_speedup(50.0, 500.0, HillForm::Hill).unwrap();
-        assert!((hill - 0.16).abs() < 1e-12, "H/L = 0.1 hill gave {hill}, not 0.16");
+        assert!(
+            (hill - 0.16).abs() < 1e-12,
+            "H/L = 0.1 hill gave {hill}, not 0.16"
+        );
     }
 
     /// It is the aspect ratio that matters and nothing else — a 10 m knoll and a 1000 m
@@ -995,7 +1063,10 @@ mod tests {
     fn only_the_aspect_ratio_matters() {
         let small = crest_speedup(10.0, 100.0, HillForm::Ridge).unwrap();
         let large = crest_speedup(1000.0, 10_000.0, HillForm::Ridge).unwrap();
-        assert!((small - large).abs() < 1e-12, "{small} against {large} for the same H/L");
+        assert!(
+            (small - large).abs() < 1e-12,
+            "{small} against {large} for the same H/L"
+        );
     }
 
     /// **Flat ground does nothing.** The limit that catches a stray `+1` or a coefficient
@@ -1019,8 +1090,14 @@ mod tests {
         for slope in [0.05, 0.1, 0.2, 0.3] {
             let up = fractional_speedup_from_slope(slope, HillForm::Ridge);
             let down = fractional_speedup_from_slope(-slope, HillForm::Ridge);
-            assert!((up + down).abs() < 1e-12, "slope {slope}: {up} up against {down} down");
-            assert!(up > 0.0 && down < 0.0, "slope {slope} did not accelerate uphill");
+            assert!(
+                (up + down).abs() < 1e-12,
+                "slope {slope}: {up} up against {down} down"
+            );
+            assert!(
+                up > 0.0 && down < 0.0,
+                "slope {slope} did not accelerate uphill"
+            );
         }
     }
 
@@ -1030,17 +1107,29 @@ mod tests {
     #[test]
     fn the_linearisation_clamps_at_its_own_validity_limit() {
         let at_limit = fractional_speedup_from_slope(LINEARISATION_SLOPE_LIMIT, HillForm::Ridge);
-        assert!((at_limit - 0.6).abs() < 1e-12, "the limit gave {at_limit}, not 2 * 0.3");
+        assert!(
+            (at_limit - 0.6).abs() < 1e-12,
+            "the limit gave {at_limit}, not 2 * 0.3"
+        );
         for beyond in [0.31, 0.5, 1.0, 10.0, f64::INFINITY] {
             let s = fractional_speedup_from_slope(beyond, HillForm::Ridge);
             assert!(
                 (s - at_limit).abs() < 1e-12,
                 "slope {beyond} gave {s}, extrapolating past the limit's {at_limit}",
             );
-            assert!(!is_within_linearisation(beyond), "{beyond} reported as valid");
+            assert!(
+                !is_within_linearisation(beyond),
+                "{beyond} reported as valid"
+            );
         }
-        assert!(is_within_linearisation(0.3), "the limit itself reported as invalid");
-        assert!(is_within_linearisation(-0.3), "the negative limit reported as invalid");
+        assert!(
+            is_within_linearisation(0.3),
+            "the limit itself reported as invalid"
+        );
+        assert!(
+            is_within_linearisation(-0.3),
+            "the negative limit reported as invalid"
+        );
     }
 
     /// And the clamp fixes the floor: nothing is ever sheltered below 40% of the open-ground
@@ -1052,7 +1141,10 @@ mod tests {
         let open = wind.at_height(2.0);
         for slope in [-0.3, -0.5, -1.0, -100.0] {
             let sheltered = wind.over_slope(2.0, slope, HillForm::Ridge);
-            assert!(sheltered > 0.0, "slope {slope} gave a negative wind speed {sheltered}");
+            assert!(
+                sheltered > 0.0,
+                "slope {slope} gave a negative wind speed {sheltered}"
+            );
             assert!(
                 (sheltered / open - 0.4).abs() < 1e-9,
                 "slope {slope} gave {:.4} of open ground, not the 1 - 2*0.3 = 0.4 floor",
@@ -1066,31 +1158,51 @@ mod tests {
     /// total in a release one, and this asserts whichever applies rather than testing only
     /// the configuration it happens to be run in.
     #[test]
-    #[allow(clippy::assertions_on_constants, reason = "cfg!(debug_assertions) is the point: each arm holds only in one build")]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "cfg!(debug_assertions) is the point: each arm holds only in one build"
+    )]
     fn a_nan_slope_is_loud_in_debug_and_flat_in_release() {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
-        let outcome = std::panic::catch_unwind(|| {
-            fractional_speedup_from_slope(f64::NAN, HillForm::Ridge)
-        });
+        let outcome =
+            std::panic::catch_unwind(|| fractional_speedup_from_slope(f64::NAN, HillForm::Ridge));
         std::panic::set_hook(previous);
 
         match outcome {
             Ok(value) => {
-                assert!(!cfg!(debug_assertions), "a debug build did not assert on a NaN slope");
+                assert!(
+                    !cfg!(debug_assertions),
+                    "a debug build did not assert on a NaN slope"
+                );
                 assert_eq!(value, 0.0, "a release build gave {value} for a NaN slope");
             }
-            Err(_) => assert!(cfg!(debug_assertions), "a release build panicked on a NaN slope"),
+            Err(_) => assert!(
+                cfg!(debug_assertions),
+                "a release build panicked on a NaN slope"
+            ),
         }
-        assert!(!is_within_linearisation(f64::NAN), "NaN reported as inside the linearisation");
+        assert!(
+            !is_within_linearisation(f64::NAN),
+            "NaN reported as inside the linearisation"
+        );
     }
 
     /// Degenerate hills are refused rather than divided by.
     #[test]
     fn degenerate_hills_are_rejected() {
-        assert!(crest_speedup(0.0, 100.0, HillForm::Ridge).is_err(), "zero-height hill accepted");
-        assert!(crest_speedup(10.0, 0.0, HillForm::Ridge).is_err(), "zero-length hill accepted");
-        assert!(crest_speedup(f64::NAN, 100.0, HillForm::Ridge).is_err(), "NaN height accepted");
+        assert!(
+            crest_speedup(0.0, 100.0, HillForm::Ridge).is_err(),
+            "zero-height hill accepted"
+        );
+        assert!(
+            crest_speedup(10.0, 0.0, HillForm::Ridge).is_err(),
+            "zero-length hill accepted"
+        );
+        assert!(
+            crest_speedup(f64::NAN, 100.0, HillForm::Ridge).is_err(),
+            "NaN height accepted"
+        );
         assert!(
             crest_speedup(10.0, f64::INFINITY, HillForm::Ridge).is_err(),
             "infinite hill accepted",
@@ -1102,10 +1214,19 @@ mod tests {
     #[test]
     fn the_speedup_decays_away_above_the_crest() {
         let crest = crest_speedup(50.0, 500.0, HillForm::Ridge).unwrap();
-        assert!((speedup_at_height(crest, 0.0, 500.0) - crest).abs() < 1e-12, "changed at z=0");
+        assert!(
+            (speedup_at_height(crest, 0.0, 500.0) - crest).abs() < 1e-12,
+            "changed at z=0"
+        );
         let aloft = speedup_at_height(crest, 500.0, 500.0);
-        assert!(aloft < crest * 0.06, "a full hill-length up it was still {aloft:.4}");
-        assert!(aloft > 0.0, "it went to exactly zero, which an exponential does not");
+        assert!(
+            aloft < crest * 0.06,
+            "a full hill-length up it was still {aloft:.4}"
+        );
+        assert!(
+            aloft > 0.0,
+            "it went to exactly zero, which an exponential does not"
+        );
         // Monotone all the way up.
         let mut previous = crest;
         for step in 1..20 {
@@ -1154,7 +1275,10 @@ mod tests {
     fn grass_barely_shelters_its_own_base() {
         let grass = canopy_profile(10.0, 0.0, 0.4, CanopyAttenuation::GRASS);
         let forest = canopy_profile(10.0, 0.0, 20.0, CanopyAttenuation::DENSE_FOREST);
-        assert!(grass > 5.0, "grass base came out {grass:.2} m/s from a 10 m/s top");
+        assert!(
+            grass > 5.0,
+            "grass base came out {grass:.2} m/s from a 10 m/s top"
+        );
         assert!(grass > forest * 10.0, "grass and forest are not separating");
     }
 
@@ -1168,10 +1292,16 @@ mod tests {
             let z = step as f64 * h / 24.0;
             let u = canopy_profile(8.0, z, h, CanopyAttenuation::CROPS);
             assert!(u > previous, "canopy wind fell going up, at {z} m");
-            assert!(u.is_finite() && u >= 0.0, "canopy wind at {z} m came out {u}");
+            assert!(
+                u.is_finite() && u >= 0.0,
+                "canopy wind at {z} m came out {u}"
+            );
             previous = u;
         }
-        assert_eq!(canopy_profile(8.0, h * 2.0, h, CanopyAttenuation::CROPS), 8.0);
+        assert_eq!(
+            canopy_profile(8.0, h * 2.0, h, CanopyAttenuation::CROPS),
+            8.0
+        );
         assert_eq!(canopy_profile(8.0, 1e9, h, CanopyAttenuation::CROPS), 8.0);
     }
 
@@ -1192,8 +1322,14 @@ mod tests {
     #[test]
     fn dynamic_pressure_matches_the_textbook() {
         let q = dynamic_pressure(&Air::sea_level(), 10.0);
-        assert!((q - 61.25).abs() < 0.05, "10 m/s in ISA air gave {q:.2} Pa against 61.25");
-        assert!((dynamic_pressure(&Air::sea_level(), -10.0) - q).abs() < 1e-12, "sign leaked");
+        assert!(
+            (q - 61.25).abs() < 0.05,
+            "10 m/s in ISA air gave {q:.2} Pa against 61.25"
+        );
+        assert!(
+            (dynamic_pressure(&Air::sea_level(), -10.0) - q).abs() < 1e-12,
+            "sign leaked"
+        );
         assert_eq!(dynamic_pressure(&Air::sea_level(), 0.0), 0.0);
     }
 

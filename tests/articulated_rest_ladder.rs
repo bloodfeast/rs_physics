@@ -51,7 +51,11 @@ fn dot(a: V, b: V) -> f64 {
     a.0 * b.0 + a.1 * b.1 + a.2 * b.2
 }
 fn cross(a: V, b: V) -> V {
-    (a.1 * b.2 - a.2 * b.1, a.2 * b.0 - a.0 * b.2, a.0 * b.1 - a.1 * b.0)
+    (
+        a.1 * b.2 - a.2 * b.1,
+        a.2 * b.0 - a.0 * b.2,
+        a.0 * b.1 - a.1 * b.0,
+    )
 }
 fn length(a: V) -> f64 {
     dot(a, a).sqrt()
@@ -118,7 +122,10 @@ impl Dials {
     };
 
     fn awake(self) -> Dials {
-        Dials { sleeping: false, ..self }
+        Dials {
+            sleeping: false,
+            ..self
+        }
     }
 
     fn apply(self, s: &mut Skeleton) {
@@ -235,7 +242,10 @@ impl Recorder {
         }
         let out = units
             .iter()
-            .map(|u| Unit { resets: vec![0; u.len()], ..Unit::default() })
+            .map(|u| Unit {
+                resets: vec![0; u.len()],
+                ..Unit::default()
+            })
             .collect();
         Recorder {
             ready_steps: vec![0; units.len()],
@@ -262,7 +272,11 @@ impl Recorder {
     /// Read the world after a step. `step` counts from one.
     fn observe(&mut self, s: &Skeleton, floor: Floor<'_>, step: usize) {
         let in_tail = step > self.tail_from;
-        let mut sample = Sample { awake: s.awake_count(), contacts: s.contact_count(), ..Sample::default() };
+        let mut sample = Sample {
+            awake: s.awake_count(),
+            contacts: s.contact_count(),
+            ..Sample::default()
+        };
         let mut load = 0.0;
         for i in 0..s.len() {
             let body = s.body(i);
@@ -273,7 +287,11 @@ impl Recorder {
             let mass = 1.0 / body.inv_mass;
             let w = body.angular_velocity;
             let mut kinetic = 0.5 * mass * dot(body.velocity, body.velocity);
-            for (component, inverse) in [(w.0, body.inv_inertia.0), (w.1, body.inv_inertia.1), (w.2, body.inv_inertia.2)] {
+            for (component, inverse) in [
+                (w.0, body.inv_inertia.0),
+                (w.1, body.inv_inertia.1),
+                (w.2, body.inv_inertia.2),
+            ] {
                 if inverse > 0.0 {
                     kinetic += 0.5 * component * component / inverse;
                 }
@@ -339,10 +357,22 @@ impl Recorder {
 
         for joint in s.joints() {
             let (a, b, anchor_a, anchor_b, axes) = match *joint {
-                Joint::Ball { a, b, anchor_a, anchor_b, .. } => (a, b, anchor_a, anchor_b, None),
-                Joint::Hinge { a, b, anchor_a, anchor_b, axis_a, axis_b, .. } => {
-                    (a, b, anchor_a, anchor_b, Some((axis_a, axis_b)))
-                }
+                Joint::Ball {
+                    a,
+                    b,
+                    anchor_a,
+                    anchor_b,
+                    ..
+                } => (a, b, anchor_a, anchor_b, None),
+                Joint::Hinge {
+                    a,
+                    b,
+                    anchor_a,
+                    anchor_b,
+                    axis_a,
+                    axis_b,
+                    ..
+                } => (a, b, anchor_a, anchor_b, Some((axis_a, axis_b))),
             };
             let (qa, qb) = (s.orientation(a), s.orientation(b));
             let pa = add(s.position(a), qa.rotate_point(anchor_a));
@@ -363,7 +393,10 @@ impl Recorder {
                 let body = s.body(i);
                 (body.radius + body.half_length).max(1e-3)
             };
-            let unready = unit.clone().filter(|&i| self.still[i] < window(reach(i))).count();
+            let unready = unit
+                .clone()
+                .filter(|&i| self.still[i] < window(reach(i)))
+                .count();
             if unready == 0 {
                 out.ready_at.get_or_insert(step);
                 if in_tail {
@@ -411,7 +444,12 @@ impl Recorder {
         let quarter = steps / 4;
         let tail = &self.samples[self.tail_from.min(steps)..];
         let kinetic_over = |range: Range<usize>| {
-            median(&self.samples[range].iter().map(|s| s.kinetic).collect::<Vec<_>>())
+            median(
+                &self.samples[range]
+                    .iter()
+                    .map(|s| s.kinetic)
+                    .collect::<Vec<_>>(),
+            )
         };
         for (u, unit) in self.out.iter_mut().enumerate() {
             unit.tail_ready = self.ready_steps[u] as f64 / tail.len().max(1) as f64;
@@ -419,7 +457,13 @@ impl Recorder {
         if let (Some(csv), Ok(dir)) = (self.csv.take(), std::env::var("REST_LADDER_CSV")) {
             let name: String = label
                 .chars()
-                .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' })
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
                 .collect();
             let _ = std::fs::create_dir_all(&dir);
             let _ = std::fs::write(format!("{dir}/{name}.csv"), csv);
@@ -463,12 +507,22 @@ fn period(series: &[f64]) -> Option<(usize, f64)> {
     let correlation = |lag: usize| {
         let (head, shifted) = (&x[..x.len() - lag], &x[lag..]);
         let both: f64 = head.iter().zip(shifted).map(|(a, b)| a * b).sum();
-        let norm = (head.iter().map(|v| v * v).sum::<f64>() * shifted.iter().map(|v| v * v).sum::<f64>()).sqrt();
-        if norm > 0.0 { both / norm } else { 0.0 }
+        let norm = (head.iter().map(|v| v * v).sum::<f64>()
+            * shifted.iter().map(|v| v * v).sum::<f64>())
+        .sqrt();
+        if norm > 0.0 {
+            both / norm
+        } else {
+            0.0
+        }
     };
     let longest = x.len() / 3;
-    let r: Vec<f64> = (0..=longest + 1).map(|lag| if lag == 0 { 1.0 } else { correlation(lag) }).collect();
-    (2..=longest).find(|&lag| r[lag] > 0.8 && r[lag] > r[lag - 1] && r[lag] >= r[lag + 1]).map(|lag| (lag, r[lag]))
+    let r: Vec<f64> = (0..=longest + 1)
+        .map(|lag| if lag == 0 { 1.0 } else { correlation(lag) })
+        .collect();
+    (2..=longest)
+        .find(|&lag| r[lag] > 0.8 && r[lag] > r[lag - 1] && r[lag] >= r[lag + 1])
+        .map(|lag| (lag, r[lag]))
 }
 
 /// Build a world, step it `steps` times and read every step.
@@ -506,7 +560,9 @@ fn run(
 fn parallel<T: Send>(count: usize, job: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<T>>> = Mutex::new((0..count).map(|_| None).collect());
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 12);
+    let threads = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .clamp(1, 12);
     std::thread::scope(|scope| {
         for _ in 0..threads.min(count.max(1)) {
             scope.spawn(|| loop {
@@ -533,7 +589,9 @@ fn parallel<T: Send>(count: usize, job: impl Fn(usize) -> T + Sync) -> Vec<T> {
 fn residual(outcome: &Outcome) -> &'static str {
     if outcome.units.iter().all(|u| u.tail_ready >= 1.0) {
         "still"
-    } else if outcome.kinetic[2] < 0.5 * outcome.kinetic[1] && outcome.kinetic[1] < 0.5 * outcome.kinetic[0] {
+    } else if outcome.kinetic[2] < 0.5 * outcome.kinetic[1]
+        && outcome.kinetic[1] < 0.5 * outcome.kinetic[0]
+    {
         "decaying"
     } else if outcome.period.is_some() {
         "cycling"
@@ -546,7 +604,10 @@ fn residual(outcome: &Outcome) -> &'static str {
 fn report(name: &str, asleep: &[Outcome], awake: &[Outcome]) -> String {
     let mut text = String::new();
     let units: Vec<&Unit> = asleep.iter().flat_map(|o| o.units.iter()).collect();
-    let slept: Vec<f64> = units.iter().filter_map(|u| u.slept_at.map(|s| s as f64)).collect();
+    let slept: Vec<f64> = units
+        .iter()
+        .filter_map(|u| u.slept_at.map(|s| s as f64))
+        .collect();
     let by_240 = slept.iter().filter(|&&s| s <= 240.0).count();
     let worlds = asleep.iter().filter(|o| o.all_asleep_at.is_some()).count();
     let _ = writeln!(
@@ -564,7 +625,10 @@ fn report(name: &str, asleep: &[Outcome], awake: &[Outcome]) -> String {
     }
     let free: Vec<&Unit> = awake.iter().flat_map(|o| o.units.iter()).collect();
     let ready_end = free.iter().filter(|u| u.unready_end == 0).count();
-    let ready_ever: Vec<f64> = free.iter().filter_map(|u| u.ready_at.map(|s| s as f64)).collect();
+    let ready_ever: Vec<f64> = free
+        .iter()
+        .filter_map(|u| u.ready_at.map(|s| s as f64))
+        .collect();
     let steady = free.iter().filter(|u| u.tail_ready >= 1.0).count();
     let mut classes = [0usize; 4];
     for outcome in awake {
@@ -574,7 +638,10 @@ fn report(name: &str, asleep: &[Outcome], awake: &[Outcome]) -> String {
             .expect("a known class");
         classes[k] += 1;
     }
-    let periods: Vec<f64> = awake.iter().filter_map(|o| o.period.map(|p| p.0 as f64)).collect();
+    let periods: Vec<f64> = awake
+        .iter()
+        .filter_map(|o| o.period.map(|p| p.0 as f64))
+        .collect();
     let over = |f: fn(&Outcome) -> f64| awake.iter().map(f).collect::<Vec<_>>();
     let worst = |f: fn(&Outcome) -> f64| awake.iter().map(f).fold(0.0_f64, f64::max);
     let mut causes = [0u32; 4];
@@ -646,7 +713,11 @@ fn report(name: &str, asleep: &[Outcome], awake: &[Outcome]) -> String {
         order.sort_by_key(|&k| std::cmp::Reverse(by_bone[k]));
         let _ = write!(text, "    restless   :");
         for &k in order.iter().take(6).filter(|&&k| by_bone[k] > 0) {
-            let _ = write!(text, " {} {} resets in {} rigs;", BONES[k], by_bone[k], rigs_with[k]);
+            let _ = write!(
+                text,
+                " {} {} resets in {} rigs;",
+                BONES[k], by_bone[k], rigs_with[k]
+            );
         }
         text.push('\n');
     }
@@ -715,8 +786,21 @@ fn build(into: &mut Skeleton, kit: Kit) {
     if kit != Kit::Leg {
         let mut up = pelvis;
         for i in 0..4 {
-            let link = into.add_body(Body::capsule(6.0, 0.08, 0.2, (0.0, 0.2 + 0.2 * i as f64, 0.0)));
-            assert!(into.add_joint(Joint::free_ball(up, link, (0.0, 0.1, 0.0), (0.0, -0.1, 0.0))), "{REFUSED}");
+            let link = into.add_body(Body::capsule(
+                6.0,
+                0.08,
+                0.2,
+                (0.0, 0.2 + 0.2 * i as f64, 0.0),
+            ));
+            assert!(
+                into.add_joint(Joint::free_ball(
+                    up,
+                    link,
+                    (0.0, 0.1, 0.0),
+                    (0.0, -0.1, 0.0)
+                )),
+                "{REFUSED}"
+            );
             up = link;
         }
     }
@@ -726,7 +810,11 @@ fn build(into: &mut Skeleton, kit: Kit) {
         Kit::Spine | Kit::Pair => 0..0,
     };
     for limb in limbs {
-        let (root, side) = if limb < 2 { (base + 3, 1.0) } else { (pelvis, -1.0) };
+        let (root, side) = if limb < 2 {
+            (base + 3, 1.0)
+        } else {
+            (pelvis, -1.0)
+        };
         let side_z = if limb % 2 == 0 { 0.15 } else { -0.15 };
         let mut previous = root;
         for segment in 0..3 {
@@ -803,7 +891,11 @@ fn limb(facets: u32, position: V) -> Body {
 }
 
 fn shape_name(facets: u32) -> &'static str {
-    if facets == 0 { "capsule" } else { "prism" }
+    if facets == 0 {
+        "capsule"
+    } else {
+        "prism"
+    }
 }
 
 // -- (a) one body on flat ground ------------------------------------------------------
@@ -823,20 +915,39 @@ fn a_one_body_on_flat_ground() {
         for (pose, tilt, height) in [("laid", 0.0, 0.36), ("tilted", 0.6, 0.5)] {
             let build = move |s: &mut Skeleton| {
                 let mut body = limb(facets, (0.0, height, 0.0));
-                body.orientation = Quaternion::from_axis_angle((0.0, 0.0, 1.0), tilt - std::f64::consts::FRAC_PI_2);
+                body.orientation = Quaternion::from_axis_angle(
+                    (0.0, 0.0, 1.0),
+                    tilt - std::f64::consts::FRAC_PI_2,
+                );
                 let i = s.add_body(body);
                 std::iter::once(i..i + 1).collect()
             };
             let name = format!("a {} {pose}", shape_name(facets));
             let asleep = run(&name, Floor::FLAT, Dials::PLAIN, STEPS, &build);
-            let awake = run(&format!("{name} awake"), Floor::FLAT, Dials::PLAIN.awake(), STEPS, &build);
+            let awake = run(
+                &format!("{name} awake"),
+                Floor::FLAT,
+                Dials::PLAIN.awake(),
+                STEPS,
+                &build,
+            );
             text += &report(&name, &[asleep], &[awake]);
         }
-        for (pose, lean) in [("crossed at the end", None), ("leaning at 15 deg", Some(15.0_f64)), ("leaning at 22 deg", Some(22.0))] {
+        for (pose, lean) in [
+            ("crossed at the end", None),
+            ("leaning at 15 deg", Some(15.0_f64)),
+            ("leaning at 22 deg", Some(22.0)),
+        ] {
             let build = move |s: &mut Skeleton| two_bodies(s, facets, lean);
             let name = format!("a2 {} {pose}", shape_name(facets));
             let asleep = run(&name, Floor::FLAT, Dials::PLAIN, STEPS, &build);
-            let awake = run(&format!("{name} awake"), Floor::FLAT, Dials::PLAIN.awake(), STEPS, &build);
+            let awake = run(
+                &format!("{name} awake"),
+                Floor::FLAT,
+                Dials::PLAIN.awake(),
+                STEPS,
+                &build,
+            );
             text += &report(&name, &[asleep], &[awake]);
         }
     }
@@ -850,13 +961,20 @@ fn two_bodies(s: &mut Skeleton, facets: u32, lean: Option<f64>) -> Vec<Range<usi
     // The body underneath lies along z. Leant on, it is ten times the weight of a limb, so
     // that it is the leaning body that is being asked to hold and not the one under it
     // being asked not to roll away.
-    let mut under = Body::prism(if lean.is_some() { 40.0 } else { 4.0 }, 0.06, 0.25, facets, (0.0, 0.06, 0.0));
+    let mut under = Body::prism(
+        if lean.is_some() { 40.0 } else { 4.0 },
+        0.06,
+        0.25,
+        facets,
+        (0.0, 0.06, 0.0),
+    );
     under.orientation = Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
     let a = s.add_body(under);
     let over = match lean {
         None => {
             let mut over = limb(facets, (0.11, 0.20, 0.0));
-            over.orientation = Quaternion::from_axis_angle((0.0, 0.0, 1.0), -std::f64::consts::FRAC_PI_2);
+            over.orientation =
+                Quaternion::from_axis_angle((0.0, 0.0, 1.0), -std::f64::consts::FRAC_PI_2);
             over
         }
         Some(degrees) => {
@@ -867,7 +985,8 @@ fn two_bodies(s: &mut Skeleton, facets: u32, lean: Option<f64>) -> Vec<Range<usi
             let foot = (-(0.12 + 0.001) / angle.sin(), 0.06 + 0.001, 0.0);
             let along = (angle.cos(), angle.sin(), 0.0);
             let mut over = Body::prism(4.0, 0.06, 0.5, facets, add(foot, scale(along, 0.25)));
-            over.orientation = Quaternion::from_axis_angle((0.0, 0.0, 1.0), angle - std::f64::consts::FRAC_PI_2);
+            over.orientation =
+                Quaternion::from_axis_angle((0.0, 0.0, 1.0), angle - std::f64::consts::FRAC_PI_2);
             over
         }
     };
@@ -882,7 +1001,13 @@ fn two_bodies(s: &mut Skeleton, facets: u32, lean: Option<f64>) -> Vec<Range<usi
 /// how far it travelled downhill between half a second in and the end, how far in the two
 /// seconds after that half second, the downhill speed at the half second, and the
 /// recorder's reading.
-fn on_a_slope(label: &str, facets: u32, degrees: f64, across: bool, dials: Dials) -> (f64, f64, f64, Outcome) {
+fn on_a_slope(
+    label: &str,
+    facets: u32,
+    degrees: f64,
+    across: bool,
+    dials: Dials,
+) -> (f64, f64, f64, Outcome) {
     let angle = degrees.to_radians();
     let up = (-angle.sin(), angle.cos(), 0.0);
     let downhill = (-angle.cos(), -angle.sin(), 0.0);
@@ -924,16 +1049,36 @@ fn b_one_body_on_a_tilted_plane() {
     let mut text = String::from("(b) one body on a tilted plane\n");
     for facets in [0, 4] {
         for (degrees, friction) in [(20.0_f64, 0.5), (35.0, 0.5), (35.0, 0.8)] {
-            let sliding = Dials { friction, rolling: 0.0, ..Dials::PLAIN };
-            let name = format!("b {} down the slope, {degrees} deg, mu {friction}", shape_name(facets));
+            let sliding = Dials {
+                friction,
+                rolling: 0.0,
+                ..Dials::PLAIN
+            };
+            let name = format!(
+                "b {} down the slope, {degrees} deg, mu {friction}",
+                shape_name(facets)
+            );
             let (travel, early, speed, asleep) = on_a_slope(&name, facets, degrees, false, sliding);
-            let (free_travel, free_early, free_speed, awake) =
-                on_a_slope(&format!("{name} awake"), facets, degrees, false, sliding.awake());
+            let (free_travel, free_early, free_speed, awake) = on_a_slope(
+                &format!("{name} awake"),
+                facets,
+                degrees,
+                false,
+                sliding.awake(),
+            );
             let angle = degrees.to_radians();
             let holds = angle.tan() < friction;
             let pull = GRAVITY * (angle.sin() - friction * angle.cos());
-            let predicted = if holds { 0.0 } else { free_speed * 2.0 + 0.5 * pull * 4.0 };
-            let verdict = if holds { free_travel.abs() < 1e-8 && travel.abs() < 1e-8 } else { free_early > 0.5 * predicted };
+            let predicted = if holds {
+                0.0
+            } else {
+                free_speed * 2.0 + 0.5 * pull * 4.0
+            };
+            let verdict = if holds {
+                free_travel.abs() < 1e-8 && travel.abs() < 1e-8
+            } else {
+                free_early > 0.5 * predicted
+            };
             text += &report(&name, &[asleep], &[awake]);
             let _ = writeln!(
                 text,
@@ -944,11 +1089,33 @@ fn b_one_body_on_a_tilted_plane() {
                 if verdict { "as predicted" } else { "NOT as predicted" },
             );
         }
-        for (degrees, rolling, passes) in [(0.0_f64, 0.25, 8), (5.0, 0.25, 8), (10.0, 0.25, 8), (10.0, 0.25, 32), (10.0, 0.25, 128), (20.0, 0.25, 8), (20.0, 0.5, 8), (20.0, 0.5, 128)] {
-            let dials = Dials { rolling, passes, ..Dials::PLAIN };
-            let name = format!("b2 {} across the slope, {degrees} deg, mu 0.5, rolling {rolling}, {passes} passes", shape_name(facets));
+        for (degrees, rolling, passes) in [
+            (0.0_f64, 0.25, 8),
+            (5.0, 0.25, 8),
+            (10.0, 0.25, 8),
+            (10.0, 0.25, 32),
+            (10.0, 0.25, 128),
+            (20.0, 0.25, 8),
+            (20.0, 0.5, 8),
+            (20.0, 0.5, 128),
+        ] {
+            let dials = Dials {
+                rolling,
+                passes,
+                ..Dials::PLAIN
+            };
+            let name = format!(
+                "b2 {} across the slope, {degrees} deg, mu 0.5, rolling {rolling}, {passes} passes",
+                shape_name(facets)
+            );
             let (travel, _, _, asleep) = on_a_slope(&name, facets, degrees, true, dials);
-            let (free_travel, _, _, awake) = on_a_slope(&format!("{name} awake"), facets, degrees, true, dials.awake());
+            let (free_travel, _, _, awake) = on_a_slope(
+                &format!("{name} awake"),
+                facets,
+                degrees,
+                true,
+                dials.awake(),
+            );
             let holds = degrees.to_radians().tan() < rolling;
             text += &report(&name, &[asleep], &[awake]);
             let _ = writeln!(
@@ -969,9 +1136,13 @@ fn b_one_body_on_a_tilted_plane() {
 #[test]
 #[ignore = "diagnostic ladder: prints a table and asserts nothing"]
 fn a3_one_chain_on_flat_ground() {
-    let mut text = String::from("(a3) one jointed chain on flat ground, 8 landing poses x 2 draws\n");
+    let mut text =
+        String::from("(a3) one jointed chain on flat ground, 8 landing poses x 2 draws\n");
     for kit in [Kit::Pair, Kit::Leg, Kit::Spine] {
-        for (which, dials) in [("self-collision on", Dials::PLAIN), ("self-collision off", NO_SELF)] {
+        for (which, dials) in [
+            ("self-collision on", Dials::PLAIN),
+            ("self-collision off", NO_SELF),
+        ] {
             let name = format!("a3 {kit:?}, {which}");
             let (asleep, awake) = lone(&name, kit, 8, Floor::FLAT, dials);
             text += &report(&name, &asleep, &awake);
@@ -985,7 +1156,8 @@ fn a3_one_chain_on_flat_ground() {
 #[test]
 #[ignore = "diagnostic ladder: prints a table and asserts nothing; a minute or two"]
 fn a3_one_chain_under_each_dial() {
-    let mut text = String::from("(a3) one jointed chain on flat ground under each dial, self-collision off\n");
+    let mut text =
+        String::from("(a3) one jointed chain on flat ground under each dial, self-collision off\n");
     for kit in [Kit::Pair, Kit::Leg, Kit::Spine] {
         for (dial, dials) in dial_sweep(NO_SELF) {
             let name = format!("a3-dial {kit:?}, {dial}");
@@ -1003,7 +1175,13 @@ const POSE_DRAWS: usize = 2;
 
 /// `kit` at each of the first `poses` landing poses and every draw, each alone in its own
 /// world, with sleeping on and then off.
-fn lone(name: &str, kit: Kit, poses: usize, floor: Floor<'_>, dials: Dials) -> (Vec<Outcome>, Vec<Outcome>) {
+fn lone(
+    name: &str,
+    kit: Kit,
+    poses: usize,
+    floor: Floor<'_>,
+    dials: Dials,
+) -> (Vec<Outcome>, Vec<Outcome>) {
     let field = match floor {
         Floor::Field(field) => Some(field),
         Floor::Plane(..) => None,
@@ -1011,9 +1189,21 @@ fn lone(name: &str, kit: Kit, poses: usize, floor: Floor<'_>, dials: Dials) -> (
     let both = parallel(2 * poses * POSE_DRAWS, |job| {
         let (k, sleeping) = (job / 2, job % 2 == 0);
         let (pose, draw) = (k % poses, k / poses);
-        let build = |s: &mut Skeleton| vec![dropped(s, kit, (0.0, 0.0), landing_turn(pose), clearance_of(draw), field)];
+        let build = |s: &mut Skeleton| {
+            vec![dropped(
+                s,
+                kit,
+                (0.0, 0.0),
+                landing_turn(pose),
+                clearance_of(draw),
+                field,
+            )]
+        };
         let dials = if sleeping { dials } else { dials.awake() };
-        let label = format!("{name} pose {pose} draw {draw}{}", if sleeping { "" } else { " awake" });
+        let label = format!(
+            "{name} pose {pose} draw {draw}{}",
+            if sleeping { "" } else { " awake" }
+        );
         run(&label, floor, dials, STEPS, &build)
     });
     halves(both)
@@ -1046,7 +1236,10 @@ fn dial_sweep(p: Dials) -> Vec<(&'static str, Dials)> {
     ]
 }
 
-const NO_SELF: Dials = Dials { self_collision: false, ..Dials::PLAIN };
+const NO_SELF: Dials = Dials {
+    self_collision: false,
+    ..Dials::PLAIN
+};
 
 /// One rig dropped at each of the twenty landing poses, two draws, self-collision on and
 /// off, as the laws spawn it and untangled.
@@ -1055,16 +1248,24 @@ const NO_SELF: Dials = Dials { self_collision: false, ..Dials::PLAIN };
 fn c_one_rig_on_flat_ground() {
     let mut text = String::from("(c) one rig on flat ground, 20 landing poses x 2 draws\n");
     for kit in [Kit::Rig, Kit::Untangled] {
-        for (which, dials) in [("self-collision on", Dials::PLAIN), ("self-collision off", NO_SELF)] {
+        for (which, dials) in [
+            ("self-collision on", Dials::PLAIN),
+            ("self-collision off", NO_SELF),
+        ] {
             let name = format!("c {kit:?}, {which}");
             let (asleep, awake) = lone(&name, kit, POSES, Floor::FLAT, dials);
             text += &report(&name, &asleep, &awake);
-            let _ = write!(text, "    by pose (step asleep | unready at the end, awake):");
+            let _ = write!(
+                text,
+                "    by pose (step asleep | unready at the end, awake):"
+            );
             for (k, (a, b)) in asleep.iter().zip(&awake).enumerate() {
                 if k % POSES == 0 {
                     let _ = write!(text, "\n      draw {}:", k / POSES);
                 }
-                let slept = a.units[0].slept_at.map_or("never".to_string(), |s| s.to_string());
+                let slept = a.units[0]
+                    .slept_at
+                    .map_or("never".to_string(), |s| s.to_string());
                 let _ = write!(text, " {slept}|{}", b.unready_end);
             }
             text.push('\n');
@@ -1077,9 +1278,13 @@ fn c_one_rig_on_flat_ground() {
 #[test]
 #[ignore = "diagnostic ladder: prints a table and asserts nothing; several minutes"]
 fn c_one_rig_under_each_dial() {
-    let mut text = String::from("(c) one rig on flat ground under each dial, 20 landing poses x 2 draws\n");
+    let mut text =
+        String::from("(c) one rig on flat ground under each dial, 20 landing poses x 2 draws\n");
     for kit in [Kit::Rig, Kit::Untangled] {
-        for (which, base) in [("self-collision on", Dials::PLAIN), ("self-collision off", NO_SELF)] {
+        for (which, base) in [
+            ("self-collision on", Dials::PLAIN),
+            ("self-collision off", NO_SELF),
+        ] {
             for (dial, dials) in dial_sweep(base) {
                 let name = format!("c-dial {kit:?}, {which}, {dial}");
                 let (asleep, awake) = lone(&name, kit, POSES, Floor::FLAT, dials);
@@ -1115,8 +1320,14 @@ fn planar_slope(degrees: f64) -> Vec<f64> {
 fn downhill(outcomes: &[Outcome], degrees: f64) -> (Vec<f64>, Vec<f64>) {
     let angle = degrees.to_radians();
     let along = (angle.cos(), -angle.sin(), 0.0);
-    let total = outcomes.iter().map(|o| dot(sub(o.units[0].com[2], o.units[0].com[0]), along)).collect();
-    let tail = outcomes.iter().map(|o| dot(sub(o.units[0].com[2], o.units[0].com[1]), along)).collect();
+    let total = outcomes
+        .iter()
+        .map(|o| dot(sub(o.units[0].com[2], o.units[0].com[0]), along))
+        .collect();
+    let tail = outcomes
+        .iter()
+        .map(|o| dot(sub(o.units[0].com[2], o.units[0].com[1]), along))
+        .collect();
     (total, tail)
 }
 
@@ -1126,12 +1337,17 @@ fn downhill(outcomes: &[Outcome], degrees: f64) -> (Vec<f64>, Vec<f64>) {
 #[test]
 #[ignore = "diagnostic ladder: prints a table and asserts nothing; about a minute"]
 fn d_one_rig_on_a_slope() {
-    let mut text = String::from("(d) one rig on a planar slope, 20 landing poses x 2 draws, mu 0.5\n");
+    let mut text =
+        String::from("(d) one rig on a planar slope, 20 landing poses x 2 draws, mu 0.5\n");
     for degrees in [10.0, 20.0] {
         let heights = planar_slope(degrees);
-        let field = Field::new(&heights, SLOPE_SIDE, SLOPE_SIDE, SLOPE_CELL, SLOPE_ORIGIN).expect("a valid grid");
+        let field = Field::new(&heights, SLOPE_SIDE, SLOPE_SIDE, SLOPE_CELL, SLOPE_ORIGIN)
+            .expect("a valid grid");
         for kit in [Kit::Rig, Kit::Untangled] {
-            for (which, dials) in [("self-collision on", Dials::PLAIN), ("self-collision off", NO_SELF)] {
+            for (which, dials) in [
+                ("self-collision on", Dials::PLAIN),
+                ("self-collision off", NO_SELF),
+            ] {
                 let name = format!("d {degrees} deg, {kit:?}, {which}");
                 let (asleep, awake) = lone(&name, kit, POSES, Floor::Field(field), dials);
                 text += &report(&name, &asleep, &awake);
@@ -1189,15 +1405,32 @@ struct Heap {
 /// A heap at every draw, with sleeping on and then off. A split heap returns one world a
 /// rig.
 fn heaps(name: &str, heap: Heap, dials: Dials) -> (Vec<Outcome>, Vec<Outcome>) {
-    let Heap { kit, rigs, turned, arrangement } = heap;
+    let Heap {
+        kit,
+        rigs,
+        turned,
+        arrangement,
+    } = heap;
     let side = (rigs as f64).sqrt().ceil() as usize;
-    let turn = move |k: usize| if turned { landing_turn(k) } else { Quaternion::identity() };
+    let turn = move |k: usize| {
+        if turned {
+            landing_turn(k)
+        } else {
+            Quaternion::identity()
+        }
+    };
     let place = move |k: usize, pitch: f64| ((k % side) as f64 * pitch, (k / side) as f64 * pitch);
-    let worlds = if arrangement == Arrangement::Split { rigs } else { 1 };
+    let worlds = if arrangement == Arrangement::Split {
+        rigs
+    } else {
+        1
+    };
     let all = parallel(2 * HEAP_DRAWS * worlds, |job| {
         let (sleeping, rest) = (job % 2 == 0, job / 2);
         let (draw, world) = (rest / worlds, rest % worlds);
-        let one = |s: &mut Skeleton, k: usize, pitch: f64| dropped(s, kit, place(k, pitch), turn(k), clearance_of(draw), None);
+        let one = |s: &mut Skeleton, k: usize, pitch: f64| {
+            dropped(s, kit, place(k, pitch), turn(k), clearance_of(draw), None)
+        };
         let build = |s: &mut Skeleton| -> Vec<Range<usize>> {
             match arrangement {
                 Arrangement::Split => vec![one(s, world, 0.7)],
@@ -1206,14 +1439,26 @@ fn heaps(name: &str, heap: Heap, dials: Dials) -> (Vec<Outcome>, Vec<Outcome>) {
             }
         };
         let dials = if sleeping { dials } else { dials.awake() };
-        let label = format!("{name} draw {draw} world {world}{}", if sleeping { "" } else { " awake" });
+        let label = format!(
+            "{name} draw {draw} world {world}{}",
+            if sleeping { "" } else { " awake" }
+        );
         run(&label, Floor::FLAT, dials, STEPS, &build)
     });
     halves(all)
 }
 
 fn heap_name(heap: Heap) -> String {
-    format!("{} {:?} {}", heap.rigs, heap.kit, if heap.turned { "at the landing poses" } else { "upright" })
+    format!(
+        "{} {:?} {}",
+        heap.rigs,
+        heap.kit,
+        if heap.turned {
+            "at the landing poses"
+        } else {
+            "upright"
+        }
+    )
 }
 
 /// Heaps of two, four and eight rigs on the grid of the heap law, against the two
@@ -1225,8 +1470,17 @@ fn e_heaps_of_rigs() {
     for kit in [Kit::Rig, Kit::Untangled] {
         for turned in [false, true] {
             for rigs in [2, 4, 8] {
-                for (which, arrangement) in [("together", Arrangement::Together), ("split into own worlds", Arrangement::Split), ("apart in one world", Arrangement::Apart)] {
-                    let heap = Heap { kit, rigs, turned, arrangement };
+                for (which, arrangement) in [
+                    ("together", Arrangement::Together),
+                    ("split into own worlds", Arrangement::Split),
+                    ("apart in one world", Arrangement::Apart),
+                ] {
+                    let heap = Heap {
+                        kit,
+                        rigs,
+                        turned,
+                        arrangement,
+                    };
                     let name = format!("e {}, {which}", heap_name(heap));
                     let (asleep, awake) = heaps(&name, heap, Dials::PLAIN);
                     text += &report(&name, &asleep, &awake);
@@ -1258,7 +1512,12 @@ fn heaps_under_each_dial(kit: Kit, scene: &str) {
     sweep.push(("self-collision off", NO_SELF));
     for (dial, dials) in &sweep {
         for rigs in [2, 4, 8] {
-            let heap = Heap { kit, rigs, turned: true, arrangement: Arrangement::Together };
+            let heap = Heap {
+                kit,
+                rigs,
+                turned: true,
+                arrangement: Arrangement::Together,
+            };
             let name = format!("e-dial {}, {dial}", heap_name(heap));
             let (asleep, awake) = heaps(&name, heap, *dials);
             text += &report(&name, &asleep, &awake);
@@ -1277,19 +1536,36 @@ fn heaps_under_each_dial(kit: Kit, scene: &str) {
 fn p_the_pair_patch_off_and_on() {
     let mut text = String::from("(p) the pair patch, off and on\n");
     for patch in [false, true] {
-        let dials = Dials { patch, ..Dials::PLAIN };
+        let dials = Dials {
+            patch,
+            ..Dials::PLAIN
+        };
         let which = if patch { "patch on" } else { "patch off" };
-        for (pose, lean) in [("crossed at the end", None), ("leaning at 15 deg", Some(15.0_f64)), ("leaning at 22 deg", Some(22.0))] {
+        for (pose, lean) in [
+            ("crossed at the end", None),
+            ("leaning at 15 deg", Some(15.0_f64)),
+            ("leaning at 22 deg", Some(22.0)),
+        ] {
             let build = move |s: &mut Skeleton| two_bodies(s, 0, lean);
             let name = format!("p a2 capsule {pose}, {which}");
             let asleep = run(&name, Floor::FLAT, dials, STEPS, &build);
-            let awake = run(&format!("{name} awake"), Floor::FLAT, dials.awake(), STEPS, &build);
+            let awake = run(
+                &format!("{name} awake"),
+                Floor::FLAT,
+                dials.awake(),
+                STEPS,
+                &build,
+            );
             text += &report(&name, &[asleep], &[awake]);
         }
-        let rolling = Dials { rolling: 0.25, ..dials };
+        let rolling = Dials {
+            rolling: 0.25,
+            ..dials
+        };
         let name = format!("p b2 capsule across the slope, 10 deg, rolling 0.25, {which}");
         let (travel, _, _, asleep) = on_a_slope(&name, 0, 10.0, true, rolling);
-        let (free_travel, _, _, awake) = on_a_slope(&format!("{name} awake"), 0, 10.0, true, rolling.awake());
+        let (free_travel, _, _, awake) =
+            on_a_slope(&format!("{name} awake"), 0, 10.0, true, rolling.awake());
         text += &report(&name, &[asleep], &[awake]);
         let _ = writeln!(text, "    rolling    : predicted holds; travelled {travel:.3e} m asleep-able, {free_travel:.3e} m awake");
 
@@ -1297,7 +1573,12 @@ fn p_the_pair_patch_off_and_on() {
         let (asleep, awake) = lone(&name, Kit::Untangled, POSES, Floor::FLAT, dials);
         text += &report(&name, &asleep, &awake);
 
-        let heap = Heap { kit: Kit::Untangled, rigs: 8, turned: true, arrangement: Arrangement::Together };
+        let heap = Heap {
+            kit: Kit::Untangled,
+            rigs: 8,
+            turned: true,
+            arrangement: Arrangement::Together,
+        };
         let name = format!("p e {}, together, {which}", heap_name(heap));
         let (asleep, awake) = heaps(&name, heap, dials);
         text += &report(&name, &asleep, &awake);
@@ -1316,28 +1597,48 @@ fn p_the_pair_patch_off_and_on() {
 fn s_the_stick_memory_off_and_on() {
     let mut text = String::from("(s) the stick memory, off and on\n");
     for stick in [false, true] {
-        let dials = Dials { patch: false, stick, ..Dials::PLAIN };
+        let dials = Dials {
+            patch: false,
+            stick,
+            ..Dials::PLAIN
+        };
         let which = if stick { "memory on" } else { "memory off" };
         for degrees in [15.0_f64, 22.0] {
             let build = move |s: &mut Skeleton| two_bodies(s, 0, Some(degrees));
             let name = format!("s a2 capsule leaning at {degrees} deg, {which}");
             let asleep = run(&name, Floor::FLAT, dials, STEPS, &build);
-            let awake = run(&format!("{name} awake"), Floor::FLAT, dials.awake(), STEPS, &build);
+            let awake = run(
+                &format!("{name} awake"),
+                Floor::FLAT,
+                dials.awake(),
+                STEPS,
+                &build,
+            );
             text += &report(&name, &[asleep], &[awake]);
         }
         for degrees in [5.0, 10.0, 20.0] {
-            let name = format!("s b2 capsule across the slope, {degrees} deg, rolling 0.25, {which}");
+            let name =
+                format!("s b2 capsule across the slope, {degrees} deg, rolling 0.25, {which}");
             let (travel, _, _, asleep) = on_a_slope(&name, 0, degrees, true, dials);
-            let (free_travel, _, _, awake) = on_a_slope(&format!("{name} awake"), 0, degrees, true, dials.awake());
+            let (free_travel, _, _, awake) =
+                on_a_slope(&format!("{name} awake"), 0, degrees, true, dials.awake());
             text += &report(&name, &[asleep], &[awake]);
-            let _ = writeln!(text, "    rolling    : travelled {travel:.3e} m asleep-able, {free_travel:.3e} m awake");
+            let _ = writeln!(
+                text,
+                "    rolling    : travelled {travel:.3e} m asleep-able, {free_travel:.3e} m awake"
+            );
         }
 
         let name = format!("s c Untangled, self-collision on, {which}");
         let (asleep, awake) = lone(&name, Kit::Untangled, POSES, Floor::FLAT, dials);
         text += &report(&name, &asleep, &awake);
 
-        let heap = Heap { kit: Kit::Untangled, rigs: 8, turned: true, arrangement: Arrangement::Together };
+        let heap = Heap {
+            kit: Kit::Untangled,
+            rigs: 8,
+            turned: true,
+            arrangement: Arrangement::Together,
+        };
         let name = format!("s e {}, together, {which}", heap_name(heap));
         let (asleep, awake) = heaps(&name, heap, dials);
         text += &report(&name, &asleep, &awake);

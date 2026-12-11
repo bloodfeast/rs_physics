@@ -1,10 +1,10 @@
 use crate::interactions::{cross_product, dot_product};
 use crate::materials::Material;
 use crate::models::{ObjectIn3D, ToCoordinates};
-use std::f64::consts::PI;
 use crate::physics::PhysicsConstants;
 #[cfg(feature = "rotational_dynamics")]
 use crate::rotational_dynamics::InertiaTensor;
+use std::f64::consts::PI;
 
 /// Represents different types of 3D shapes for physics simulations
 #[derive(Debug, Clone)]
@@ -22,7 +22,11 @@ pub enum Shape3D {
 }
 /// Represents an orientation using Euler angles (roll, pitch, yaw) in radians.
 #[derive(Debug, Clone, Copy)]
-pub struct Orientation { pub roll: f64, pub pitch: f64, pub yaw: f64, }
+pub struct Orientation {
+    pub roll: f64,
+    pub pitch: f64,
+    pub yaw: f64,
+}
 impl Orientation {
     /// Creates a new Orientation with the given angles.
     pub fn new(roll: f64, pitch: f64, yaw: f64) -> Self {
@@ -47,7 +51,7 @@ impl Orientation {
         Orientation {
             roll: t.0,
             pitch: t.1,
-            yaw: t.2
+            yaw: t.2,
         }
     }
 }
@@ -151,11 +155,13 @@ impl Shape3D {
                 let corner_reduction = 8.0 * (4.0 / 3.0 * PI * bevel.powi(3)) / 3.0;
 
                 // Reduce for the 12 edges (approximated as partial cylinders)
-                let edge_reduction = 12.0 * (PI * bevel.powi(2) / 4.0) *
-                    ((w - 2.0 * bevel) + (h - 2.0 * bevel) + (d - 2.0 * bevel)) / 3.0;
+                let edge_reduction = 12.0
+                    * (PI * bevel.powi(2) / 4.0)
+                    * ((w - 2.0 * bevel) + (h - 2.0 * bevel) + (d - 2.0 * bevel))
+                    / 3.0;
 
                 base_volume - corner_reduction - edge_reduction
-            },
+            }
             Shape3D::Cylinder(radius, height) => PI * radius.powi(2) * height,
             Shape3D::Polyhedron(vertices, faces) => {
                 // Calculate volume using the divergence theorem with tetrahedra
@@ -190,10 +196,10 @@ impl Shape3D {
     pub fn center_of_mass(&self) -> (f64, f64, f64) {
         match self {
             // For these simple shapes, the center of mass is at the geometric center
-            Shape3D::Sphere(_) |
-            Shape3D::Cuboid(_, _, _) |
-            Shape3D::BeveledCuboid(_, _, _, _) |
-            Shape3D::Cylinder(_, _) => (0.0, 0.0, 0.0),
+            Shape3D::Sphere(_)
+            | Shape3D::Cuboid(_, _, _)
+            | Shape3D::BeveledCuboid(_, _, _, _)
+            | Shape3D::Cylinder(_, _) => (0.0, 0.0, 0.0),
 
             // faces are going to be used later I'm sure
             Shape3D::Polyhedron(vertices, _faces) => {
@@ -223,7 +229,7 @@ impl Shape3D {
                 // For a solid sphere, moment of inertia is (2/5) * m * r²
                 let i = (2.0 / 5.0) * mass * radius.powi(2);
                 [i, i, i, 0.0, 0.0, 0.0] // Diagonal terms only
-            },
+            }
             Shape3D::Cuboid(w, h, d) => {
                 // For a cuboid, the moments of inertia are:
                 // Ixx = (1/12) * m * (h² + d²)
@@ -233,7 +239,7 @@ impl Shape3D {
                 let iyy = (1.0 / 12.0) * mass * (w.powi(2) + d.powi(2));
                 let izz = (1.0 / 12.0) * mass * (w.powi(2) + h.powi(2));
                 [ixx, iyy, izz, 0.0, 0.0, 0.0] // Diagonal terms only
-            },
+            }
             Shape3D::BeveledCuboid(w, h, d, bevel) => {
                 // Use the regular cuboid calculation with a small adjustment
                 // This is an approximation that accounts for the slight reduction in moment of inertia
@@ -244,7 +250,7 @@ impl Shape3D {
                 let izz = (1.0 / 12.0) * mass * (w.powi(2) + h.powi(2)) * bevel_factor;
 
                 [ixx, iyy, izz, 0.0, 0.0, 0.0] // Diagonal terms only
-            },
+            }
             Shape3D::Cylinder(radius, height) => {
                 // For a cylinder around its center of mass
                 // Ixx = Iyy = (1/12) * m * (3r² + h²)
@@ -253,7 +259,7 @@ impl Shape3D {
                 let izz = (1.0 / 2.0) * mass * radius.powi(2);
 
                 [ixx_iyy, ixx_iyy, izz, 0.0, 0.0, 0.0] // Diagonal terms only
-            },
+            }
             Shape3D::Polyhedron(vertices, _) => {
                 // For a general polyhedron, calculate the inertia tensor numerically
                 // This is a simplified approach assuming uniform density
@@ -291,7 +297,7 @@ impl Shape3D {
                     izz * scale_factor,
                     ixy * scale_factor,
                     ixz * scale_factor,
-                    iyz * scale_factor
+                    iyz * scale_factor,
                 ]
             }
         }
@@ -313,24 +319,27 @@ impl Shape3D {
                 let half_width = width / 2.0;
                 let half_height = height / 2.0;
                 let half_depth = depth / 2.0;
-                (half_width * half_width + half_height * half_height + half_depth * half_depth).sqrt()
-            },
+                (half_width * half_width + half_height * half_height + half_depth * half_depth)
+                    .sqrt()
+            }
             Shape3D::BeveledCuboid(width, height, depth, _bevel) => {
                 // For a beveled cuboid, the bounding radius is the same as a regular cuboid
                 // The bevels are inward, so they don't increase the bounding radius
                 let half_width = width / 2.0;
                 let half_height = height / 2.0;
                 let half_depth = depth / 2.0;
-                (half_width * half_width + half_height * half_height + half_depth * half_depth).sqrt()
-            },
+                (half_width * half_width + half_height * half_height + half_depth * half_depth)
+                    .sqrt()
+            }
             Shape3D::Cylinder(radius, height) => {
                 // Maximum distance from center to any point
                 (radius.powi(2) + (height / 2.0).powi(2)).sqrt()
-            },
+            }
             Shape3D::Polyhedron(vertices, _) => {
                 // Measured from the local origin - the point the body's position
                 // refers to and the frame the support function places vertices in.
-                vertices.iter()
+                vertices
+                    .iter()
                     .map(|(x, y, z)| (x * x + y * y + z * z).sqrt())
                     .fold(0.0, f64::max)
             }
@@ -368,7 +377,7 @@ impl Shape3D {
                 }
 
                 vertices
-            },
+            }
             Shape3D::Cuboid(w, h, d) => {
                 // 8 vertices of a cuboid
                 let w2 = w / 2.0;
@@ -385,7 +394,7 @@ impl Shape3D {
                     (w2, h2, d2),
                     (-w2, h2, d2),
                 ]
-            },
+            }
             Shape3D::BeveledCuboid(w, h, d, bevel) => {
                 let w2 = w / 2.0;
                 let h2 = h / 2.0;
@@ -421,11 +430,7 @@ impl Shape3D {
                     let dz = if cz < 0.0 { 1.0 } else { -1.0 };
 
                     // Calculate corner center (moved inward by bevel)
-                    let corner_center: (f64, f64, f64) = (
-                        cx + dx * b,
-                        cy + dy * b,
-                        cz + dz * b
-                    );
+                    let corner_center: (f64, f64, f64) = (cx + dx * b, cy + dy * b, cz + dz * b);
 
                     // Add indices for this corner
                     let mut corner_indices = Vec::new();
@@ -446,7 +451,7 @@ impl Shape3D {
                             let vertex: (f64, f64, f64) = (
                                 corner_center.0 + sx * b * dx.signum(),
                                 corner_center.1 + sy * b * dy.signum(),
-                                corner_center.2 + sz * b * dz.signum()
+                                corner_center.2 + sz * b * dz.signum(),
                             );
 
                             vertices.push(vertex);
@@ -463,9 +468,18 @@ impl Shape3D {
 
                 // Define the 12 edges as pairs of corner indices
                 let edges: [(usize, usize); 12] = [
-                    (0, 1), (1, 2), (2, 3), (3, 0), // Front face edges
-                    (4, 5), (5, 6), (6, 7), (7, 4), // Back face edges
-                    (0, 4), (1, 5), (2, 6), (3, 7)  // Connecting edges
+                    (0, 1),
+                    (1, 2),
+                    (2, 3),
+                    (3, 0), // Front face edges
+                    (4, 5),
+                    (5, 6),
+                    (6, 7),
+                    (7, 4), // Back face edges
+                    (0, 4),
+                    (1, 5),
+                    (2, 6),
+                    (3, 7), // Connecting edges
                 ];
 
                 let edge_segments = 6; // Number of segments for each edge
@@ -482,9 +496,33 @@ impl Shape3D {
                     let z_same = (c1z - c2z).abs() < 1e-5;
 
                     // Determine axis directions
-                    let x_dir = if !x_same { if c1x < c2x { 1.0 } else { -1.0 } } else { 0.0 };
-                    let y_dir = if !y_same { if c1y < c2y { 1.0 } else { -1.0 } } else { 0.0 };
-                    let z_dir = if !z_same { if c1z < c2z { 1.0 } else { -1.0 } } else { 0.0 };
+                    let x_dir = if !x_same {
+                        if c1x < c2x {
+                            1.0
+                        } else {
+                            -1.0
+                        }
+                    } else {
+                        0.0
+                    };
+                    let y_dir = if !y_same {
+                        if c1y < c2y {
+                            1.0
+                        } else {
+                            -1.0
+                        }
+                    } else {
+                        0.0
+                    };
+                    let z_dir = if !z_same {
+                        if c1z < c2z {
+                            1.0
+                        } else {
+                            -1.0
+                        }
+                    } else {
+                        0.0
+                    };
 
                     // Calculate edge length (accounting for bevels at both ends)
                     let edge_length = if !x_same {
@@ -508,7 +546,7 @@ impl Shape3D {
                     let start: (f64, f64, f64) = (
                         c1x + (if !x_same { x_dir * b } else { 0.0 }),
                         c1y + (if !y_same { y_dir * b } else { 0.0 }),
-                        c1z + (if !z_same { z_dir * b } else { 0.0 })
+                        c1z + (if !z_same { z_dir * b } else { 0.0 }),
                     );
 
                     let mut edge_indices = Vec::new();
@@ -522,7 +560,7 @@ impl Shape3D {
                         let center: (f64, f64, f64) = (
                             start.0 + x_dir * t * edge_length,
                             start.1 + y_dir * t * edge_length,
-                            start.2 + z_dir * t * edge_length
+                            start.2 + z_dir * t * edge_length,
                         );
 
                         // Create vertices in a circular pattern around the center
@@ -538,7 +576,7 @@ impl Shape3D {
                             let vertex: (f64, f64, f64) = (
                                 center.0 + (perp1.0 * cos_angle + perp2.0 * sin_angle) * b,
                                 center.1 + (perp1.1 * cos_angle + perp2.1 * sin_angle) * b,
-                                center.2 + (perp1.2 * cos_angle + perp2.2 * sin_angle) * b
+                                center.2 + (perp1.2 * cos_angle + perp2.2 * sin_angle) * b,
                             );
 
                             vertices.push(vertex);
@@ -561,9 +599,9 @@ impl Shape3D {
                     ((0.0, -h2, 0.0), (0.0, -1.0, 0.0)), // Bottom face (y-)
                     ((0.0, h2, 0.0), (0.0, 1.0, 0.0)),   // Top face (y+)
                     ((w2, 0.0, 0.0), (1.0, 0.0, 0.0)),   // Right face (x+)
-                    ((-w2, 0.0, 0.0), (-1.0, 0.0, 0.0)),  // Left face (x-)
-                    ((0.0, 0.0, -d2), (0.0, 0.0, -1.0)),  // Front face (z-)
-                    ((0.0, 0.0, d2), (0.0, 0.0, 1.0))     // Back face (z+)
+                    ((-w2, 0.0, 0.0), (-1.0, 0.0, 0.0)), // Left face (x-)
+                    ((0.0, 0.0, -d2), (0.0, 0.0, -1.0)), // Front face (z-)
+                    ((0.0, 0.0, d2), (0.0, 0.0, 1.0)),   // Back face (z+)
                 ];
 
                 let face_segments = 6; // Number of segments for face grid
@@ -580,11 +618,7 @@ impl Shape3D {
                     let face_d = if use_z { d - 2.0 * b } else { 0.0 };
 
                     // Calculate face center (moved inward by normal * b)
-                    let face_center: (f64, f64, f64) = (
-                        fx - nx * b,
-                        fy - ny * b,
-                        fz - nz * b
-                    );
+                    let face_center: (f64, f64, f64) = (fx - nx * b, fy - ny * b, fz - nz * b);
 
                     // Create a grid of vertices for the face
                     for i in 0..=face_segments {
@@ -596,8 +630,7 @@ impl Shape3D {
                             // Skip corners and edges (handled separately)
                             let u_abs = u.abs();
                             let v_abs = v.abs();
-                            if (u_abs > 0.8 && v_abs > 0.8) ||
-                                (u_abs < 0.2 && v_abs < 0.2) {
+                            if (u_abs > 0.8 && v_abs > 0.8) || (u_abs < 0.2 && v_abs < 0.2) {
                                 continue;
                             }
 
@@ -607,21 +640,21 @@ impl Shape3D {
                                 (
                                     face_center.0,
                                     face_center.1 + v * face_h / 2.0,
-                                    face_center.2 + u * face_d / 2.0
+                                    face_center.2 + u * face_d / 2.0,
                                 )
                             } else if ny.abs() > 0.5 {
                                 // Y-aligned face
                                 (
                                     face_center.0 + u * face_w / 2.0,
                                     face_center.1,
-                                    face_center.2 + v * face_d / 2.0
+                                    face_center.2 + v * face_d / 2.0,
                                 )
                             } else {
                                 // Z-aligned face
                                 (
                                     face_center.0 + u * face_w / 2.0,
                                     face_center.1 + v * face_h / 2.0,
-                                    face_center.2
+                                    face_center.2,
                                 )
                             };
 
@@ -638,7 +671,7 @@ impl Shape3D {
                     (w2 - b, 0.0, 0.0),  // Right
                     (-w2 + b, 0.0, 0.0), // Left
                     (0.0, 0.0, -d2 + b), // Front
-                    (0.0, 0.0, d2 - b)   // Back
+                    (0.0, 0.0, d2 - b),  // Back
                 ];
 
                 for &center in face_centers.iter() {
@@ -647,7 +680,7 @@ impl Shape3D {
 
                 // Final result
                 vertices
-            },
+            }
             Shape3D::Cylinder(radius, height) => {
                 // Create a low-poly cylinder approximation
                 let num_segments = 16;
@@ -671,7 +704,7 @@ impl Shape3D {
                 }
 
                 vertices
-            },
+            }
             Shape3D::Polyhedron(vertices, _) => {
                 // Just return the existing vertices
                 vertices.clone()
@@ -686,12 +719,28 @@ impl Shape3D {
             Shape3D::Sphere(_) => {
                 // Create faces for icosphere (simplified version with 20 triangular faces)
                 vec![
-                    vec![0, 8, 4], vec![0, 4, 6], vec![0, 6, 10], vec![0, 10, 2], vec![0, 2, 8],
-                    vec![1, 9, 5], vec![1, 5, 7], vec![1, 7, 11], vec![1, 11, 3], vec![1, 3, 9],
-                    vec![4, 8, 9], vec![4, 9, 5], vec![6, 4, 5], vec![6, 5, 7], vec![10, 6, 7],
-                    vec![10, 7, 11], vec![2, 10, 11], vec![2, 11, 3], vec![8, 2, 3], vec![8, 3, 9]
+                    vec![0, 8, 4],
+                    vec![0, 4, 6],
+                    vec![0, 6, 10],
+                    vec![0, 10, 2],
+                    vec![0, 2, 8],
+                    vec![1, 9, 5],
+                    vec![1, 5, 7],
+                    vec![1, 7, 11],
+                    vec![1, 11, 3],
+                    vec![1, 3, 9],
+                    vec![4, 8, 9],
+                    vec![4, 9, 5],
+                    vec![6, 4, 5],
+                    vec![6, 5, 7],
+                    vec![10, 6, 7],
+                    vec![10, 7, 11],
+                    vec![2, 10, 11],
+                    vec![2, 11, 3],
+                    vec![8, 2, 3],
+                    vec![8, 3, 9],
                 ]
-            },
+            }
             Shape3D::Cuboid(_, _, _) => {
                 // 6 faces of a cuboid
                 vec![
@@ -700,9 +749,9 @@ impl Shape3D {
                     vec![0, 4, 7, 3], // Left
                     vec![1, 5, 6, 2], // Right
                     vec![0, 1, 5, 4], // Front
-                    vec![3, 2, 6, 7]  // Back
+                    vec![3, 2, 6, 7], // Back
                 ]
-            },
+            }
             Shape3D::BeveledCuboid(_, _, _, _) => {
                 let mut faces = Vec::new();
                 let vertices = self.create_vertices();
@@ -733,7 +782,7 @@ impl Shape3D {
                         3 => (-1.0, 0.0, 0.0), // Left
                         4 => (0.0, 0.0, -1.0), // Front
                         5 => (0.0, 0.0, 1.0),  // Back
-                        _ => unreachable!()
+                        _ => unreachable!(),
                     };
 
                     // Find vertices that are on this face plane
@@ -747,23 +796,21 @@ impl Shape3D {
                         let vec = (
                             vertex.0 - center.0,
                             vertex.1 - center.1,
-                            vertex.2 - center.2
+                            vertex.2 - center.2,
                         );
 
                         // Calculate dot product with normal
-                        let dot = vec.0 * face_normal.0 + vec.1 * face_normal.1 + vec.2 * face_normal.2;
+                        let dot =
+                            vec.0 * face_normal.0 + vec.1 * face_normal.1 + vec.2 * face_normal.2;
 
                         // If dot product is close to zero, vertex is on the face plane
                         if dot.abs() < 0.01 {
                             // Calculate distance from center in face plane
-                            let dist_sq =
-                                vec.0 * vec.0 +
-                                    vec.1 * vec.1 +
-                                    vec.2 * vec.2 -
-                                    dot * dot;
+                            let dist_sq = vec.0 * vec.0 + vec.1 * vec.1 + vec.2 * vec.2 - dot * dot;
 
                             // If within face bounds, add to face vertices
-                            if dist_sq < 0.25 { // Adjust this threshold as needed
+                            if dist_sq < 0.25 {
+                                // Adjust this threshold as needed
                                 face_vertices.push(i);
                             }
                         }
@@ -783,21 +830,19 @@ impl Shape3D {
                         let angle_a = vec_a.0.atan2(vec_a.1);
                         let angle_b = vec_b.0.atan2(vec_b.1);
 
-                        angle_a.partial_cmp(&angle_b).unwrap_or(std::cmp::Ordering::Equal)
+                        angle_a
+                            .partial_cmp(&angle_b)
+                            .unwrap_or(std::cmp::Ordering::Equal)
                     });
 
                     // Create triangular faces by connecting center to each pair of adjacent vertices
                     for i in 0..face_vertices.len() {
                         let next_i = (i + 1) % face_vertices.len();
-                        faces.push(vec![
-                            center_idx,
-                            face_vertices[i],
-                            face_vertices[next_i]
-                        ]);
+                        faces.push(vec![center_idx, face_vertices[i], face_vertices[next_i]]);
                     }
                 }
                 faces
-            },
+            }
             Shape3D::Cylinder(_, _) => {
                 let num_segments = 16;
                 let mut faces = Vec::new();
@@ -805,7 +850,7 @@ impl Shape3D {
                 // Top face (fan from center)
                 let mut top_face = vec![0]; // Center point
                 for i in 0..num_segments {
-                    top_face.push(2 + i*2);
+                    top_face.push(2 + i * 2);
                 }
                 top_face.push(2); // Close the loop
                 faces.push(top_face);
@@ -813,24 +858,24 @@ impl Shape3D {
                 // Bottom face (fan from center)
                 let mut bottom_face = vec![1]; // Center point
                 for i in (0..num_segments).rev() {
-                    bottom_face.push(3 + i*2);
+                    bottom_face.push(3 + i * 2);
                 }
-                bottom_face.push(3 + (num_segments-1)*2); // Close the loop
+                bottom_face.push(3 + (num_segments - 1) * 2); // Close the loop
                 faces.push(bottom_face);
 
                 // Side faces (quads)
                 for i in 0..num_segments {
                     let next_i = (i + 1) % num_segments;
                     faces.push(vec![
-                        2 + i*2,             // Top current
-                        2 + next_i*2,        // Top next
-                        3 + next_i*2,        // Bottom next
-                        3 + i*2              // Bottom current
+                        2 + i * 2,      // Top current
+                        2 + next_i * 2, // Top next
+                        3 + next_i * 2, // Bottom next
+                        3 + i * 2,      // Bottom current
                     ]);
                 }
 
                 faces
-            },
+            }
             Shape3D::Polyhedron(_, faces) => {
                 // Return the existing faces
                 faces.clone()
@@ -846,7 +891,7 @@ impl Shape3D {
             Shape3D::Sphere(radius) => {
                 // Point is inside if distance from center <= radius
                 x.powi(2) + y.powi(2) + z.powi(2) <= radius.powi(2)
-            },
+            }
             Shape3D::Cuboid(w, h, d) => {
                 // Point is inside if within all dimensions
                 let w2 = w / 2.0;
@@ -854,7 +899,7 @@ impl Shape3D {
                 let d2 = d / 2.0;
 
                 x.abs() <= w2 && y.abs() <= h2 && z.abs() <= d2
-            },
+            }
             Shape3D::BeveledCuboid(w, h, d, bevel) => {
                 // Check if inside the main cuboid
                 let w2 = w / 2.0;
@@ -879,13 +924,13 @@ impl Shape3D {
 
                 // Check if within the beveled corner sphere
                 dx.powi(2) + dy.powi(2) + dz.powi(2) <= bevel.powi(2)
-            },
+            }
             Shape3D::Cylinder(radius, height) => {
                 let h2 = height / 2.0;
 
                 // Check if point is within cylinder bounds
                 x.powi(2) + z.powi(2) <= radius.powi(2) && y.abs() <= h2
-            },
+            }
             Shape3D::Polyhedron(_, _) => {
                 // Point-in-polyhedron check is complex
                 // A full implementation would use ray casting or similar algorithm
@@ -897,7 +942,6 @@ impl Shape3D {
             }
         }
     }
-
 
     /// Gets the face number (1-6) that corresponds to the normal direction
     /// Useful for determining which face of a die is pointing in a particular direction
@@ -935,8 +979,8 @@ impl Shape3D {
                         Some(3) // Front face
                     }
                 }
-            },
-            _ => None // Not applicable for non-die shapes
+            }
+            _ => None, // Not applicable for non-die shapes
         }
     }
 
@@ -945,10 +989,15 @@ impl Shape3D {
         match self {
             Shape3D::Sphere(radius) => format!("Sphere(radius={})", radius),
             Shape3D::Cuboid(w, h, d) => format!("Cuboid({}×{}×{})", w, h, d),
-            Shape3D::BeveledCuboid(w, h, d, b) => format!("BeveledCuboid({}×{}×{}, bevel={})", w, h, d, b),
+            Shape3D::BeveledCuboid(w, h, d, b) => {
+                format!("BeveledCuboid({}×{}×{}, bevel={})", w, h, d, b)
+            }
             Shape3D::Cylinder(r, h) => format!("Cylinder(radius={}, height={})", r, h),
-            Shape3D::Polyhedron(vertices, faces) =>
-                format!("Polyhedron({} vertices, {} faces)", vertices.len(), faces.len()),
+            Shape3D::Polyhedron(vertices, faces) => format!(
+                "Polyhedron({} vertices, {} faces)",
+                vertices.len(),
+                faces.len()
+            ),
         }
     }
 
@@ -957,7 +1006,7 @@ impl Shape3D {
         &self,
         local_point: (f64, f64, f64),
         position: (f64, f64, f64),
-        orientation: (f64, f64, f64)
+        orientation: (f64, f64, f64),
     ) -> (f64, f64, f64) {
         // First rotate the point
         let rotated: (f64, f64, f64) = rotate_point(local_point, orientation);
@@ -966,7 +1015,7 @@ impl Shape3D {
         (
             rotated.0 + position.0,
             rotated.1 + position.1,
-            rotated.2 + position.2
+            rotated.2 + position.2,
         )
     }
 }
@@ -984,12 +1033,15 @@ pub struct PhysicalObject3D {
     pub angular_velocity: (f64, f64, f64),
     /// Orientation as Euler angles in radians (roll, pitch, yaw)
     pub orientation: Orientation,
-    pub physics_constants: PhysicsConstants
+    pub physics_constants: PhysicsConstants,
 }
 
 impl PhysicalObject3D {
     /// Creates a new physical object with the given parameters
-    #[allow(clippy::too_many_arguments, reason = "public signature; grouping the arguments would break every caller")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public signature; grouping the arguments would break every caller"
+    )]
     pub fn new(
         mass: f64,
         velocity: (f64, f64, f64),
@@ -998,17 +1050,11 @@ impl PhysicalObject3D {
         material: Option<Material>,
         angular_velocity: (f64, f64, f64),
         orientation: (f64, f64, f64),
-        physics_constants: PhysicsConstants
+        physics_constants: PhysicsConstants,
     ) -> Self {
         let orientation = Orientation::from_tuple(orientation);
         PhysicalObject3D {
-            object: ObjectIn3D::new(
-                mass,
-                velocity.0,
-                velocity.1,
-                velocity.2,
-                position
-            ),
+            object: ObjectIn3D::new(mass, velocity.0, velocity.1, velocity.2, position),
             shape,
             material,
             angular_velocity,
@@ -1018,7 +1064,10 @@ impl PhysicalObject3D {
     }
 
     /// Creates a new die (standard six-sided die) with the given parameters
-    #[allow(clippy::too_many_arguments, reason = "public signature; grouping the arguments would break every caller")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public signature; grouping the arguments would break every caller"
+    )]
     pub fn new_die(
         mass: f64,
         size: f64,
@@ -1028,7 +1077,7 @@ impl PhysicalObject3D {
         angular_velocity: (f64, f64, f64),
         orientation: (f64, f64, f64),
         material: Option<Material>,
-        physics_constants: PhysicsConstants
+        physics_constants: PhysicsConstants,
     ) -> Self {
         Self::new(
             mass,
@@ -1043,18 +1092,26 @@ impl PhysicalObject3D {
     }
 
     /// Applies a force to the object
-    pub fn apply_force(&mut self, force: (f64, f64, f64), duration: f64) -> Result<(), &'static str> {
+    pub fn apply_force(
+        &mut self,
+        force: (f64, f64, f64),
+        duration: f64,
+    ) -> Result<(), &'static str> {
         crate::interactions::apply_force_3d(
             &crate::utils::DEFAULT_PHYSICS_CONSTANTS,
             &mut self.object,
             force,
-            duration
+            duration,
         )
     }
 
     /// Returns a tuple of the directional velocities
     pub fn velocity(&mut self) -> VelocityVector {
-        VelocityVector(self.object.velocity.x, self.object.velocity.y, self.object.velocity.z)
+        VelocityVector(
+            self.object.velocity.x,
+            self.object.velocity.y,
+            self.object.velocity.z,
+        )
     }
 
     /// Applies a torque (rotational force) to the object
@@ -1108,7 +1165,7 @@ impl PhysicalObject3D {
         (
             rotated.0 + self.object.position.x,
             rotated.1 + self.object.position.y,
-            rotated.2 + self.object.position.z
+            rotated.2 + self.object.position.z,
         )
     }
     /// Helper method to get all corner positions in world space
@@ -1127,7 +1184,7 @@ impl PhysicalObject3D {
                 (-half_w, -half_h, half_d),
                 (half_w, -half_h, half_d),
                 (half_w, half_h, half_d),
-                (-half_w, half_h, half_d)
+                (-half_w, half_h, half_d),
             ];
 
             let mut corners = [(0.0, 0.0, 0.0); 8];
@@ -1156,8 +1213,12 @@ impl PhysicalObject3D {
         let position: (f64, f64, f64) = self.object.position.to_coord();
 
         // Transform local vertices to world space
-        local_vertices.iter()
-            .map(|v| self.shape.transform_point(*v, position, self.orientation.to_tuple()))
+        local_vertices
+            .iter()
+            .map(|v| {
+                self.shape
+                    .transform_point(*v, position, self.orientation.to_tuple())
+            })
             .collect()
     }
 
@@ -1168,12 +1229,18 @@ impl PhysicalObject3D {
         let position = self.object.position.to_coord();
 
         // Transform faces to world space
-        faces.iter().map(|face| {
-            face.iter().map(|&idx| {
-                let vertex = local_vertices[idx];
-                self.shape.transform_point(vertex, position, self.orientation.to_tuple())
-            }).collect()
-        }).collect()
+        faces
+            .iter()
+            .map(|face| {
+                face.iter()
+                    .map(|&idx| {
+                        let vertex = local_vertices[idx];
+                        self.shape
+                            .transform_point(vertex, position, self.orientation.to_tuple())
+                    })
+                    .collect()
+            })
+            .collect()
     }
 
     /// For dice, determines which face is currently facing up
@@ -1187,7 +1254,7 @@ impl PhysicalObject3D {
             let inverted_orientation: (f64, f64, f64) = (
                 -self.orientation.roll,
                 -self.orientation.pitch,
-                -self.orientation.yaw
+                -self.orientation.yaw,
             );
 
             let obj_up: (f64, f64, f64) = rotate_point(up, inverted_orientation);
@@ -1246,17 +1313,15 @@ impl PhysicalObject3D {
     /// Check if the object is at rest (stopped moving)
     pub fn is_at_rest(&self, linear_threshold: f64, angular_threshold: f64) -> bool {
         // Calculate linear and angular speed
-        let linear_speed = (
-            self.object.velocity.x.powi(2) +
-                self.object.velocity.y.powi(2) +
-                self.object.velocity.z.powi(2)
-        ).sqrt();
+        let linear_speed = (self.object.velocity.x.powi(2)
+            + self.object.velocity.y.powi(2)
+            + self.object.velocity.z.powi(2))
+        .sqrt();
 
-        let angular_speed = (
-            self.angular_velocity.0.powi(2) +
-                self.angular_velocity.1.powi(2) +
-                self.angular_velocity.2.powi(2)
-        ).sqrt();
+        let angular_speed = (self.angular_velocity.0.powi(2)
+            + self.angular_velocity.1.powi(2)
+            + self.angular_velocity.2.powi(2))
+        .sqrt();
 
         // Check if both are below threshold
         linear_speed < linear_threshold && angular_speed < angular_threshold

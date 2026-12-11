@@ -41,27 +41,25 @@
 //! let exact = physics.get_latest_state();
 //! ```
 
-mod state;
 mod config;
-mod physics_world;
 mod handle;
+mod physics_world;
+mod state;
 mod thread;
 
 #[cfg(feature = "constraints")]
 mod world_constraints;
 
-pub use state::{ObjectId, ObjectState, StateBuffer, WorldState};
 pub use config::WorldConfig;
-pub use physics_world::{PhysicsWorld, ForceId, ContinuousForce};
-pub use handle::{PhysicsHandle, PhysicsCommand, WorldClosed};
+pub use handle::{PhysicsCommand, PhysicsHandle, WorldClosed};
+pub use physics_world::{ContinuousForce, ForceId, PhysicsWorld};
+pub use state::{ObjectId, ObjectState, StateBuffer, WorldState};
 pub use thread::{spawn_physics_thread, STATE_CHANNEL_CAPACITY};
 
 #[cfg(feature = "constraints")]
-pub use state::{
-    ConstraintState, JointState, SpringState, RopeState, RopeChainState, HingeState,
-};
+pub use state::{ConstraintState, HingeState, JointState, RopeChainState, RopeState, SpringState};
 
 #[cfg(feature = "constraints")]
 pub use world_constraints::{
-    ConstraintId, WorldConstraint, WorldJoint3D, WorldSpring3D, WorldRope3D,
+    ConstraintId, WorldConstraint, WorldJoint3D, WorldRope3D, WorldSpring3D,
 };

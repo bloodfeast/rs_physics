@@ -6,9 +6,9 @@
 //! The heat equation: ∂T/∂t = α * (∂²T/∂x² + ∂²T/∂y² + ∂²T/∂z²)
 //! where α is thermal diffusivity.
 
-use crate::utils::PhysicsError;
-use super::validation::validate_grid_dimensions_3d;
 use super::thermal_grid::ThermalBoundaryCondition;
+use super::validation::validate_grid_dimensions_3d;
+use crate::utils::PhysicsError;
 
 // ============================================================================
 // Grid Face (for 3D boundary conditions)
@@ -186,7 +186,13 @@ impl ThermalGrid3D {
     }
 
     /// Sets the temperature at a specific cell
-    pub fn set_temperature(&mut self, x: usize, y: usize, z: usize, temp: f64) -> Result<(), PhysicsError> {
+    pub fn set_temperature(
+        &mut self,
+        x: usize,
+        y: usize,
+        z: usize,
+        temp: f64,
+    ) -> Result<(), PhysicsError> {
         if x >= self.width || y >= self.height || z >= self.depth {
             return Err(PhysicsError::CalculationError(
                 "Index out of bounds".to_string(),
@@ -216,7 +222,13 @@ impl ThermalGrid3D {
     }
 
     /// Adds a heat source at the specified position
-    pub fn add_heat_source(&mut self, x: usize, y: usize, z: usize, power: f64) -> Result<(), PhysicsError> {
+    pub fn add_heat_source(
+        &mut self,
+        x: usize,
+        y: usize,
+        z: usize,
+        power: f64,
+    ) -> Result<(), PhysicsError> {
         if x >= self.width || y >= self.height || z >= self.depth {
             return Err(PhysicsError::CalculationError(
                 "Index out of bounds".to_string(),
@@ -228,7 +240,8 @@ impl ThermalGrid3D {
 
     /// Removes heat source at specified position
     pub fn remove_heat_source(&mut self, x: usize, y: usize, z: usize) {
-        self.heat_sources.retain(|s| s.x != x || s.y != y || s.z != z);
+        self.heat_sources
+            .retain(|s| s.x != x || s.y != y || s.z != z);
     }
 
     /// Clears all heat sources
@@ -475,7 +488,10 @@ impl ThermalGrid3D {
     }
 
     /// Sets a cubic region to a specific temperature
-    #[allow(clippy::too_many_arguments, reason = "public signature; grouping the arguments would break every caller")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public signature; grouping the arguments would break every caller"
+    )]
     pub fn set_region(
         &mut self,
         x_start: usize,
@@ -807,7 +823,13 @@ mod tests {
 
         // Should approach more uniform temperature than initial
         let final_diff = grid.max_temperature() - grid.min_temperature();
-        assert!(final_diff < initial_diff, "Temperature should become more uniform");
-        assert!(final_diff < 100.0, "Max temperature difference should decrease significantly");
+        assert!(
+            final_diff < initial_diff,
+            "Temperature should become more uniform"
+        );
+        assert!(
+            final_diff < 100.0,
+            "Max temperature difference should decrease significantly"
+        );
     }
 }

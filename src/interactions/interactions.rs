@@ -1,10 +1,9 @@
 // src/interactions.rs
 
-use crate::utils::PhysicsConstants;
 use crate::forces::Force;
 use crate::models::Object;
 use crate::physics;
-
+use crate::utils::PhysicsConstants;
 
 impl Object {
     /// Creates a new `Object` with the given mass, velocity, and position.
@@ -43,14 +42,12 @@ impl Object {
     }
 
     pub fn add_force(&mut self, force: Force) {
-        self.forces.retain(|f| {
-            match force {
-                Force::Gravity(_) => !matches!(f, Force::Gravity(_)),
-                Force::Drag { .. } => !matches!(f, Force::Drag { .. }),
-                Force::Spring { .. } => !matches!(f, Force::Spring { .. }),
-                Force::Constant(_) => !matches!(f, Force::Constant(_)),
-                Force::Thrust { .. } => !matches!(f, Force::Thrust { .. }),
-            }
+        self.forces.retain(|f| match force {
+            Force::Gravity(_) => !matches!(f, Force::Gravity(_)),
+            Force::Drag { .. } => !matches!(f, Force::Drag { .. }),
+            Force::Spring { .. } => !matches!(f, Force::Spring { .. }),
+            Force::Constant(_) => !matches!(f, Force::Constant(_)),
+            Force::Thrust { .. } => !matches!(f, Force::Thrust { .. }),
         });
         self.forces.push(force);
     }
@@ -92,7 +89,7 @@ pub fn elastic_collision(
     angle: f64,
     duration: f64,
     drag_coefficient: f64,
-    cross_sectional_area: f64
+    cross_sectional_area: f64,
 ) -> Result<(), &'static str> {
     if duration <= 0.0 {
         return Err("Collision duration must be positive");
@@ -121,11 +118,14 @@ pub fn elastic_collision(
     let gravity_effect = constants.gravity * duration * angle.sin();
 
     // Simplified air resistance calculation
-    let air_resistance_factor = 0.5 * constants.air_density * drag_coefficient * cross_sectional_area * duration;
+    let air_resistance_factor =
+        0.5 * constants.air_density * drag_coefficient * cross_sectional_area * duration;
 
     // Calculate final velocities considering gravity and air resistance
-    obj1.velocity = v1_final - gravity_effect - air_resistance_factor * v1_final.abs() * v1_final / m1;
-    obj2.velocity = v2_final - gravity_effect - air_resistance_factor * v2_final.abs() * v2_final / m2;
+    obj1.velocity =
+        v1_final - gravity_effect - air_resistance_factor * v1_final.abs() * v1_final / m1;
+    obj2.velocity =
+        v2_final - gravity_effect - air_resistance_factor * v2_final.abs() * v2_final / m2;
 
     Ok(())
 }
@@ -157,7 +157,11 @@ pub fn elastic_collision(
 /// assert!((force - 1.98e20).abs() < 1e18); // Approximate force between Earth and Moon
 /// ```
 ///
-pub fn gravitational_force(constants: &PhysicsConstants, obj1: &Object, obj2: &Object) -> Result<f64, &'static str> {
+pub fn gravitational_force(
+    constants: &PhysicsConstants,
+    obj1: &Object,
+    obj2: &Object,
+) -> Result<f64, &'static str> {
     let distance = (obj2.position - obj1.position).abs();
     if distance == 0.0 {
         return Err("Objects cannot be at the same position");
@@ -192,7 +196,12 @@ pub fn gravitational_force(constants: &PhysicsConstants, obj1: &Object, obj2: &O
 /// assert_eq!(obj.position, 0.5);
 /// ```
 ///
-pub fn apply_force(constants: &PhysicsConstants, obj: &mut Object, force: f64, time: f64) -> Result<(), &'static str> {
+pub fn apply_force(
+    constants: &PhysicsConstants,
+    obj: &mut Object,
+    force: f64,
+    time: f64,
+) -> Result<(), &'static str> {
     if time < 0.0 {
         return Err("Time cannot be negative");
     }

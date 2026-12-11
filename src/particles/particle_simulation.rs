@@ -190,7 +190,6 @@ impl Simulation {
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx")]
     unsafe fn step_avx(&mut self) {
-
         let n = self.speeds.len();
         let mut i = 0;
         // Process particles in blocks of 4 using AVX.
@@ -285,7 +284,6 @@ impl Simulation {
         }
         Ok(())
     }
-
 
     /// Private helper function to update a slice of particle arrays in parallel.
     ///

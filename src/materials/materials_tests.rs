@@ -1,7 +1,7 @@
 // src/materials_tests.rs
 
-use crate::materials::{Material, BreakageType};
 use crate::assert_float_eq;
+use crate::materials::{BreakageType, Material};
 
 /// Helper function to create test materials
 fn create_test_materials() -> (Material, Material, Material) {
@@ -11,40 +11,48 @@ fn create_test_materials() -> (Material, Material, Material) {
 #[test]
 fn test_material_creation() {
     let result = Material::new(
-        7850.0,     // density
-        200.0e9,    // youngs_modulus
-        0.3,        // poisson_ratio
-        0.74,       // friction_coefficient
-        0.85,       // restitution_coefficient
-        0.002,      // rolling_resistance_coefficient
-        43.0,       // thermal_conductivity
-        490.0,      // specific_heat_capacity
-        250.0e6,    // yield_strength
-        400.0e6,    // ultimate_strength
+        7850.0,  // density
+        200.0e9, // youngs_modulus
+        0.3,     // poisson_ratio
+        0.74,    // friction_coefficient
+        0.85,    // restitution_coefficient
+        0.002,   // rolling_resistance_coefficient
+        43.0,    // thermal_conductivity
+        490.0,   // specific_heat_capacity
+        250.0e6, // yield_strength
+        400.0e6, // ultimate_strength
     );
 
     assert!(result.is_ok());
     let material = result.unwrap();
     assert_float_eq(material.density, 7850.0, 1e-6, Some("Density check"));
-    assert_float_eq(material.youngs_modulus, 200.0e9, 1e-6, Some("Young's modulus check"));
+    assert_float_eq(
+        material.youngs_modulus,
+        200.0e9,
+        1e-6,
+        Some("Young's modulus check"),
+    );
 }
 
 #[test]
 fn test_invalid_material_creation() {
     // Test negative density
-    assert!(Material::new(
-        -7850.0, 200.0e9, 0.3, 0.74, 0.85, 0.002, 43.0, 490.0, 250.0e6, 400.0e6
-    ).is_err());
+    assert!(
+        Material::new(-7850.0, 200.0e9, 0.3, 0.74, 0.85, 0.002, 43.0, 490.0, 250.0e6, 400.0e6)
+            .is_err()
+    );
 
     // Test invalid Poisson's ratio
-    assert!(Material::new(
-        7850.0, 200.0e9, 0.6, 0.74, 0.85, 0.002, 43.0, 490.0, 250.0e6, 400.0e6
-    ).is_err());
+    assert!(
+        Material::new(7850.0, 200.0e9, 0.6, 0.74, 0.85, 0.002, 43.0, 490.0, 250.0e6, 400.0e6)
+            .is_err()
+    );
 
     // Test ultimate strength less than yield strength
-    assert!(Material::new(
-        7850.0, 200.0e9, 0.3, 0.74, 0.85, 0.002, 43.0, 490.0, 400.0e6, 250.0e6
-    ).is_err());
+    assert!(
+        Material::new(7850.0, 200.0e9, 0.3, 0.74, 0.85, 0.002, 43.0, 490.0, 400.0e6, 250.0e6)
+            .is_err()
+    );
 }
 
 #[test]
@@ -55,15 +63,30 @@ fn test_predefined_materials() {
 
     // Test steel properties
     assert_float_eq(steel.density, 7850.0, 1e-6, Some("Steel density"));
-    assert_float_eq(steel.youngs_modulus, 200.0e9, 1e-6, Some("Steel Young's modulus"));
+    assert_float_eq(
+        steel.youngs_modulus,
+        200.0e9,
+        1e-6,
+        Some("Steel Young's modulus"),
+    );
 
     // Test aluminum properties
     assert_float_eq(aluminum.density, 2700.0, 1e-6, Some("Aluminum density"));
-    assert_float_eq(aluminum.youngs_modulus, 69.0e9, 1e-6, Some("Aluminum Young's modulus"));
+    assert_float_eq(
+        aluminum.youngs_modulus,
+        69.0e9,
+        1e-6,
+        Some("Aluminum Young's modulus"),
+    );
 
     // Test rubber properties
     assert_float_eq(rubber.density, 1100.0, 1e-6, Some("Rubber density"));
-    assert_float_eq(rubber.youngs_modulus, 0.01e9, 1e-6, Some("Rubber Young's modulus"));
+    assert_float_eq(
+        rubber.youngs_modulus,
+        0.01e9,
+        1e-6,
+        Some("Rubber Young's modulus"),
+    );
 }
 
 #[test]
@@ -71,10 +94,30 @@ fn test_polyurethane_material() {
     let polyurethane = Material::polyurethane();
 
     // Check properties
-    assert_float_eq(polyurethane.density, 1200.0, 1e-6, Some("Polyurethane density"));
-    assert_float_eq(polyurethane.youngs_modulus, 0.02e9, 1e-6, Some("Polyurethane Young's modulus"));
-    assert_float_eq(polyurethane.poisson_ratio, 0.45, 1e-6, Some("Polyurethane Poisson's ratio"));
-    assert_float_eq(polyurethane.restitution_coefficient, 0.7, 1e-6, Some("Polyurethane restitution"));
+    assert_float_eq(
+        polyurethane.density,
+        1200.0,
+        1e-6,
+        Some("Polyurethane density"),
+    );
+    assert_float_eq(
+        polyurethane.youngs_modulus,
+        0.02e9,
+        1e-6,
+        Some("Polyurethane Young's modulus"),
+    );
+    assert_float_eq(
+        polyurethane.poisson_ratio,
+        0.45,
+        1e-6,
+        Some("Polyurethane Poisson's ratio"),
+    );
+    assert_float_eq(
+        polyurethane.restitution_coefficient,
+        0.7,
+        1e-6,
+        Some("Polyurethane restitution"),
+    );
 
     // Compare with other materials
     let rubber = Material::rubber();
@@ -94,9 +137,19 @@ fn test_wood_material() {
 
     // Check properties
     assert_float_eq(wood.density, 700.0, 1e-6, Some("Wood density"));
-    assert_float_eq(wood.youngs_modulus, 12.0e9, 1e-6, Some("Wood Young's modulus"));
+    assert_float_eq(
+        wood.youngs_modulus,
+        12.0e9,
+        1e-6,
+        Some("Wood Young's modulus"),
+    );
     assert_float_eq(wood.poisson_ratio, 0.3, 1e-6, Some("Wood Poisson's ratio"));
-    assert_float_eq(wood.restitution_coefficient, 0.5, 1e-6, Some("Wood restitution"));
+    assert_float_eq(
+        wood.restitution_coefficient,
+        0.5,
+        1e-6,
+        Some("Wood restitution"),
+    );
 
     // Compare with other materials
     let steel = Material::steel();
@@ -158,11 +211,21 @@ fn test_material_moduli() {
 
     // Calculate expected shear modulus
     let expected_shear = steel.youngs_modulus / (2.0 * (1.0 + steel.poisson_ratio));
-    assert_float_eq(steel.shear_modulus(), expected_shear, 1e-6, Some("Shear modulus"));
+    assert_float_eq(
+        steel.shear_modulus(),
+        expected_shear,
+        1e-6,
+        Some("Shear modulus"),
+    );
 
     // Calculate expected bulk modulus
     let expected_bulk = steel.youngs_modulus / (3.0 * (1.0 - 2.0 * steel.poisson_ratio));
-    assert_float_eq(steel.bulk_modulus(), expected_bulk, 1e-6, Some("Bulk modulus"));
+    assert_float_eq(
+        steel.bulk_modulus(),
+        expected_bulk,
+        1e-6,
+        Some("Bulk modulus"),
+    );
 }
 
 #[test]
@@ -172,7 +235,12 @@ fn test_strain_energy() {
 
     // Calculate expected strain energy density
     let expected_energy = 0.5 * steel.youngs_modulus * strain * strain;
-    assert_float_eq(steel.strain_energy_density(strain), expected_energy, 1e-6, Some("Strain energy"));
+    assert_float_eq(
+        steel.strain_energy_density(strain),
+        expected_energy,
+        1e-6,
+        Some("Strain energy"),
+    );
 }
 
 #[test]
@@ -225,11 +293,19 @@ fn test_edge_cases() {
     let steel = Material::steel();
 
     // Test exactly at yield point
-    let at_yield = steel.will_break(steel.yield_strength, steel.yield_strength / steel.youngs_modulus, None);
+    let at_yield = steel.will_break(
+        steel.yield_strength,
+        steel.yield_strength / steel.youngs_modulus,
+        None,
+    );
     assert_eq!(at_yield.breakage_type, BreakageType::Plastic);
 
     // Test exactly at ultimate strength
-    let at_ultimate = steel.will_break(steel.ultimate_strength, steel.ultimate_strength / steel.youngs_modulus, None);
+    let at_ultimate = steel.will_break(
+        steel.ultimate_strength,
+        steel.ultimate_strength / steel.youngs_modulus,
+        None,
+    );
     assert_eq!(at_ultimate.breakage_type, BreakageType::TensileStress);
 }
 
@@ -248,8 +324,14 @@ fn test_calculate_collision_response_head_on() {
     let (normal_v, tangential_v) = calculate_collision_response(&steel, &aluminum, 10.0, 0.0);
 
     // Normal component should be reversed and reduced by restitution
-    let effective_restitution = (steel.restitution_coefficient + aluminum.restitution_coefficient) / 2.0;
-    assert_float_eq(normal_v, -10.0 * effective_restitution, 1e-6, Some("Normal velocity"));
+    let effective_restitution =
+        (steel.restitution_coefficient + aluminum.restitution_coefficient) / 2.0;
+    assert_float_eq(
+        normal_v,
+        -10.0 * effective_restitution,
+        1e-6,
+        Some("Normal velocity"),
+    );
 
     // Tangential component should be 0 for head-on (sin(0) = 0)
     assert_float_eq(tangential_v, 0.0, 1e-6, Some("Tangential velocity"));
@@ -267,10 +349,16 @@ fn test_calculate_collision_response_glancing() {
     let (normal_v, tangential_v) = calculate_collision_response(&rubber, &steel, 10.0, PI / 4.0);
 
     // Normal component exists
-    assert!(normal_v < 0.0, "Normal velocity should be negative (bouncing back)");
+    assert!(
+        normal_v < 0.0,
+        "Normal velocity should be negative (bouncing back)"
+    );
 
     // Tangential component may be reduced by friction
-    assert!(tangential_v >= 0.0, "Tangential velocity should be non-negative");
+    assert!(
+        tangential_v >= 0.0,
+        "Tangential velocity should be non-negative"
+    );
 }
 
 #[test]
@@ -300,11 +388,17 @@ fn test_calculate_collision_heat_generation() {
 
     // Higher velocity should generate more heat
     let more_heat = calculate_collision_heat_generation(&steel, &aluminum, 20.0, 0.01);
-    assert!(more_heat > heat, "Higher velocity should generate more heat");
+    assert!(
+        more_heat > heat,
+        "Higher velocity should generate more heat"
+    );
 
     // Larger contact area should generate more heat
     let larger_area_heat = calculate_collision_heat_generation(&steel, &aluminum, 10.0, 0.02);
-    assert!(larger_area_heat > heat, "Larger contact area should generate more heat");
+    assert!(
+        larger_area_heat > heat,
+        "Larger contact area should generate more heat"
+    );
 }
 
 #[test]
@@ -324,7 +418,7 @@ fn test_calculate_stress_elastic() {
     use crate::materials::calculate_stress;
 
     let steel = Material::steel();
-    let strain = 0.001;  // 0.1% strain (well within elastic region)
+    let strain = 0.001; // 0.1% strain (well within elastic region)
 
     let stress = calculate_stress(&steel, strain);
 
@@ -341,13 +435,19 @@ fn test_calculate_stress_plastic() {
 
     // Calculate strain that causes plastic deformation
     let yield_strain = steel.yield_strength / steel.youngs_modulus;
-    let plastic_strain = yield_strain * 2.0;  // Well above yield
+    let plastic_strain = yield_strain * 2.0; // Well above yield
 
     let stress = calculate_stress(&steel, plastic_strain);
 
     // Stress should be above yield but below ultimate
-    assert!(stress > steel.yield_strength, "Stress should exceed yield in plastic region");
-    assert!(stress <= steel.ultimate_strength, "Stress should not exceed ultimate strength");
+    assert!(
+        stress > steel.yield_strength,
+        "Stress should exceed yield in plastic region"
+    );
+    assert!(
+        stress <= steel.ultimate_strength,
+        "Stress should not exceed ultimate strength"
+    );
 }
 
 // ============================================
@@ -359,7 +459,10 @@ fn test_copper_material() {
     let copper = Material::copper();
 
     assert_float_eq(copper.density, 8960.0, 1e-6, Some("Copper density"));
-    assert!(copper.thermal_conductivity > 400.0, "Copper should have high thermal conductivity");
+    assert!(
+        copper.thermal_conductivity > 400.0,
+        "Copper should have high thermal conductivity"
+    );
 }
 
 #[test]
@@ -367,8 +470,14 @@ fn test_titanium_material() {
     let titanium = Material::titanium();
     let steel = Material::steel();
 
-    assert!(titanium.density < steel.density, "Titanium should be lighter than steel");
-    assert!(titanium.yield_strength > steel.yield_strength, "Titanium should be stronger than steel");
+    assert!(
+        titanium.density < steel.density,
+        "Titanium should be lighter than steel"
+    );
+    assert!(
+        titanium.yield_strength > steel.yield_strength,
+        "Titanium should be stronger than steel"
+    );
 }
 
 #[test]
@@ -376,7 +485,10 @@ fn test_concrete_material() {
     let concrete = Material::concrete();
 
     assert_float_eq(concrete.density, 2400.0, 1e-6, Some("Concrete density"));
-    assert!(concrete.restitution_coefficient < 0.5, "Concrete has low restitution");
+    assert!(
+        concrete.restitution_coefficient < 0.5,
+        "Concrete has low restitution"
+    );
 }
 
 #[test]
@@ -384,8 +496,12 @@ fn test_glass_material() {
     let glass = Material::glass();
 
     // Glass is brittle - yield equals ultimate
-    assert_float_eq(glass.yield_strength, glass.ultimate_strength, 1e-6,
-        Some("Glass yield should equal ultimate (brittle)"));
+    assert_float_eq(
+        glass.yield_strength,
+        glass.ultimate_strength,
+        1e-6,
+        Some("Glass yield should equal ultimate (brittle)"),
+    );
 }
 
 #[test]
@@ -393,15 +509,20 @@ fn test_brass_material() {
     let brass = Material::brass();
     let copper = Material::copper();
 
-    assert!(brass.thermal_conductivity < copper.thermal_conductivity,
-        "Brass should have lower thermal conductivity than pure copper");
+    assert!(
+        brass.thermal_conductivity < copper.thermal_conductivity,
+        "Brass should have lower thermal conductivity than pure copper"
+    );
 }
 
 #[test]
 fn test_ice_material() {
     let ice = Material::ice();
 
-    assert!(ice.friction_coefficient < 0.1, "Ice should have very low friction");
+    assert!(
+        ice.friction_coefficient < 0.1,
+        "Ice should have very low friction"
+    );
     assert!(ice.density < 1000.0, "Ice should be less dense than water");
 }
 
@@ -410,8 +531,10 @@ fn test_stainless_steel_material() {
     let stainless = Material::stainless_steel();
     let carbon = Material::steel();
 
-    assert!(stainless.thermal_conductivity < carbon.thermal_conductivity,
-        "Stainless steel should have lower thermal conductivity than carbon steel");
+    assert!(
+        stainless.thermal_conductivity < carbon.thermal_conductivity,
+        "Stainless steel should have lower thermal conductivity than carbon steel"
+    );
 }
 
 // ============================================
@@ -425,15 +548,29 @@ fn test_thermal_diffusivity() {
     let rubber = Material::rubber();
 
     // Calculate expected thermal diffusivities
-    let copper_alpha = copper.thermal_conductivity / (copper.density * copper.specific_heat_capacity);
-    let aluminum_alpha = aluminum.thermal_conductivity / (aluminum.density * aluminum.specific_heat_capacity);
+    let copper_alpha =
+        copper.thermal_conductivity / (copper.density * copper.specific_heat_capacity);
+    let aluminum_alpha =
+        aluminum.thermal_conductivity / (aluminum.density * aluminum.specific_heat_capacity);
 
-    assert_float_eq(copper.thermal_diffusivity(), copper_alpha, 1e-12, Some("Copper thermal diffusivity"));
-    assert_float_eq(aluminum.thermal_diffusivity(), aluminum_alpha, 1e-12, Some("Aluminum thermal diffusivity"));
+    assert_float_eq(
+        copper.thermal_diffusivity(),
+        copper_alpha,
+        1e-12,
+        Some("Copper thermal diffusivity"),
+    );
+    assert_float_eq(
+        aluminum.thermal_diffusivity(),
+        aluminum_alpha,
+        1e-12,
+        Some("Aluminum thermal diffusivity"),
+    );
 
     // Copper should have higher diffusivity than rubber
-    assert!(copper.thermal_diffusivity() > rubber.thermal_diffusivity(),
-        "Copper should have higher thermal diffusivity than rubber");
+    assert!(
+        copper.thermal_diffusivity() > rubber.thermal_diffusivity(),
+        "Copper should have higher thermal diffusivity than rubber"
+    );
 }
 
 // ============================================
@@ -475,7 +612,12 @@ fn test_material_builder_basic() {
         .unwrap();
 
     assert_float_eq(material.density, 5000.0, 1e-6, Some("Builder density"));
-    assert_float_eq(material.youngs_modulus, 150e9, 1e-6, Some("Builder Young's modulus"));
+    assert_float_eq(
+        material.youngs_modulus,
+        150e9,
+        1e-6,
+        Some("Builder Young's modulus"),
+    );
 }
 
 #[test]
@@ -490,7 +632,12 @@ fn test_material_builder_from_existing() {
     // Should keep aluminum's density
     assert_float_eq(modified.density, 2700.0, 1e-6, Some("Preserved density"));
     // But have modified friction
-    assert_float_eq(modified.friction_coefficient, 0.9, 1e-6, Some("Modified friction"));
+    assert_float_eq(
+        modified.friction_coefficient,
+        0.9,
+        1e-6,
+        Some("Modified friction"),
+    );
 }
 
 #[test]
@@ -498,21 +645,15 @@ fn test_material_builder_validation() {
     use crate::materials::MaterialBuilder;
 
     // Invalid density should fail
-    let result = MaterialBuilder::new()
-        .density(-100.0)
-        .build();
+    let result = MaterialBuilder::new().density(-100.0).build();
     assert!(result.is_err(), "Negative density should fail");
 
     // Invalid Poisson's ratio should fail
-    let result = MaterialBuilder::new()
-        .poisson_ratio(0.6)
-        .build();
+    let result = MaterialBuilder::new().poisson_ratio(0.6).build();
     assert!(result.is_err(), "Poisson ratio > 0.5 should fail");
 
     // Invalid restitution should fail
-    let result = MaterialBuilder::new()
-        .restitution_coefficient(1.5)
-        .build();
+    let result = MaterialBuilder::new().restitution_coefficient(1.5).build();
     assert!(result.is_err(), "Restitution > 1 should fail");
 }
 
@@ -539,8 +680,12 @@ fn test_calculate_fatigue_strength_low_cycle() {
 
     // Low cycle fatigue (< 1000) should return ultimate strength
     let strength = steel.calculate_fatigue_strength(500);
-    assert_float_eq(strength, steel.ultimate_strength, 1e-6,
-        Some("Low cycle fatigue should use ultimate strength"));
+    assert_float_eq(
+        strength,
+        steel.ultimate_strength,
+        1e-6,
+        Some("Low cycle fatigue should use ultimate strength"),
+    );
 }
 
 #[test]
@@ -550,8 +695,12 @@ fn test_calculate_fatigue_strength_high_cycle() {
     // High cycle fatigue (> 1,000,000) should return endurance limit
     let strength = steel.calculate_fatigue_strength(2_000_000);
     let endurance_limit = steel.yield_strength * 0.5;
-    assert_float_eq(strength, endurance_limit, 1e-6,
-        Some("High cycle fatigue should use endurance limit"));
+    assert_float_eq(
+        strength,
+        endurance_limit,
+        1e-6,
+        Some("High cycle fatigue should use endurance limit"),
+    );
 }
 
 #[test]
@@ -562,8 +711,12 @@ fn test_calculate_fatigue_strength_transition() {
     let strength = steel.calculate_fatigue_strength(100_000);
     let endurance_limit = steel.yield_strength * 0.5;
 
-    assert!(strength < steel.ultimate_strength,
-        "Transition strength should be less than ultimate");
-    assert!(strength > endurance_limit,
-        "Transition strength should be greater than endurance limit");
+    assert!(
+        strength < steel.ultimate_strength,
+        "Transition strength should be less than ultimate"
+    );
+    assert!(
+        strength > endurance_limit,
+        "Transition strength should be greater than endurance limit"
+    );
 }

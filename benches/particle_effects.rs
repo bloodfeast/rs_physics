@@ -29,7 +29,9 @@
 use std::time::{Duration, Instant};
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use rs_physics::particles::{Burst, EffectRng, ParticleClass, ParticleEffects, SwirlField, TurbulenceDrive};
+use rs_physics::particles::{
+    Burst, EffectRng, ParticleClass, ParticleEffects, SwirlField, TurbulenceDrive,
+};
 
 /// Populations spanning "a few sparks from one hit" to "a debris field".
 const SCALES: [usize; 5] = [1_000, 10_000, 100_000, 500_000, 1_000_000];
@@ -57,8 +59,22 @@ impl Live {
     /// their samples over that period.
     fn in_air(count: usize, mut air: Option<&mut SwirlField>, period: usize) -> Live {
         let mut fx = ParticleEffects::with_capacity(count + count / 4);
-        fx.set_class(0, ParticleClass { gravity: 26.0, drag: 1.4, restitution: 0.32 });
-        fx.set_class(1, ParticleClass { gravity: 1.6, drag: 3.4, restitution: 0.0 });
+        fx.set_class(
+            0,
+            ParticleClass {
+                gravity: 26.0,
+                drag: 1.4,
+                restitution: 0.32,
+            },
+        );
+        fx.set_class(
+            1,
+            ParticleClass {
+                gravity: 1.6,
+                drag: 3.4,
+                restitution: 0.0,
+            },
+        );
         if air.is_some() {
             fx.set_swirl(0, 1.0);
             fx.set_swirl(1, 1.0);
@@ -68,7 +84,12 @@ impl Live {
         // is the emission rate times the mean lifetime.
         let half = count as f32 / 2.0;
         let rate = [half / 0.35, half / 30.0];
-        let mut live = Live { fx, rng: EffectRng::new(0xC0FFEE), owed: [0.0; 2], rate };
+        let mut live = Live {
+            fx,
+            rng: EffectRng::new(0xC0FFEE),
+            owed: [0.0; 2],
+            rate,
+        };
         for step in 0..(45.0 / DT) as usize {
             live.feed();
             match air.as_deref_mut() {
@@ -76,7 +97,8 @@ impl Live {
                     if step % period == 0 {
                         field.advance(period as f32 * DT);
                     }
-                    live.fx.integrate_in_air(DT, field.velocity(), period as f32 * DT);
+                    live.fx
+                        .integrate_in_air(DT, field.velocity(), period as f32 * DT);
                 }
                 None => live.fx.integrate(DT),
             }
@@ -161,7 +183,10 @@ fn collide(c: &mut Criterion) {
         let mut live = Live::new(n);
         group.throughput(Throughput::Elements(n as u64));
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
-            b.iter(|| live.fx.collide_ground(|x, z| (x * 0.01 + z * 0.01).sin() * 2.0));
+            b.iter(|| {
+                live.fx
+                    .collide_ground(|x, z| (x * 0.01 + z * 0.01).sin() * 2.0)
+            });
         });
     }
 
@@ -212,7 +237,11 @@ fn air(c: &mut Criterion) {
                         }
                         frame += 1;
                         let started = Instant::now();
-                        on.fx.integrate_in_air(std::hint::black_box(DT), field.velocity(), period as f32 * DT);
+                        on.fx.integrate_in_air(
+                            std::hint::black_box(DT),
+                            field.velocity(),
+                            period as f32 * DT,
+                        );
                         spent += started.elapsed();
                     }
                     spent
@@ -244,7 +273,11 @@ fn air(c: &mut Criterion) {
 #[cfg(feature = "fluid_simulation")]
 fn air_with_plume_worker(c: &mut Criterion) {
     use rs_physics::fluid_dynamics::{PlumeField, PlumeRegion, PlumeSource};
-    let region = PlumeRegion { origin: [-32.0, 8.0, -32.0], cells: [32, 32, 32], cell_size: 2.0 };
+    let region = PlumeRegion {
+        origin: [-32.0, 8.0, -32.0],
+        cells: [32, 32, 32],
+        cell_size: 2.0,
+    };
     let source = PlumeSource {
         position: [0.0, 9.0, 0.0],
         drive: TurbulenceDrive::new(3.0, 12.0).unwrap(),
@@ -277,7 +310,11 @@ fn air_with_plume_worker(c: &mut Criterion) {
                     on.feed();
                     let started = Instant::now();
                     let frame = air.latest();
-                    on.fx.integrate_in_air(std::hint::black_box(DT), frame.velocity(), frame.interval());
+                    on.fx.integrate_in_air(
+                        std::hint::black_box(DT),
+                        frame.velocity(),
+                        frame.interval(),
+                    );
                     spent += started.elapsed();
                 }
                 spent

@@ -3,7 +3,9 @@ use crate::models::{Axis3D, Direction3D, FromCoordinates, ObjectIn3D, Velocity3D
 use crate::utils::PhysicsConstants;
 
 // Re-export vector math from shared utils module for backwards compatibility
-pub use crate::utils::vector3::{cross_product, dot_product, magnitude as vector_magnitude, normalize as normalize_vec};
+pub use crate::utils::vector3::{
+    cross_product, dot_product, magnitude as vector_magnitude, normalize as normalize_vec,
+};
 
 impl ObjectIn3D {
     /// Creates a new `ObjectIn3D` with the given mass, velocity components, and position.
@@ -30,7 +32,11 @@ impl ObjectIn3D {
     pub fn new(mass: f64, vx: f64, vy: f64, vz: f64, position: (f64, f64, f64)) -> Self {
         ObjectIn3D {
             mass,
-            velocity: Velocity3D { x: vx, y: vy, z: vz },
+            velocity: Velocity3D {
+                x: vx,
+                y: vy,
+                z: vz,
+            },
             position: Axis3D::from_coord(position),
             forces: Vec::new(),
             material: None,
@@ -104,7 +110,7 @@ pub fn elastic_collision_3d(
     collision_normal: (f64, f64, f64),
     duration: f64,
     drag_coefficient: f64,
-    cross_sectional_area: f64
+    cross_sectional_area: f64,
 ) -> Result<(), &'static str> {
     if obj1.mass <= 0.0 || obj2.mass <= 0.0 {
         return Err("Mass must be positive");
@@ -120,9 +126,10 @@ pub fn elastic_collision_3d(
     }
 
     // Normalize the collision normal if it's not already normalized
-    let normal_len = (collision_normal.0 * collision_normal.0 +
-        collision_normal.1 * collision_normal.1 +
-        collision_normal.2 * collision_normal.2).sqrt();
+    let normal_len = (collision_normal.0 * collision_normal.0
+        + collision_normal.1 * collision_normal.1
+        + collision_normal.2 * collision_normal.2)
+        .sqrt();
 
     if normal_len == 0.0 {
         return Err("Collision normal cannot be zero vector");
@@ -131,7 +138,7 @@ pub fn elastic_collision_3d(
     let normal = (
         collision_normal.0 / normal_len,
         collision_normal.1 / normal_len,
-        collision_normal.2 / normal_len
+        collision_normal.2 / normal_len,
     );
 
     // Extract velocity components
@@ -146,13 +153,13 @@ pub fn elastic_collision_3d(
     let v1_tangent = (
         v1.0 - v1_normal * normal.0,
         v1.1 - v1_normal * normal.1,
-        v1.2 - v1_normal * normal.2
+        v1.2 - v1_normal * normal.2,
     );
 
     let v2_tangent = (
         v2.0 - v2_normal * normal.0,
         v2.1 - v2_normal * normal.1,
-        v2.2 - v2_normal * normal.2
+        v2.2 - v2_normal * normal.2,
     );
 
     // Calculate new normal velocities after elastic collision
@@ -169,19 +176,20 @@ pub fn elastic_collision_3d(
     let gravity_effect_y = constants.gravity * duration;
 
     // Calculate air resistance factor
-    let air_res_factor = 0.5 * constants.air_density * drag_coefficient * cross_sectional_area * duration;
+    let air_res_factor =
+        0.5 * constants.air_density * drag_coefficient * cross_sectional_area * duration;
 
     // Compute final velocities by combining normal and tangential components
     let new_v1 = (
         v1_normal_final * normal.0 + v1_tangent.0,
         v1_normal_final * normal.1 + v1_tangent.1 - gravity_effect_y,
-        v1_normal_final * normal.2 + v1_tangent.2
+        v1_normal_final * normal.2 + v1_tangent.2,
     );
 
     let new_v2 = (
         v2_normal_final * normal.0 + v2_tangent.0,
         v2_normal_final * normal.1 + v2_tangent.1 - gravity_effect_y,
-        v2_normal_final * normal.2 + v2_tangent.2
+        v2_normal_final * normal.2 + v2_tangent.2,
     );
 
     // Apply air resistance
@@ -249,7 +257,7 @@ pub fn elastic_collision_3d(
 pub fn gravitational_force_3d(
     constants: &PhysicsConstants,
     obj1: &ObjectIn3D,
-    obj2: &ObjectIn3D
+    obj2: &ObjectIn3D,
 ) -> Result<(f64, f64, f64), &'static str> {
     // Calculate distance vector between objects
     let dx = obj2.position.x - obj1.position.x;
@@ -275,7 +283,11 @@ pub fn gravitational_force_3d(
     let dir_z = dz / distance;
 
     // Return force components
-    Ok((force_magnitude * dir_x, force_magnitude * dir_y, force_magnitude * dir_z))
+    Ok((
+        force_magnitude * dir_x,
+        force_magnitude * dir_y,
+        force_magnitude * dir_z,
+    ))
 }
 
 /// Applies a force to a 3D object for a given time and updates its velocity and position.
@@ -317,7 +329,7 @@ pub fn apply_force_3d(
     constants: &PhysicsConstants,
     obj: &mut ObjectIn3D,
     force_vector: (f64, f64, f64),
-    time: f64
+    time: f64,
 ) -> Result<(), &'static str> {
     if time < 0.0 {
         return Err("Time cannot be negative");
@@ -409,7 +421,7 @@ pub fn rotate_around_x(point: (f64, f64, f64), angle: f64) -> (f64, f64, f64) {
     (
         point.0,
         point.1 * cos_angle - point.2 * sin_angle,
-        point.1 * sin_angle + point.2 * cos_angle
+        point.1 * sin_angle + point.2 * cos_angle,
     )
 }
 
@@ -441,7 +453,7 @@ pub fn rotate_around_y(point: (f64, f64, f64), angle: f64) -> (f64, f64, f64) {
     (
         point.0 * cos_angle + point.2 * sin_angle,
         point.1,
-        -point.0 * sin_angle + point.2 * cos_angle
+        -point.0 * sin_angle + point.2 * cos_angle,
     )
 }
 
@@ -473,7 +485,7 @@ pub fn rotate_around_z(point: (f64, f64, f64), angle: f64) -> (f64, f64, f64) {
     (
         point.0 * cos_angle - point.1 * sin_angle,
         point.0 * sin_angle + point.1 * cos_angle,
-        point.2
+        point.2,
     )
 }
 
@@ -506,7 +518,7 @@ pub fn spheres_colliding(
     center1: (f64, f64, f64),
     radius1: f64,
     center2: (f64, f64, f64),
-    radius2: f64
+    radius2: f64,
 ) -> bool {
     let dx = center2.0 - center1.0;
     let dy = center2.1 - center1.1;
@@ -544,7 +556,7 @@ pub fn spheres_colliding(
 /// ```
 pub fn sphere_collision_normal(
     center1: (f64, f64, f64),
-    center2: (f64, f64, f64)
+    center2: (f64, f64, f64),
 ) -> Result<(f64, f64, f64), &'static str> {
     let dx = center2.0 - center1.0;
     let dy = center2.1 - center1.1;

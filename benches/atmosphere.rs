@@ -82,7 +82,9 @@ fn benchmark(c: &mut Criterion) {
     // The state derivations, which a caller does once per weather change rather than per
     // point — measured so nobody has to guess whether they could be done per point.
     let air = Air::winter();
-    group.bench_function("air_density", |b| b.iter(|| black_box(black_box(&air).density())));
+    group.bench_function("air_density", |b| {
+        b.iter(|| black_box(black_box(&air).density()))
+    });
     group.bench_function("air_viscosity", |b| {
         b.iter(|| black_box(black_box(&air).dynamic_viscosity()))
     });

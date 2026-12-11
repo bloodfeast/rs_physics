@@ -120,8 +120,7 @@ impl InertiaTensor {
         // | ixx  ixy  ixz |
         // | ixy  iyy  iyz |
         // | ixz  iyz  izz |
-        let det = ixx * (iyy * izz - iyz * iyz)
-            - ixy * (ixy * izz - iyz * ixz)
+        let det = ixx * (iyy * izz - iyz * iyz) - ixy * (ixy * izz - iyz * ixz)
             + ixz * (ixy * iyz - iyy * ixz);
 
         if det.abs() < 1e-10 {
@@ -259,16 +258,18 @@ impl InertiaTensor {
             return false;
         }
         let eps = 1e-12;
-        let (t1, t2, t3) = (eps * scale, eps * scale * scale, eps * scale * scale * scale);
+        let (t1, t2, t3) = (
+            eps * scale,
+            eps * scale * scale,
+            eps * scale * scale * scale,
+        );
 
         // 1x1 principal minors
         if cxx < -t1 || cyy < -t1 || czz < -t1 {
             return false;
         }
         // 2x2 principal minors
-        if cxx * cyy - cxy * cxy < -t2
-            || cxx * czz - cxz * cxz < -t2
-            || cyy * czz - cyz * cyz < -t2
+        if cxx * cyy - cxy * cxy < -t2 || cxx * czz - cxz * cxz < -t2 || cyy * czz - cyz * cyz < -t2
         {
             return false;
         }
@@ -321,9 +322,7 @@ impl Shape2D {
     pub fn moment_of_inertia(&self, mass: f64) -> InertiaScalar {
         let i = match self {
             Shape2D::Disk(r) => 0.5 * mass * r * r,
-            Shape2D::Ring(r_inner, r_outer) => {
-                0.5 * mass * (r_inner * r_inner + r_outer * r_outer)
-            }
+            Shape2D::Ring(r_inner, r_outer) => 0.5 * mass * (r_inner * r_inner + r_outer * r_outer),
             Shape2D::Rectangle(w, h) => (1.0 / 12.0) * mass * (w * w + h * h),
             Shape2D::Rod(length) => (1.0 / 12.0) * mass * length * length,
             Shape2D::RodEnd(length) => (1.0 / 3.0) * mass * length * length,
@@ -388,11 +387,7 @@ pub mod inertia_3d {
     /// Apply parallel axis theorem to shift inertia tensor
     /// I' = I + m * d²
     /// where d is the distance from the center of mass
-    pub fn parallel_axis(
-        base: InertiaTensor,
-        mass: f64,
-        offset: (f64, f64, f64),
-    ) -> InertiaTensor {
+    pub fn parallel_axis(base: InertiaTensor, mass: f64, offset: (f64, f64, f64)) -> InertiaTensor {
         let (dx, dy, dz) = offset;
         let _d_sq = dx * dx + dy * dy + dz * dz;
 

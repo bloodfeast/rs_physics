@@ -1,5 +1,7 @@
 use crate::forces::Force;
-use crate::models::{Axis2D, Direction2D, FromCoordinates, ObjectIn2D, Velocity2D, Shape2DCollider};
+use crate::models::{
+    Axis2D, Direction2D, FromCoordinates, ObjectIn2D, Shape2DCollider, Velocity2D,
+};
 use crate::rotational_dynamics::AngularState2D;
 use crate::utils::PhysicsConstants;
 
@@ -55,7 +57,12 @@ impl ObjectIn2D {
     /// assert_eq!(obj.velocity.x, 5.0);
     /// assert_eq!(obj.velocity.y, 0.0);
     /// ```
-    pub fn new_with_direction(mass: f64, speed: f64, direction: (f64, f64), position: (f64, f64)) -> Self {
+    pub fn new_with_direction(
+        mass: f64,
+        speed: f64,
+        direction: (f64, f64),
+        position: (f64, f64),
+    ) -> Self {
         let dir = Direction2D::from_coord(direction);
 
         // Normalize direction components if they're not already
@@ -70,7 +77,7 @@ impl ObjectIn2D {
             mass,
             velocity: Velocity2D {
                 x: speed * x_normalized,
-                y: speed * y_normalized
+                y: speed * y_normalized,
             },
             position: Axis2D::from_coord(position),
             forces: Vec::new(),
@@ -142,7 +149,7 @@ pub fn elastic_collision_2d(
     angle: f64,
     duration: f64,
     drag_coefficient: f64,
-    cross_sectional_area: f64
+    cross_sectional_area: f64,
 ) -> Result<(), &'static str> {
     if obj1.mass <= 0.0 || obj2.mass <= 0.0 {
         return Err("Mass must be positive");
@@ -181,7 +188,8 @@ pub fn elastic_collision_2d(
     let gravity_effect = constants.gravity * duration * angle.sin();
 
     // Simplified air resistance
-    let air_res_force = 0.5 * constants.air_density * drag_coefficient * cross_sectional_area * duration;
+    let air_res_force =
+        0.5 * constants.air_density * drag_coefficient * cross_sectional_area * duration;
     let v1_drag = air_res_force * v1_final_along.abs() / m1;
     let v2_drag = air_res_force * v2_final_along.abs() / m2;
 
@@ -277,7 +285,8 @@ pub fn material_collision_2d(
     let effective_friction = (friction1 * friction2).sqrt();
 
     // Normalize contact normal
-    let normal_len = (contact_normal.0 * contact_normal.0 + contact_normal.1 * contact_normal.1).sqrt();
+    let normal_len =
+        (contact_normal.0 * contact_normal.0 + contact_normal.1 * contact_normal.1).sqrt();
     let normal = if normal_len > 0.0 {
         (contact_normal.0 / normal_len, contact_normal.1 / normal_len)
     } else {
@@ -333,10 +342,18 @@ pub fn material_collision_2d(
             + (obj2.velocity.x * tangent.0 + obj2.velocity.y * tangent.1) * m2;
         let avg_tangent_vel = avg_tangent_vel / (m1 + m2);
 
-        final_v1x = new_v1x - (obj1.velocity.x * tangent.0 + obj1.velocity.y * tangent.1 - avg_tangent_vel) * tangent.0;
-        final_v1y = new_v1y - (obj1.velocity.x * tangent.0 + obj1.velocity.y * tangent.1 - avg_tangent_vel) * tangent.1;
-        final_v2x = new_v2x - (obj2.velocity.x * tangent.0 + obj2.velocity.y * tangent.1 - avg_tangent_vel) * tangent.0;
-        final_v2y = new_v2y - (obj2.velocity.x * tangent.0 + obj2.velocity.y * tangent.1 - avg_tangent_vel) * tangent.1;
+        final_v1x = new_v1x
+            - (obj1.velocity.x * tangent.0 + obj1.velocity.y * tangent.1 - avg_tangent_vel)
+                * tangent.0;
+        final_v1y = new_v1y
+            - (obj1.velocity.x * tangent.0 + obj1.velocity.y * tangent.1 - avg_tangent_vel)
+                * tangent.1;
+        final_v2x = new_v2x
+            - (obj2.velocity.x * tangent.0 + obj2.velocity.y * tangent.1 - avg_tangent_vel)
+                * tangent.0;
+        final_v2y = new_v2y
+            - (obj2.velocity.x * tangent.0 + obj2.velocity.y * tangent.1 - avg_tangent_vel)
+                * tangent.1;
     }
 
     // Calculate heat generated (energy lost to inelastic collision)
@@ -350,8 +367,14 @@ pub fn material_collision_2d(
     };
 
     Collision2DResult {
-        velocity1: Velocity2D { x: final_v1x, y: final_v1y },
-        velocity2: Velocity2D { x: final_v2x, y: final_v2y },
+        velocity1: Velocity2D {
+            x: final_v1x,
+            y: final_v1y,
+        },
+        velocity2: Velocity2D {
+            x: final_v2x,
+            y: final_v2y,
+        },
         #[cfg(feature = "thermodynamics")]
         heat_generated,
     }

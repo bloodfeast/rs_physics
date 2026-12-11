@@ -52,18 +52,22 @@ fn main() {
         .add_plugins(MaterialPlugin::<SplashMaterial>::default())
         .init_resource::<PhysicsState>()
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            player_input,
-            physics_step,
-            rope_bridge_physics,
-            raft_physics,
-            water_wave_physics,
-            sync_transforms,
-            sync_water_mesh,
-            update_spillover_stream,
-            camera_follow,
-            update_ui,
-        ).chain())
+        .add_systems(
+            Update,
+            (
+                player_input,
+                physics_step,
+                rope_bridge_physics,
+                raft_physics,
+                water_wave_physics,
+                sync_transforms,
+                sync_water_mesh,
+                update_spillover_stream,
+                camera_follow,
+                update_ui,
+            )
+                .chain(),
+        )
         .run();
 }
 
@@ -142,7 +146,7 @@ struct Player {
 struct PhysicsBody {
     position: Vec3,
     velocity: Vec3,
-    angular_velocity: Vec3,  // For tracking ball spin
+    angular_velocity: Vec3, // For tracking ball spin
     radius: f32,
     mass: f32,
     restitution: f32,
@@ -242,7 +246,10 @@ impl RopeBridge {
             }
         }
 
-        RopeBridge { particles, constraints }
+        RopeBridge {
+            particles,
+            constraints,
+        }
     }
 }
 
@@ -317,7 +324,10 @@ impl FloatingRaft {
             }
         }
 
-        FloatingRaft { particles, constraints }
+        FloatingRaft {
+            particles,
+            constraints,
+        }
     }
 }
 
@@ -330,16 +340,19 @@ struct WaterZone {
     current_level: f32,
     base_level: f32,
     max_level: f32,
-    spillover_edge: f32,  // Z coordinate where spillover happens (front edge)
-    spillover_rate: f32,  // How fast water spills over
-    refill_rate: f32,     // How fast water refills
+    spillover_edge: f32, // Z coordinate where spillover happens (front edge)
+    spillover_rate: f32, // How fast water spills over
+    refill_rate: f32,    // How fast water refills
 }
 
 impl WaterZone {
     fn contains(&self, pos: Vec3) -> bool {
-        pos.x >= self.bounds_min.x && pos.x <= self.bounds_max.x &&
-        pos.y >= self.bounds_min.y && pos.y <= self.current_level &&
-        pos.z >= self.bounds_min.z && pos.z <= self.bounds_max.z
+        pos.x >= self.bounds_min.x
+            && pos.x <= self.bounds_max.x
+            && pos.y >= self.bounds_min.y
+            && pos.y <= self.current_level
+            && pos.z >= self.bounds_min.z
+            && pos.z <= self.bounds_max.z
     }
 
     fn surface_y(&self) -> f32 {
@@ -358,7 +371,7 @@ struct WaveGrid {
     size: usize,
     cell_size: f32,
     origin: Vec2,
-    spillover_accumulated: f32,  // Track how much water spills over
+    spillover_accumulated: f32, // Track how much water spills over
 }
 
 impl WaveGrid {
@@ -376,8 +389,8 @@ impl WaveGrid {
 
     fn update(&mut self, dt: f32, _spillover_edge_z: usize) -> f32 {
         // Realistic pool water parameters
-        let wave_speed_sq = 2.5;  // c² - slower, more realistic wave propagation
-        let damping = 0.997;      // High damping for calm pool water
+        let wave_speed_sq = 2.5; // c² - slower, more realistic wave propagation
+        let damping = 0.997; // High damping for calm pool water
         let height_decay = 0.9995; // Gradual settling to flat
 
         // Track spillover at edge
@@ -387,13 +400,12 @@ impl WaveGrid {
         for z in 1..self.size - 1 {
             for x in 1..self.size - 1 {
                 // Calculate laplacian (second spatial derivative)
-                let laplacian = (
-                    self.heights[z][x - 1] +
-                    self.heights[z][x + 1] +
-                    self.heights[z - 1][x] +
-                    self.heights[z + 1][x]
-                    - 4.0 * self.heights[z][x]
-                ) / (self.cell_size * self.cell_size);
+                let laplacian = (self.heights[z][x - 1]
+                    + self.heights[z][x + 1]
+                    + self.heights[z - 1][x]
+                    + self.heights[z + 1][x]
+                    - 4.0 * self.heights[z][x])
+                    / (self.cell_size * self.cell_size);
 
                 // Apply wave equation: acceleration = c² * laplacian
                 let acceleration = wave_speed_sq * laplacian;
@@ -449,7 +461,7 @@ impl WaveGrid {
         let local_x = ((world_pos.x - self.origin.x) / self.cell_size) as i32;
         let local_z = ((world_pos.z - self.origin.y) / self.cell_size) as i32;
 
-        let radius = 2;  // Smaller radius for more focused ripples
+        let radius = 2; // Smaller radius for more focused ripples
         for dy in -radius..=radius {
             for dx in -radius..=radius {
                 let x = local_x + dx;
@@ -466,8 +478,10 @@ impl WaveGrid {
     }
 
     fn get_height(&self, world_pos: Vec3) -> f32 {
-        let local_x = ((world_pos.x - self.origin.x) / self.cell_size).clamp(0.0, (self.size - 1) as f32);
-        let local_z = ((world_pos.z - self.origin.y) / self.cell_size).clamp(0.0, (self.size - 1) as f32);
+        let local_x =
+            ((world_pos.x - self.origin.x) / self.cell_size).clamp(0.0, (self.size - 1) as f32);
+        let local_z =
+            ((world_pos.z - self.origin.y) / self.cell_size).clamp(0.0, (self.size - 1) as f32);
 
         let x0 = local_x as usize;
         let z0 = local_z as usize;
@@ -557,7 +571,6 @@ struct PhysicsState {
     wave_grid: Option<WaveGrid>,
     time: f32,
 }
-
 
 impl Default for PhysicsState {
     fn default() -> Self {
@@ -690,7 +703,7 @@ fn setup(
 
     // Front edge barrier height - water only spills when waves crest OVER this barrier
     // Set slightly above base water surface so only active waves trigger spillover
-    let spillover_height = POOL_SURFACE_Y + 0.05;  // Barrier is 5cm above resting water level
+    let spillover_height = POOL_SURFACE_Y + 0.05; // Barrier is 5cm above resting water level
 
     physics.water_zone = Some(WaterZone {
         bounds_min: water_bounds_min,
@@ -698,11 +711,11 @@ fn setup(
         buoyancy: 25.0,
         drag: 4.0,
         current_level: POOL_SURFACE_Y,
-        base_level: POOL_BOTTOM_Y + 0.5,  // Minimum water level
-        max_level: POOL_SURFACE_Y + 0.2,  // Can rise slightly above normal
+        base_level: POOL_BOTTOM_Y + 0.5, // Minimum water level
+        max_level: POOL_SURFACE_Y + 0.2, // Can rise slightly above normal
         spillover_edge: spillover_height,
         spillover_rate: 0.5,
-        refill_rate: 0.02,  // Slow refill (like rain or inflow)
+        refill_rate: 0.02, // Slow refill (like rain or inflow)
     });
 
     // Wave grid for fluid dynamics
@@ -737,31 +750,55 @@ fn setup(
     let wall_material = particle_material(&mut materials, Color::srgb(0.5, 0.5, 0.55));
     let wall_thickness = 0.4;
     let wall_height = POOL_SURFACE_Y - POOL_BOTTOM_Y + 0.5;
-    let front_wall_height = spillover_height - POOL_BOTTOM_Y;  // Lower front wall for spillover
+    let front_wall_height = spillover_height - POOL_BOTTOM_Y; // Lower front wall for spillover
 
     // Back wall (full height)
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(POOL_WIDTH + wall_thickness * 2.0, wall_height, wall_thickness))),
+        Mesh3d(meshes.add(Cuboid::new(
+            POOL_WIDTH + wall_thickness * 2.0,
+            wall_height,
+            wall_thickness,
+        ))),
         MeshMaterial3d(wall_material.clone()),
-        Transform::from_xyz(POOL_CENTER_X, POOL_BOTTOM_Y + wall_height / 2.0, water_bounds_min.z - wall_thickness / 2.0),
+        Transform::from_xyz(
+            POOL_CENTER_X,
+            POOL_BOTTOM_Y + wall_height / 2.0,
+            water_bounds_min.z - wall_thickness / 2.0,
+        ),
     ));
     // Front wall (LOWER - spillover edge)
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(POOL_WIDTH + wall_thickness * 2.0, front_wall_height, wall_thickness))),
+        Mesh3d(meshes.add(Cuboid::new(
+            POOL_WIDTH + wall_thickness * 2.0,
+            front_wall_height,
+            wall_thickness,
+        ))),
         MeshMaterial3d(wall_material.clone()),
-        Transform::from_xyz(POOL_CENTER_X, POOL_BOTTOM_Y + front_wall_height / 2.0, water_bounds_max.z + wall_thickness / 2.0),
+        Transform::from_xyz(
+            POOL_CENTER_X,
+            POOL_BOTTOM_Y + front_wall_height / 2.0,
+            water_bounds_max.z + wall_thickness / 2.0,
+        ),
     ));
     // Left wall
     commands.spawn((
         Mesh3d(meshes.add(Cuboid::new(wall_thickness, wall_height, POOL_DEPTH))),
         MeshMaterial3d(wall_material.clone()),
-        Transform::from_xyz(water_bounds_min.x - wall_thickness / 2.0, POOL_BOTTOM_Y + wall_height / 2.0, POOL_CENTER_Z),
+        Transform::from_xyz(
+            water_bounds_min.x - wall_thickness / 2.0,
+            POOL_BOTTOM_Y + wall_height / 2.0,
+            POOL_CENTER_Z,
+        ),
     ));
     // Right wall
     commands.spawn((
         Mesh3d(meshes.add(Cuboid::new(wall_thickness, wall_height, POOL_DEPTH))),
         MeshMaterial3d(wall_material.clone()),
-        Transform::from_xyz(water_bounds_max.x + wall_thickness / 2.0, POOL_BOTTOM_Y + wall_height / 2.0, POOL_CENTER_Z),
+        Transform::from_xyz(
+            water_bounds_max.x + wall_thickness / 2.0,
+            POOL_BOTTOM_Y + wall_height / 2.0,
+            POOL_CENTER_Z,
+        ),
     ));
 
     // === Spillover Particles Resources ===
@@ -871,11 +908,14 @@ fn create_water_mesh(resolution: usize, width: f32, depth: f32) -> Mesh {
         }
     }
 
-    Mesh::new(bevy::render::mesh::PrimitiveTopology::TriangleList, bevy::render::render_asset::RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
-        .with_inserted_indices(bevy::render::mesh::Indices::U32(indices))
+    Mesh::new(
+        bevy::render::mesh::PrimitiveTopology::TriangleList,
+        bevy::render::render_asset::RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+    .with_inserted_indices(bevy::render::mesh::Indices::U32(indices))
 }
 
 // ============================================================================
@@ -887,7 +927,9 @@ fn player_input(
     mut query: Query<(&mut PhysicsBody, &mut Player)>,
     physics: Res<PhysicsState>,
 ) {
-    let Ok((mut body, mut player)) = query.get_single_mut() else { return };
+    let Ok((mut body, mut player)) = query.get_single_mut() else {
+        return;
+    };
 
     let mut force = Vec3::ZERO;
 
@@ -934,10 +976,10 @@ fn player_input(
     // Rolling in X direction -> rotates around Z axis
     // Rolling in Z direction -> rotates around X axis
     let roll_factor = 1.0 / body.radius;
-    body.angular_velocity.x = body.velocity.z * roll_factor;  // Forward/back roll
-    body.angular_velocity.z = -body.velocity.x * roll_factor;  // Left/right roll
-    // Y component is for spinning (like a top) - comes from turning quickly
-    // We'll add a small spin when the ball changes direction rapidly in water
+    body.angular_velocity.x = body.velocity.z * roll_factor; // Forward/back roll
+    body.angular_velocity.z = -body.velocity.x * roll_factor; // Left/right roll
+                                                              // Y component is for spinning (like a top) - comes from turning quickly
+                                                              // We'll add a small spin when the ball changes direction rapidly in water
 }
 
 fn physics_step(
@@ -945,7 +987,9 @@ fn physics_step(
     mut physics: ResMut<PhysicsState>,
     trampoline_query: Query<&Trampoline>,
 ) {
-    let Ok((mut body, mut player)) = query.get_single_mut() else { return };
+    let Ok((mut body, mut player)) = query.get_single_mut() else {
+        return;
+    };
 
     // Gravity
     body.velocity.y += GRAVITY * DT;
@@ -974,8 +1018,9 @@ fn physics_step(
                 // The Y component of angular velocity represents spinning like a top
                 let spin_factor = (horizontal_speed - 1.0) * 0.5;
                 // Spin direction based on movement (turning creates spin)
-                body.angular_velocity.y = spin_factor * (body.velocity.x.signum() * body.velocity.z.abs()
-                    - body.velocity.z.signum() * body.velocity.x.abs());
+                body.angular_velocity.y = spin_factor
+                    * (body.velocity.x.signum() * body.velocity.z.abs()
+                        - body.velocity.z.signum() * body.velocity.x.abs());
             }
 
             // Add disturbance and swirl to wave grid
@@ -997,12 +1042,12 @@ fn physics_step(
 
     // Trampoline collision
     for trampoline in trampoline_query.iter() {
-        if body.position.x >= trampoline.bounds_min.x - body.radius &&
-           body.position.x <= trampoline.bounds_max.x + body.radius &&
-           body.position.z >= trampoline.bounds_min.z - body.radius &&
-           body.position.z <= trampoline.bounds_max.z + body.radius &&
-           body.position.y <= trampoline.bounds_max.y + body.radius &&
-           body.position.y >= trampoline.bounds_min.y
+        if body.position.x >= trampoline.bounds_min.x - body.radius
+            && body.position.x <= trampoline.bounds_max.x + body.radius
+            && body.position.z >= trampoline.bounds_min.z - body.radius
+            && body.position.z <= trampoline.bounds_max.z + body.radius
+            && body.position.y <= trampoline.bounds_max.y + body.radius
+            && body.position.y >= trampoline.bounds_min.y
         {
             if body.velocity.y < 0.0 {
                 body.position.y = trampoline.bounds_max.y + body.radius;
@@ -1041,7 +1086,9 @@ fn rope_bridge_physics(mut physics: ResMut<PhysicsState>) {
 
     // Physics for particles
     for particle in bridge.particles.iter_mut() {
-        if particle.fixed { continue; }
+        if particle.fixed {
+            continue;
+        }
 
         particle.velocity.y += GRAVITY * dt;
         particle.velocity *= 0.99; // Damping
@@ -1061,7 +1108,9 @@ fn rope_bridge_physics(mut physics: ResMut<PhysicsState>) {
 
             let delta = b_pos - a_pos;
             let dist = delta.length();
-            if dist < 0.0001 { continue; }
+            if dist < 0.0001 {
+                continue;
+            }
 
             let diff = (dist - constraint.rest_length) / dist;
             let correction = delta * diff * constraint.stiffness * 0.5;
@@ -1084,7 +1133,12 @@ fn raft_physics(mut physics: ResMut<PhysicsState>) {
             Some(w) => w,
             None => return,
         };
-        (water_zone.surface_y(), water_zone.bounds_min.y, water_zone.bounds_min, water_zone.bounds_max)
+        (
+            water_zone.surface_y(),
+            water_zone.bounds_min.y,
+            water_zone.bounds_min,
+            water_zone.bounds_max,
+        )
     };
 
     let raft = match &mut physics.raft {
@@ -1095,7 +1149,9 @@ fn raft_physics(mut physics: ResMut<PhysicsState>) {
     let dt = DT;
 
     for particle in raft.particles.iter_mut() {
-        if particle.fixed { continue; }
+        if particle.fixed {
+            continue;
+        }
 
         particle.velocity.y += GRAVITY * dt;
 
@@ -1120,8 +1176,14 @@ fn raft_physics(mut physics: ResMut<PhysicsState>) {
         }
 
         let margin = 0.3;
-        particle.position.x = particle.position.x.clamp(water_bounds_min.x + margin, water_bounds_max.x - margin);
-        particle.position.z = particle.position.z.clamp(water_bounds_min.z + margin, water_bounds_max.z - margin);
+        particle.position.x = particle
+            .position
+            .x
+            .clamp(water_bounds_min.x + margin, water_bounds_max.x - margin);
+        particle.position.z = particle
+            .position
+            .z
+            .clamp(water_bounds_min.z + margin, water_bounds_max.z - margin);
 
         particle.velocity *= 0.98;
     }
@@ -1137,7 +1199,9 @@ fn raft_physics(mut physics: ResMut<PhysicsState>) {
 
             let delta = b_pos - a_pos;
             let dist = delta.length();
-            if dist < 0.0001 { continue; }
+            if dist < 0.0001 {
+                continue;
+            }
 
             let diff = (dist - constraint.rest_length) / dist;
             let correction = delta * diff * constraint.stiffness * 0.5;
@@ -1181,18 +1245,23 @@ fn water_wave_physics(mut physics: ResMut<PhysicsState>, time: Res<Time>) {
         water_zone.current_level += water_zone.refill_rate * dt;
 
         // Clamp to valid range
-        water_zone.current_level = water_zone.current_level.clamp(
-            water_zone.base_level,
-            water_zone.max_level
-        );
+        water_zone.current_level = water_zone
+            .current_level
+            .clamp(water_zone.base_level, water_zone.max_level);
     }
 }
 
 fn sync_transforms(
     physics: Res<PhysicsState>,
     mut player_query: Query<(&PhysicsBody, &mut Transform), With<Player>>,
-    mut bridge_query: Query<(&RopeBridgeSegment, &mut Transform), (Without<Player>, Without<RaftPlank>)>,
-    mut raft_query: Query<(&RaftPlank, &mut Transform), (Without<Player>, Without<RopeBridgeSegment>)>,
+    mut bridge_query: Query<
+        (&RopeBridgeSegment, &mut Transform),
+        (Without<Player>, Without<RaftPlank>),
+    >,
+    mut raft_query: Query<
+        (&RaftPlank, &mut Transform),
+        (Without<Player>, Without<RopeBridgeSegment>),
+    >,
 ) {
     for (body, mut transform) in player_query.iter_mut() {
         transform.translation = body.position;
@@ -1226,7 +1295,11 @@ fn sync_water_mesh(
     };
 
     // Get current water level for surface positioning
-    let current_level = physics.water_zone.as_ref().map(|w| w.current_level).unwrap_or(POOL_SURFACE_Y);
+    let current_level = physics
+        .water_zone
+        .as_ref()
+        .map(|w| w.current_level)
+        .unwrap_or(POOL_SURFACE_Y);
 
     for (mesh_handle, mut transform) in water_query.iter_mut() {
         // Update water surface Y position based on current level
@@ -1260,9 +1333,21 @@ fn sync_water_mesh(
                             let idx = z * (resolution + 1) + x;
                             if idx < pos.len() {
                                 let left = if x > 0 { pos[idx - 1][1] } else { pos[idx][1] };
-                                let right = if x < resolution { pos[idx + 1][1] } else { pos[idx][1] };
-                                let up = if z > 0 { pos[idx - resolution - 1][1] } else { pos[idx][1] };
-                                let down = if z < resolution { pos[idx + resolution + 1][1] } else { pos[idx][1] };
+                                let right = if x < resolution {
+                                    pos[idx + 1][1]
+                                } else {
+                                    pos[idx][1]
+                                };
+                                let up = if z > 0 {
+                                    pos[idx - resolution - 1][1]
+                                } else {
+                                    pos[idx][1]
+                                };
+                                let down = if z < resolution {
+                                    pos[idx + resolution + 1][1]
+                                } else {
+                                    pos[idx][1]
+                                };
 
                                 let dx = right - left;
                                 let dz = down - up;
@@ -1314,21 +1399,26 @@ fn update_spillover_stream(
     // Check all four edges for cresting waves
     // Edge indices in the wave grid
     let front_edge_z = wave_grid.size - 2; // +Z edge
-    let back_edge_z = 1;                    // -Z edge
-    let right_edge_x = wave_grid.size - 2;  // +X edge
-    let left_edge_x = 1;                    // -X edge
+    let back_edge_z = 1; // -Z edge
+    let right_edge_x = wave_grid.size - 2; // +X edge
+    let left_edge_x = 1; // -X edge
 
     // Helper to spawn particles along an edge
-    let spawn_edge_particles = |commands: &mut Commands, res: &SpilloverResources,
-                                 spawn_pos: Vec3, outward_dir: Vec3, normalized_crest: f32| {
+    let spawn_edge_particles = |commands: &mut Commands,
+                                res: &SpilloverResources,
+                                spawn_pos: Vec3,
+                                outward_dir: Vec3,
+                                normalized_crest: f32| {
         let rand_offset = rand::random::<f32>() * 0.1;
         let pos = spawn_pos + Vec3::Y * rand_offset;
 
         // Velocity flows outward from pool
         let initial_vel = Vec3::new(
-            outward_dir.x * (0.5 + rand::random::<f32>() * 1.0) + (rand::random::<f32>() - 0.5) * 0.5,
+            outward_dir.x * (0.5 + rand::random::<f32>() * 1.0)
+                + (rand::random::<f32>() - 0.5) * 0.5,
             rand::random::<f32>() * 2.0 * normalized_crest,
-            outward_dir.z * (0.5 + rand::random::<f32>() * 1.0) + (rand::random::<f32>() - 0.5) * 0.5,
+            outward_dir.z * (0.5 + rand::random::<f32>() * 1.0)
+                + (rand::random::<f32>() - 0.5) * 0.5,
         );
 
         commands.spawn((
@@ -1401,7 +1491,10 @@ fn update_spillover_stream(
 
     if should_log {
         println!("=== SPILLOVER DEBUG (all edges) ===");
-        println!("  Cresting cells: {}/{}, Is cresting: {}", total_cells, total_edge_cells as i32, is_cresting);
+        println!(
+            "  Cresting cells: {}/{}, Is cresting: {}",
+            total_cells, total_edge_cells as i32, is_cresting
+        );
     }
 
     // Spawn particles at cresting locations
@@ -1426,8 +1519,18 @@ fn update_spillover_stream(
                             let wave_height = wave_grid.heights[front_edge_z][x];
                             if POOL_SURFACE_Y + wave_height > water_zone.spillover_edge {
                                 let world_x = water_zone.bounds_min.x + x as f32 * cell_width;
-                                let spawn_pos = Vec3::new(world_x, water_zone.spillover_edge, water_zone.bounds_max.z);
-                                spawn_edge_particles(&mut commands, res, spawn_pos, Vec3::new(0.0, 0.0, 1.0), normalized_crest);
+                                let spawn_pos = Vec3::new(
+                                    world_x,
+                                    water_zone.spillover_edge,
+                                    water_zone.bounds_max.z,
+                                );
+                                spawn_edge_particles(
+                                    &mut commands,
+                                    res,
+                                    spawn_pos,
+                                    Vec3::new(0.0, 0.0, 1.0),
+                                    normalized_crest,
+                                );
                             }
                         }
                         1 => {
@@ -1436,8 +1539,18 @@ fn update_spillover_stream(
                             let wave_height = wave_grid.heights[back_edge_z][x];
                             if POOL_SURFACE_Y + wave_height > water_zone.spillover_edge {
                                 let world_x = water_zone.bounds_min.x + x as f32 * cell_width;
-                                let spawn_pos = Vec3::new(world_x, water_zone.spillover_edge, water_zone.bounds_min.z);
-                                spawn_edge_particles(&mut commands, res, spawn_pos, Vec3::new(0.0, 0.0, -1.0), normalized_crest);
+                                let spawn_pos = Vec3::new(
+                                    world_x,
+                                    water_zone.spillover_edge,
+                                    water_zone.bounds_min.z,
+                                );
+                                spawn_edge_particles(
+                                    &mut commands,
+                                    res,
+                                    spawn_pos,
+                                    Vec3::new(0.0, 0.0, -1.0),
+                                    normalized_crest,
+                                );
                             }
                         }
                         2 => {
@@ -1446,8 +1559,18 @@ fn update_spillover_stream(
                             let wave_height = wave_grid.heights[z][left_edge_x];
                             if POOL_SURFACE_Y + wave_height > water_zone.spillover_edge {
                                 let world_z = water_zone.bounds_min.z + z as f32 * cell_depth;
-                                let spawn_pos = Vec3::new(water_zone.bounds_min.x, water_zone.spillover_edge, world_z);
-                                spawn_edge_particles(&mut commands, res, spawn_pos, Vec3::new(-1.0, 0.0, 0.0), normalized_crest);
+                                let spawn_pos = Vec3::new(
+                                    water_zone.bounds_min.x,
+                                    water_zone.spillover_edge,
+                                    world_z,
+                                );
+                                spawn_edge_particles(
+                                    &mut commands,
+                                    res,
+                                    spawn_pos,
+                                    Vec3::new(-1.0, 0.0, 0.0),
+                                    normalized_crest,
+                                );
                             }
                         }
                         _ => {
@@ -1456,8 +1579,18 @@ fn update_spillover_stream(
                             let wave_height = wave_grid.heights[z][right_edge_x];
                             if POOL_SURFACE_Y + wave_height > water_zone.spillover_edge {
                                 let world_z = water_zone.bounds_min.z + z as f32 * cell_depth;
-                                let spawn_pos = Vec3::new(water_zone.bounds_max.x, water_zone.spillover_edge, world_z);
-                                spawn_edge_particles(&mut commands, res, spawn_pos, Vec3::new(1.0, 0.0, 0.0), normalized_crest);
+                                let spawn_pos = Vec3::new(
+                                    water_zone.bounds_max.x,
+                                    water_zone.spillover_edge,
+                                    world_z,
+                                );
+                                spawn_edge_particles(
+                                    &mut commands,
+                                    res,
+                                    spawn_pos,
+                                    Vec3::new(1.0, 0.0, 0.0),
+                                    normalized_crest,
+                                );
                             }
                         }
                     }
@@ -1491,8 +1624,12 @@ fn camera_follow(
     player_query: Query<&PhysicsBody, With<Player>>,
     mut camera_query: Query<&mut Transform, (With<MainCamera>, Without<Player>)>,
 ) {
-    let Ok(body) = player_query.get_single() else { return };
-    let Ok(mut camera_transform) = camera_query.get_single_mut() else { return };
+    let Ok(body) = player_query.get_single() else {
+        return;
+    };
+    let Ok(mut camera_transform) = camera_query.get_single_mut() else {
+        return;
+    };
 
     let target_pos = body.position + Vec3::new(0.0, 15.0, 25.0);
     camera_transform.translation = camera_transform.translation.lerp(target_pos, 0.03);
@@ -1504,11 +1641,18 @@ fn update_ui(
     mut text_query: Query<&mut Text, With<UIText>>,
     physics: Res<PhysicsState>,
 ) {
-    let Ok(body) = player_query.get_single() else { return };
-    let Ok(mut text) = text_query.get_single_mut() else { return };
+    let Ok(body) = player_query.get_single() else {
+        return;
+    };
+    let Ok(mut text) = text_query.get_single_mut() else {
+        return;
+    };
 
     let water_info = if let Some(ref water) = physics.water_zone {
-        format!("\nWater Level: {:.2} (spillover at {:.2})", water.current_level, water.spillover_edge)
+        format!(
+            "\nWater Level: {:.2} (spillover at {:.2})",
+            water.current_level, water.spillover_edge
+        )
     } else {
         String::new()
     };

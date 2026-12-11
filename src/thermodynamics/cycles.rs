@@ -3,8 +3,8 @@
 //! This module provides functions for calculating efficiency and performance
 //! of common thermodynamic cycles: Carnot, Otto, Diesel, and refrigeration cycles.
 
+use super::validation::{validate_efficiency, validate_temperature_kelvin};
 use crate::utils::PhysicsError;
-use super::validation::{validate_temperature_kelvin, validate_efficiency};
 
 // ============================================================================
 // Carnot Cycle - Theoretical Maximum Efficiency
@@ -38,7 +38,7 @@ pub fn carnot_efficiency(t_hot: f64, t_cold: f64) -> Result<f64, PhysicsError> {
 
     if t_cold >= t_hot {
         return Err(PhysicsError::CalculationError(
-            "Hot temperature must be greater than cold temperature".to_string()
+            "Hot temperature must be greater than cold temperature".to_string(),
         ));
     }
 
@@ -63,7 +63,7 @@ pub fn carnot_cop_refrigerator(t_hot: f64, t_cold: f64) -> Result<f64, PhysicsEr
 
     if t_cold >= t_hot {
         return Err(PhysicsError::CalculationError(
-            "Hot temperature must be greater than cold temperature".to_string()
+            "Hot temperature must be greater than cold temperature".to_string(),
         ));
     }
 
@@ -88,7 +88,7 @@ pub fn carnot_cop_heat_pump(t_hot: f64, t_cold: f64) -> Result<f64, PhysicsError
 
     if t_cold >= t_hot {
         return Err(PhysicsError::CalculationError(
-            "Hot temperature must be greater than cold temperature".to_string()
+            "Hot temperature must be greater than cold temperature".to_string(),
         ));
     }
 
@@ -128,7 +128,7 @@ pub fn carnot_heat_rejected(q_hot: f64, t_hot: f64, t_cold: f64) -> Result<f64, 
 
     if t_cold >= t_hot {
         return Err(PhysicsError::CalculationError(
-            "Hot temperature must be greater than cold temperature".to_string()
+            "Hot temperature must be greater than cold temperature".to_string(),
         ));
     }
 
@@ -152,7 +152,7 @@ impl CarnotCycle {
 
         if t_cold >= t_hot {
             return Err(PhysicsError::CalculationError(
-                "Hot temperature must be greater than cold temperature".to_string()
+                "Hot temperature must be greater than cold temperature".to_string(),
             ));
         }
 
@@ -212,14 +212,16 @@ impl CarnotCycle {
 /// ```
 pub fn otto_efficiency(compression_ratio: f64, gamma: f64) -> Result<f64, PhysicsError> {
     if compression_ratio <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Compression ratio must be greater than 1, got {}", compression_ratio)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Compression ratio must be greater than 1, got {}",
+            compression_ratio
+        )));
     }
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     Ok(1.0 - compression_ratio.powf(1.0 - gamma))
@@ -235,12 +237,16 @@ pub fn otto_efficiency(compression_ratio: f64, gamma: f64) -> Result<f64, Physic
 ///
 /// # Returns
 /// Required compression ratio
-pub fn otto_compression_ratio_for_efficiency(efficiency: f64, gamma: f64) -> Result<f64, PhysicsError> {
+pub fn otto_compression_ratio_for_efficiency(
+    efficiency: f64,
+    gamma: f64,
+) -> Result<f64, PhysicsError> {
     validate_efficiency(efficiency)?;
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     let exponent = 1.0 / (1.0 - gamma);
@@ -261,15 +267,18 @@ impl OttoCycle {
     pub fn new(compression_ratio: f64, gamma: f64) -> Result<Self, PhysicsError> {
         if compression_ratio <= 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Compression ratio must be greater than 1".to_string()
+                "Compression ratio must be greater than 1".to_string(),
             ));
         }
         if gamma <= 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Gamma must be greater than 1".to_string()
+                "Gamma must be greater than 1".to_string(),
             ));
         }
-        Ok(Self { compression_ratio, gamma })
+        Ok(Self {
+            compression_ratio,
+            gamma,
+        })
     }
 
     /// Returns the Otto cycle efficiency
@@ -309,21 +318,28 @@ impl OttoCycle {
 /// let eta = diesel_efficiency(20.0, 2.0, 1.4).unwrap();
 /// assert!(eta > 0.5 && eta < 0.8);
 /// ```
-pub fn diesel_efficiency(compression_ratio: f64, cutoff_ratio: f64, gamma: f64) -> Result<f64, PhysicsError> {
+pub fn diesel_efficiency(
+    compression_ratio: f64,
+    cutoff_ratio: f64,
+    gamma: f64,
+) -> Result<f64, PhysicsError> {
     if compression_ratio <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Compression ratio must be greater than 1, got {}", compression_ratio)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Compression ratio must be greater than 1, got {}",
+            compression_ratio
+        )));
     }
     if cutoff_ratio < 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Cutoff ratio must be at least 1, got {}", cutoff_ratio)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Cutoff ratio must be at least 1, got {}",
+            cutoff_ratio
+        )));
     }
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     let term1 = compression_ratio.powf(1.0 - gamma);
@@ -345,30 +361,38 @@ pub struct DieselCycle {
 
 impl DieselCycle {
     /// Creates a new Diesel cycle
-    pub fn new(compression_ratio: f64, cutoff_ratio: f64, gamma: f64) -> Result<Self, PhysicsError> {
+    pub fn new(
+        compression_ratio: f64,
+        cutoff_ratio: f64,
+        gamma: f64,
+    ) -> Result<Self, PhysicsError> {
         if compression_ratio <= 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Compression ratio must be greater than 1".to_string()
+                "Compression ratio must be greater than 1".to_string(),
             ));
         }
         if cutoff_ratio < 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Cutoff ratio must be at least 1".to_string()
+                "Cutoff ratio must be at least 1".to_string(),
             ));
         }
         if gamma <= 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Gamma must be greater than 1".to_string()
+                "Gamma must be greater than 1".to_string(),
             ));
         }
-        Ok(Self { compression_ratio, cutoff_ratio, gamma })
+        Ok(Self {
+            compression_ratio,
+            cutoff_ratio,
+            gamma,
+        })
     }
 
     /// Returns the Diesel cycle efficiency
     pub fn efficiency(&self) -> f64 {
         let term1 = self.compression_ratio.powf(1.0 - self.gamma);
-        let term2 = (self.cutoff_ratio.powf(self.gamma) - 1.0)
-            / (self.gamma * (self.cutoff_ratio - 1.0));
+        let term2 =
+            (self.cutoff_ratio.powf(self.gamma) - 1.0) / (self.gamma * (self.cutoff_ratio - 1.0));
         1.0 - term1 * term2
     }
 
@@ -396,14 +420,16 @@ impl DieselCycle {
 /// Efficiency as a dimensionless fraction (0 to 1)
 pub fn brayton_efficiency(pressure_ratio: f64, gamma: f64) -> Result<f64, PhysicsError> {
     if pressure_ratio <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Pressure ratio must be greater than 1, got {}", pressure_ratio)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Pressure ratio must be greater than 1, got {}",
+            pressure_ratio
+        )));
     }
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     let exponent = (gamma - 1.0) / gamma;
@@ -424,15 +450,18 @@ impl BraytonCycle {
     pub fn new(pressure_ratio: f64, gamma: f64) -> Result<Self, PhysicsError> {
         if pressure_ratio <= 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Pressure ratio must be greater than 1".to_string()
+                "Pressure ratio must be greater than 1".to_string(),
             ));
         }
         if gamma <= 1.0 {
             return Err(PhysicsError::CalculationError(
-                "Gamma must be greater than 1".to_string()
+                "Gamma must be greater than 1".to_string(),
             ));
         }
-        Ok(Self { pressure_ratio, gamma })
+        Ok(Self {
+            pressure_ratio,
+            gamma,
+        })
     }
 
     /// Returns the Brayton cycle efficiency
@@ -458,14 +487,16 @@ impl BraytonCycle {
 /// Coefficient of Performance (dimensionless)
 pub fn refrigerator_cop(q_cold: f64, w_input: f64) -> Result<f64, PhysicsError> {
     if w_input <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Work input must be positive, got {}", w_input)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Work input must be positive, got {}",
+            w_input
+        )));
     }
     if q_cold < 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Heat removed must be non-negative, got {}", q_cold)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Heat removed must be non-negative, got {}",
+            q_cold
+        )));
     }
 
     Ok(q_cold / w_input)
@@ -483,14 +514,16 @@ pub fn refrigerator_cop(q_cold: f64, w_input: f64) -> Result<f64, PhysicsError> 
 /// Coefficient of Performance (dimensionless, always > 1 for ideal heat pump)
 pub fn heat_pump_cop(q_hot: f64, w_input: f64) -> Result<f64, PhysicsError> {
     if w_input <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Work input must be positive, got {}", w_input)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Work input must be positive, got {}",
+            w_input
+        )));
     }
     if q_hot < 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Heat delivered must be non-negative, got {}", q_hot)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Heat delivered must be non-negative, got {}",
+            q_hot
+        )));
     }
 
     Ok(q_hot / w_input)
@@ -509,7 +542,11 @@ pub fn heat_pump_cop(q_hot: f64, w_input: f64) -> Result<f64, PhysicsError> {
 ///
 /// # Returns
 /// Second law efficiency (0 to 1)
-pub fn second_law_efficiency(actual_efficiency: f64, t_hot: f64, t_cold: f64) -> Result<f64, PhysicsError> {
+pub fn second_law_efficiency(
+    actual_efficiency: f64,
+    t_hot: f64,
+    t_cold: f64,
+) -> Result<f64, PhysicsError> {
     validate_efficiency(actual_efficiency)?;
     let carnot_eta = carnot_efficiency(t_hot, t_cold)?;
 
@@ -528,14 +565,16 @@ pub fn second_law_efficiency(actual_efficiency: f64, t_hot: f64, t_cold: f64) ->
 /// Work required in J
 pub fn refrigeration_work_required(q_cold: f64, cop: f64) -> Result<f64, PhysicsError> {
     if cop <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("COP must be positive, got {}", cop)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "COP must be positive, got {}",
+            cop
+        )));
     }
     if q_cold < 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Heat must be non-negative, got {}", q_cold)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Heat must be non-negative, got {}",
+            q_cold
+        )));
     }
 
     Ok(q_cold / cop)

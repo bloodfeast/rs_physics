@@ -247,7 +247,6 @@ pub struct ParticleEffects {
     policy: BackendPolicy,
 }
 
-
 impl ParticleEffects {
     /// An empty pool that will hold at most `capacity` live particles.
     ///
@@ -412,7 +411,10 @@ impl ParticleEffects {
     /// assert_eq!(fx.swirl(1), 1.0);
     /// assert_eq!(fx.swirl(0), 0.0);
     /// ```
-    #[allow(clippy::manual_clamp, reason = "max then min maps NaN to 0.0; clamp would return NaN")]
+    #[allow(
+        clippy::manual_clamp,
+        reason = "max then min maps NaN to 0.0; clamp would return NaN"
+    )]
     pub fn set_swirl(&mut self, index: u8, fraction: f32) {
         // `max` then `min`, so NaN lands on 0.
         self.swirl[class_slot(index) as usize] = fraction.max(0.0).min(1.0);
@@ -804,12 +806,20 @@ impl ParticleEffects {
             self.rewritten_len = 0;
         }
         let (px, py, pz) = (&self.pos_x[..n], &self.pos_y[..n], &self.pos_z[..n]);
-        let (ax, ay, az) = (&mut self.air_x[..n], &mut self.air_y[..n], &mut self.air_z[..n]);
+        let (ax, ay, az) = (
+            &mut self.air_x[..n],
+            &mut self.air_y[..n],
+            &mut self.air_z[..n],
+        );
         // A contiguous run of particles, read and written as slices.
         let mut sample = |range: core::ops::Range<usize>| {
             air.sample_run(
                 [&px[range.clone()], &py[range.clone()], &pz[range.clone()]],
-                [&mut ax[range.clone()], &mut ay[range.clone()], &mut az[range]],
+                [
+                    &mut ax[range.clone()],
+                    &mut ay[range.clone()],
+                    &mut az[range],
+                ],
             );
         };
         sample(self.fresh_from.min(n)..n);
@@ -858,13 +868,20 @@ impl ParticleEffects {
             ];
         }
 
-        let resolution = |p: f32| {
-            (f32::from_bits(p.to_bits() & EXPONENT) * ROUNDS_AWAY).max(f32::MIN_POSITIVE)
-        };
+        let resolution =
+            |p: f32| (f32::from_bits(p.to_bits() & EXPONENT) * ROUNDS_AWAY).max(f32::MIN_POSITIVE);
 
         let n = self.len();
-        let (px, py, pz) = (&mut self.pos_x[..n], &mut self.pos_y[..n], &mut self.pos_z[..n]);
-        let (vx, vy, vz) = (&mut self.vel_x[..n], &mut self.vel_y[..n], &mut self.vel_z[..n]);
+        let (px, py, pz) = (
+            &mut self.pos_x[..n],
+            &mut self.pos_y[..n],
+            &mut self.pos_z[..n],
+        );
+        let (vx, vy, vz) = (
+            &mut self.vel_x[..n],
+            &mut self.vel_y[..n],
+            &mut self.vel_z[..n],
+        );
         let (ax, ay, az) = (&self.air_x[..n], &self.air_y[..n], &self.air_z[..n]);
         let remaining = &mut self.remaining[..n];
         let class = &self.class[..n];
@@ -900,15 +917,23 @@ impl ParticleEffects {
                 let min_positive = _mm256_set1_ps(f32::MIN_POSITIVE);
                 let magnitude = _mm256_castsi256_ps(_mm256_set1_epi32(0x7fff_ffff));
                 let zero = _mm256_setzero_ps();
-                let resolution8 =
-                    |p: __m256| _mm256_max_ps(_mm256_mul_ps(_mm256_and_ps(p, exponent), rounds_away), min_positive);
+                let resolution8 = |p: __m256| {
+                    _mm256_max_ps(
+                        _mm256_mul_ps(_mm256_and_ps(p, exponent), rounds_away),
+                        min_positive,
+                    )
+                };
                 let select = |mask: __m256, a: __m256, b: __m256| {
                     _mm256_or_ps(_mm256_and_ps(mask, a), _mm256_andnot_ps(mask, b))
                 };
                 for o in 0..octets {
                     let i = 8 * o;
-                    let row = |k: usize| _mm_loadu_ps(rows[(class[i + k] as usize) & (MAX_CLASSES - 1)].as_ptr());
-                    let pair = |k: usize| _mm256_insertf128_ps(_mm256_castps128_ps256(row(k)), row(k + 4), 1);
+                    let row = |k: usize| {
+                        _mm_loadu_ps(rows[(class[i + k] as usize) & (MAX_CLASSES - 1)].as_ptr())
+                    };
+                    let pair = |k: usize| {
+                        _mm256_insertf128_ps(_mm256_castps128_ps256(row(k)), row(k + 4), 1)
+                    };
                     let (r0, r1, r2, r3) = (pair(0), pair(1), pair(2), pair(3));
                     let (t0, t1) = (_mm256_unpacklo_ps(r0, r1), _mm256_unpacklo_ps(r2, r3));
                     let (t2, t3) = (_mm256_unpackhi_ps(r0, r1), _mm256_unpackhi_ps(r2, r3));
@@ -928,13 +953,20 @@ impl ParticleEffects {
                     y = select(on, _mm256_add_ps(y, _mm256_mul_ps(take, load(ay))), y);
                     z = select(on, _mm256_add_ps(z, _mm256_mul_ps(take, load(az))), z);
 
-                    let (sx, sy, sz) = (_mm256_mul_ps(x, dtv), _mm256_mul_ps(y, dtv), _mm256_mul_ps(z, dtv));
-                    let below = |s: __m256, r: __m256| _mm256_cmp_ps(_mm256_and_ps(s, magnitude), r, _CMP_LT_OQ);
+                    let (sx, sy, sz) = (
+                        _mm256_mul_ps(x, dtv),
+                        _mm256_mul_ps(y, dtv),
+                        _mm256_mul_ps(z, dtv),
+                    );
+                    let below = |s: __m256, r: __m256| {
+                        _mm256_cmp_ps(_mm256_and_ps(s, magnitude), r, _CMP_LT_OQ)
+                    };
                     x = _mm256_andnot_ps(below(sx, resolution8(ppx)), x);
                     y = _mm256_andnot_ps(below(sy, _mm256_mul_ps(resolution8(ppy), decays_y)), y);
                     z = _mm256_andnot_ps(below(sz, resolution8(ppz)), z);
 
-                    let store = |s: &mut [f32], v: __m256| _mm256_storeu_ps(s.as_mut_ptr().add(i), v);
+                    let store =
+                        |s: &mut [f32], v: __m256| _mm256_storeu_ps(s.as_mut_ptr().add(i), v);
                     store(vx, x);
                     store(vy, y);
                     store(vz, z);
@@ -960,12 +992,21 @@ impl ParticleEffects {
                 let min_positive = _mm_set1_ps(f32::MIN_POSITIVE);
                 let magnitude = _mm_castsi128_ps(_mm_set1_epi32(0x7fff_ffff));
                 let zero = _mm_setzero_ps();
-                let resolution4 = |p: __m128| _mm_max_ps(_mm_mul_ps(_mm_and_ps(p, exponent), rounds_away), min_positive);
+                let resolution4 = |p: __m128| {
+                    _mm_max_ps(
+                        _mm_mul_ps(_mm_and_ps(p, exponent), rounds_away),
+                        min_positive,
+                    )
+                };
                 // `mask ? a : b`, bitwise.
-                let select = |mask: __m128, a: __m128, b: __m128| _mm_or_ps(_mm_and_ps(mask, a), _mm_andnot_ps(mask, b));
+                let select = |mask: __m128, a: __m128, b: __m128| {
+                    _mm_or_ps(_mm_and_ps(mask, a), _mm_andnot_ps(mask, b))
+                };
                 for q in 0..quads {
                     let i = 4 * q;
-                    let row = |k: usize| _mm_loadu_ps(rows[(class[i + k] as usize) & (MAX_CLASSES - 1)].as_ptr());
+                    let row = |k: usize| {
+                        _mm_loadu_ps(rows[(class[i + k] as usize) & (MAX_CLASSES - 1)].as_ptr())
+                    };
                     let (r0, r1, r2, r3) = (row(0), row(1), row(2), row(3));
                     let (t0, t1) = (_mm_unpacklo_ps(r0, r1), _mm_unpacklo_ps(r2, r3));
                     let (t2, t3) = (_mm_unpackhi_ps(r0, r1), _mm_unpackhi_ps(r2, r3));
@@ -987,7 +1028,10 @@ impl ParticleEffects {
                     let (sx, sy, sz) = (_mm_mul_ps(x, dtv), _mm_mul_ps(y, dtv), _mm_mul_ps(z, dtv));
                     x = _mm_andnot_ps(_mm_cmplt_ps(_mm_and_ps(sx, magnitude), resolution4(ppx)), x);
                     y = _mm_andnot_ps(
-                        _mm_cmplt_ps(_mm_and_ps(sy, magnitude), _mm_mul_ps(resolution4(ppy), decays_y)),
+                        _mm_cmplt_ps(
+                            _mm_and_ps(sy, magnitude),
+                            _mm_mul_ps(resolution4(ppy), decays_y),
+                        ),
                         y,
                     );
                     z = _mm_andnot_ps(_mm_cmplt_ps(_mm_and_ps(sz, magnitude), resolution4(ppz)), z);
@@ -1020,7 +1064,11 @@ impl ParticleEffects {
 
             let (sx, sy, sz) = (x * dt, y * dt, z * dt);
             x = if sx.abs() < resolution(px[i]) { 0.0 } else { x };
-            y = if sy.abs() < resolution(py[i]) * decays_y { 0.0 } else { y };
+            y = if sy.abs() < resolution(py[i]) * decays_y {
+                0.0
+            } else {
+                y
+            };
             z = if sz.abs() < resolution(pz[i]) { 0.0 } else { z };
 
             vx[i] = x;
@@ -1045,7 +1093,6 @@ impl ParticleEffects {
     pub(crate) fn air_sample(&self, i: usize) -> [f32; 3] {
         [self.air_x[i], self.air_y[i], self.air_z[i]]
     }
-
 
     /// Pure arithmetic over the arrays. Split out so a GPU backend has one function
     /// to replace and the benchmark has one thing to measure.
@@ -1093,20 +1140,31 @@ impl ParticleEffects {
             // Clamped so a large `drag * dt` cannot flip the velocity sign, which
             // would turn heavy damping into a bounce.
             damping[c] = 1.0 - (self.classes[c].drag * dt).min(1.0);
-            decays_y[c] = if self.classes[c].gravity == 0.0 { 1.0 } else { 0.0 };
+            decays_y[c] = if self.classes[c].gravity == 0.0 {
+                1.0
+            } else {
+                0.0
+            };
         }
 
         // The spacing a step has to beat to move a coordinate. Exponent bits only, so
         // it is a power of two (or zero) and the multiply is exact.
-        let resolution = |p: f32| {
-            (f32::from_bits(p.to_bits() & EXPONENT) * ROUNDS_AWAY).max(f32::MIN_POSITIVE)
-        };
+        let resolution =
+            |p: f32| (f32::from_bits(p.to_bits() & EXPONENT) * ROUNDS_AWAY).max(f32::MIN_POSITIVE);
 
         let n = self.len();
         // Equal-length slices, so the bounds checks fold out of the loop and it
         // vectorises across particles.
-        let (px, py, pz) = (&mut self.pos_x[..n], &mut self.pos_y[..n], &mut self.pos_z[..n]);
-        let (vx, vy, vz) = (&mut self.vel_x[..n], &mut self.vel_y[..n], &mut self.vel_z[..n]);
+        let (px, py, pz) = (
+            &mut self.pos_x[..n],
+            &mut self.pos_y[..n],
+            &mut self.pos_z[..n],
+        );
+        let (vx, vy, vz) = (
+            &mut self.vel_x[..n],
+            &mut self.vel_y[..n],
+            &mut self.vel_z[..n],
+        );
         let remaining = &mut self.remaining[..n];
         let class = &self.class[..n];
 
@@ -1120,7 +1178,11 @@ impl ParticleEffects {
 
             let (sx, sy, sz) = (x * dt, y * dt, z * dt);
             x = if sx.abs() < resolution(px[i]) { 0.0 } else { x };
-            y = if sy.abs() < resolution(py[i]) * decays_y[c] { 0.0 } else { y };
+            y = if sy.abs() < resolution(py[i]) * decays_y[c] {
+                0.0
+            } else {
+                y
+            };
             z = if sz.abs() < resolution(pz[i]) { 0.0 } else { z };
 
             vx[i] = x;
@@ -1269,7 +1331,6 @@ impl ParticleEffects {
             self.vel_z[i] *= 0.55;
         }
     }
-
 
     // ── Reading ──────────────────────────────────────────────────────────────
 
@@ -1602,7 +1663,10 @@ impl EffectRng {
     }
 
     /// The raw state: the value the last [`Self::next_u32`] returned (or the seed).
-    #[cfg_attr(not(feature = "gpu"), allow(dead_code, reason = "read only by the gpu particle pool"))]
+    #[cfg_attr(
+        not(feature = "gpu"),
+        allow(dead_code, reason = "read only by the gpu particle pool")
+    )]
     pub(crate) fn state(&self) -> u32 {
         self.0
     }
@@ -1794,7 +1858,11 @@ mod tests {
 
         assert!(!landings.is_empty(), "the falling particle never reported");
         let first = landings[0];
-        assert!(first.impact_speed > 15.0, "impact speed {} too low", first.impact_speed);
+        assert!(
+            first.impact_speed > 15.0,
+            "impact speed {} too low",
+            first.impact_speed
+        );
         assert!((first.position[1]).abs() < 1e-5, "reported off the surface");
         assert!(
             (first.position[0] - 3.0).abs() < 0.5 && (first.position[2] + 2.0).abs() < 0.5,
@@ -1806,7 +1874,14 @@ mod tests {
     #[test]
     fn a_particle_that_never_touches_down_is_never_reported() {
         let mut fx = ParticleEffects::with_capacity(8);
-        fx.set_class(0, ParticleClass { gravity: 0.0, drag: 0.0, restitution: 0.0 });
+        fx.set_class(
+            0,
+            ParticleClass {
+                gravity: 0.0,
+                drag: 0.0,
+                restitution: 0.0,
+            },
+        );
         fx.emit_one([0.0, 10.0, 0.0], [1.0, 0.0, 0.0], 100.0, 1.0, 0);
 
         let mut count = 0;
@@ -1819,7 +1894,6 @@ mod tests {
 
     #[test]
     fn emission_is_reproducible_from_a_seed() {
-
         let mut a = sparks();
         let mut b = sparks();
         a.emit(&burst(128), &mut EffectRng::new(0xABCD));
@@ -1856,8 +1930,22 @@ mod tests {
     #[test]
     fn the_drag_flush_moves_nothing_and_leaves_no_subnormal() {
         let mut fx = ParticleEffects::with_capacity(512);
-        fx.set_class(0, ParticleClass { gravity: 26.0, drag: 1.4, restitution: 0.3 });
-        fx.set_class(1, ParticleClass { gravity: 0.0, drag: 3.4, restitution: 0.0 });
+        fx.set_class(
+            0,
+            ParticleClass {
+                gravity: 26.0,
+                drag: 1.4,
+                restitution: 0.3,
+            },
+        );
+        fx.set_class(
+            1,
+            ParticleClass {
+                gravity: 0.0,
+                drag: 3.4,
+                restitution: 0.0,
+            },
+        );
         let mut rng = EffectRng::new(21);
         for class in [0u8, 1] {
             let mut b = burst(256);
@@ -1888,9 +1976,16 @@ mod tests {
         for i in 0..n {
             let (got, want) = (fx.position(i), p[i]);
             for a in 0..3 {
-                assert_eq!(got[a].to_bits(), want[a].to_bits(), "particle {i} axis {a} moved");
+                assert_eq!(
+                    got[a].to_bits(),
+                    want[a].to_bits(),
+                    "particle {i} axis {a} moved"
+                );
                 let vel = fx.velocity(i)[a];
-                assert!(!vel.is_subnormal(), "particle {i} axis {a} left subnormal: {vel:e}");
+                assert!(
+                    !vel.is_subnormal(),
+                    "particle {i} axis {a} left subnormal: {vel:e}"
+                );
                 zeroed += (vel == 0.0) as usize;
             }
             // The reference is stuck in the subnormal range, which is the defect.
@@ -2005,7 +2100,14 @@ mod landing_once_tests {
     fn a_resting_particle_lands_once_at_any_timestep() {
         for hz in [60u32, 300] {
             let mut fx = ParticleEffects::with_capacity(8);
-            fx.set_class(0, ParticleClass { gravity: 9.8, drag: 0.0, restitution: 0.0 });
+            fx.set_class(
+                0,
+                ParticleClass {
+                    gravity: 9.8,
+                    drag: 0.0,
+                    restitution: 0.0,
+                },
+            );
             for k in 0..4 {
                 fx.emit_one([k as f32, 1.0 + k as f32, 0.0], [0.0; 3], 30.0, 1.0, 0);
             }

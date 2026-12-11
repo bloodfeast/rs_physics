@@ -33,7 +33,10 @@ fn heap() -> Skeleton {
                 );
                 let axis = (1.0, 0.3 * (n * 0.9).sin(), 0.7 * (n * 1.3).cos());
                 let norm = (axis.0 * axis.0 + axis.1 * axis.1 + axis.2 * axis.2).sqrt();
-                body.orientation = Quaternion::from_axis_angle((axis.0 / norm, axis.1 / norm, axis.2 / norm), 0.4 * n);
+                body.orientation = Quaternion::from_axis_angle(
+                    (axis.0 / norm, axis.1 / norm, axis.2 / norm),
+                    0.4 * n,
+                );
                 s.add_body(body);
             }
         }
@@ -66,12 +69,21 @@ fn state(memory: bool) -> Vec<[u64; 6]> {
 fn stick_memory_is_bit_identical_twice_and_across_thread_counts() {
     let first = state(true);
     let second = state(true);
-    assert_eq!(first, second, "the same run with stick memory on gave two answers");
+    assert_eq!(
+        first, second,
+        "the same run with stick memory on gave two answers"
+    );
 
     for threads in [1usize, 2, 8] {
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("a thread pool");
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .expect("a thread pool");
         let answer = pool.install(|| state(true));
-        assert_eq!(first, answer, "stick memory gave a different answer on {threads} threads");
+        assert_eq!(
+            first, answer,
+            "stick memory gave a different answer on {threads} threads"
+        );
     }
 
     // The fixture has to exercise the memory, or the above compares nothing.

@@ -12,7 +12,11 @@ fn packed_cube(n: usize) -> SphFluid {
     'outer: for x in 0..side {
         for y in 0..side {
             for z in 0..side {
-                let p = [x as f64 * spacing, 1.0 + y as f64 * spacing, z as f64 * spacing];
+                let p = [
+                    x as f64 * spacing,
+                    1.0 + y as f64 * spacing,
+                    z as f64 * spacing,
+                ];
                 if !fluid.spawn(p, [0.0; 3]) {
                     break 'outer;
                 }
@@ -28,13 +32,19 @@ fn median(v: &mut [f64]) -> f64 {
 }
 
 fn main() {
-    let rounds: usize = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(4);
+    let rounds: usize = std::env::args()
+        .nth(1)
+        .and_then(|a| a.parse().ok())
+        .unwrap_or(4);
     let sizes = [1_024usize, 4_096, 16_384];
     for round in 0..rounds {
         for &n in &sizes {
             let scene = packed_cube(n);
             for threads in [1usize, 4, 8] {
-                let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .unwrap();
                 let mut f = scene.clone();
                 let mut ph = [Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()];
                 pool.install(|| {
@@ -42,12 +52,18 @@ fn main() {
                     for _ in 0..40 {
                         f.step(1.0 / 240.0, 9.81, |_, _| 0.0);
                         let t = f.phase_times();
-                        for (k, d) in [t.grid, t.density, t.forces, t.integrate, t.total()].iter().enumerate() {
+                        for (k, d) in [t.grid, t.density, t.forces, t.integrate, t.total()]
+                            .iter()
+                            .enumerate()
+                        {
                             ph[k].push(d.as_secs_f64() * 1e6);
                         }
                     }
                 });
-                let m: Vec<String> = ph.iter_mut().map(|v| format!("{:9.1}", median(v))).collect();
+                let m: Vec<String> = ph
+                    .iter_mut()
+                    .map(|v| format!("{:9.1}", median(v)))
+                    .collect();
                 println!("round {round} n={n:>5} threads={threads}  grid/density/forces/integrate/total us {}", m.join(" "));
             }
         }

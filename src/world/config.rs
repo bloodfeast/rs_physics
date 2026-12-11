@@ -134,7 +134,7 @@ pub struct WorldConfig {
 impl Default for WorldConfig {
     fn default() -> Self {
         Self {
-            timestep: 1.0 / 120.0,  // 120 Hz
+            timestep: 1.0 / 120.0, // 120 Hz
             gravity: (0.0, -9.81, 0.0),
             max_collision_iterations: 4,
             broadcast_rate: 1,
@@ -189,7 +189,7 @@ impl WorldConfig {
 
     /// Builder pattern: set broadcast rate
     pub fn with_broadcast_rate(mut self, rate: usize) -> Self {
-        self.broadcast_rate = rate.max(1);  // Minimum 1
+        self.broadcast_rate = rate.max(1); // Minimum 1
         self
     }
 
@@ -256,9 +256,7 @@ impl WorldConfig {
     ///
     /// [`PhysicsHandle::get_interpolated_state`]: super::PhysicsHandle::get_interpolated_state
     pub fn real_time() -> Self {
-        Self::default()
-            .with_frequency(240.0)
-            .with_real_time(true)
+        Self::default().with_frequency(240.0).with_real_time(true)
     }
 }
 
@@ -269,7 +267,7 @@ mod tests {
     #[test]
     fn test_default_config() {
         let config = WorldConfig::default();
-        assert!((config.timestep - 1.0/120.0).abs() < 1e-10);
+        assert!((config.timestep - 1.0 / 120.0).abs() < 1e-10);
         assert_eq!(config.gravity, (0.0, -9.81, 0.0));
         assert!(config.enable_ccd);
         assert!(config.real_time, "wall-clock pacing is the default");
@@ -283,7 +281,7 @@ mod tests {
             .with_gravity(0.0, -10.0, 0.0)
             .without_ccd();
 
-        assert!((config.timestep - 1.0/60.0).abs() < 1e-10);
+        assert!((config.timestep - 1.0 / 60.0).abs() < 1e-10);
         assert_eq!(config.gravity, (0.0, -10.0, 0.0));
         assert!(!config.enable_ccd);
     }
@@ -307,6 +305,11 @@ mod tests {
     #[test]
     fn test_max_catchup_ticks_cannot_be_zero() {
         // Zero would mean "never catch up", silently running in slow motion.
-        assert_eq!(WorldConfig::new().with_max_catchup_ticks(0).max_catchup_ticks, 1);
+        assert_eq!(
+            WorldConfig::new()
+                .with_max_catchup_ticks(0)
+                .max_catchup_ticks,
+            1
+        );
     }
 }

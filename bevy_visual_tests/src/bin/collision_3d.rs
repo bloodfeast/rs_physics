@@ -14,13 +14,12 @@
 
 use bevy::prelude::*;
 use bevy_visual_tests::{
-    spawn_orbit_camera, spawn_info_text,
-    OrbitCameraPlugin, SimulationInfoText,
+    spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText,
 };
-use rs_physics::world::{spawn_physics_thread, WorldConfig, PhysicsHandle, ObjectId};
-use rs_physics::models::{PhysicalObject3D, Shape3D};
 use rs_physics::materials::Material;
+use rs_physics::models::{PhysicalObject3D, Shape3D};
 use rs_physics::utils::PhysicsConstants;
+use rs_physics::world::{spawn_physics_thread, ObjectId, PhysicsHandle, WorldConfig};
 
 fn main() {
     App::new()
@@ -34,11 +33,7 @@ fn main() {
         }))
         .add_plugins(OrbitCameraPlugin)
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            sync_physics,
-            update_info_text,
-            handle_input,
-        ))
+        .add_systems(Update, (sync_physics, update_info_text, handle_input))
         .run();
 }
 
@@ -101,7 +96,11 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     // Spawn camera
-    spawn_orbit_camera(&mut commands, Vec3::new(0.0, 20.0, 40.0), Vec3::new(0.0, 5.0, 0.0));
+    spawn_orbit_camera(
+        &mut commands,
+        Vec3::new(0.0, 20.0, 40.0),
+        Vec3::new(0.0, 5.0, 0.0),
+    );
 
     // Lighting
     commands.spawn((
@@ -199,13 +198,13 @@ fn add_ground_plane(physics: &PhysicsHandle) {
 
     // Ground plane - infinite mass makes it static (no gravity, immovable)
     let ground = PhysicalObject3D::new(
-        f64::INFINITY,  // Infinite mass = static object
-        (0.0, 0.0, 0.0),  // No velocity
-        (0.0, -ground_thickness / 2.0, 0.0),  // Position so top surface is at y=0
+        f64::INFINITY,                       // Infinite mass = static object
+        (0.0, 0.0, 0.0),                     // No velocity
+        (0.0, -ground_thickness / 2.0, 0.0), // Position so top surface is at y=0
         Shape3D::Cuboid(ground_size, ground_thickness, ground_size),
-        Some(Material::steel()),  // High restitution for bouncing
-        (0.0, 0.0, 0.0),  // No angular velocity
-        (0.0, 0.0, 0.0),  // No rotation
+        Some(Material::steel()), // High restitution for bouncing
+        (0.0, 0.0, 0.0),         // No angular velocity
+        (0.0, 0.0, 0.0),         // No rotation
         PhysicsConstants::default(),
     );
 
@@ -275,7 +274,11 @@ fn create_box_stack(
     sim_state: &mut SimulationState,
 ) {
     let box_size = 2.0;
-    let box_mesh = meshes.add(Cuboid::new(box_size as f32, box_size as f32, box_size as f32));
+    let box_mesh = meshes.add(Cuboid::new(
+        box_size as f32,
+        box_size as f32,
+        box_size as f32,
+    ));
 
     // Stack of boxes - small gap to prevent initial overlap detection
     let gap = 0.02; // 2cm gap - small enough to not cause significant fall
@@ -499,7 +502,11 @@ fn sync_physics(
 
         // Debug: log number of objects in physics world every 120 ticks
         if state.tick % 120 == 0 && state.tick > 0 {
-            info!("Physics tick {}: {} objects in world", state.tick, state.objects.len());
+            info!(
+                "Physics tick {}: {} objects in world",
+                state.tick,
+                state.objects.len()
+            );
             // Log first object (ground) position
             if let Some(first) = state.objects.first() {
                 info!("  First object (ground?) at y={:.2}", first.position.1);
@@ -507,7 +514,10 @@ fn sync_physics(
             // Log second object position if it exists
             if state.objects.len() > 1 {
                 if let Some(second) = state.objects.get(1) {
-                    info!("  Second object at y={:.2}, vy={:.2}", second.position.1, second.velocity.1);
+                    info!(
+                        "  Second object at y={:.2}, vy={:.2}",
+                        second.position.1, second.velocity.1
+                    );
                 }
             }
         }
@@ -533,8 +543,14 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
-        let tick = sim_state.physics.as_ref()
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
+        let tick = sim_state
+            .physics
+            .as_ref()
             .map(|p| p.get_latest_state().tick)
             .unwrap_or(0);
 

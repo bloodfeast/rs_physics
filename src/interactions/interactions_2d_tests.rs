@@ -77,16 +77,19 @@ fn test_elastic_collision_2d_perpendicular() {
         &mut obj1,
         &mut obj2,
         std::f64::consts::FRAC_PI_4, // 45 degrees angle
-        0.1, // short duration
-        0.0, // no drag
-        1.0  // area
+        0.1,                         // short duration
+        0.0,                         // no drag
+        1.0,                         // area
     );
 
     assert!(result.is_ok());
 
     // The collision at 45 degrees should transfer some vertical momentum to obj1
     // and some horizontal momentum to obj2
-    assert!(obj1.velocity.y < 0.0, "Object 1 should gain downward motion");
+    assert!(
+        obj1.velocity.y < 0.0,
+        "Object 1 should gain downward motion"
+    );
 
     // This is the failing assertion - let's print debugging info
     println!("obj2.velocity.x = {}", obj2.velocity.x);
@@ -94,7 +97,10 @@ fn test_elastic_collision_2d_perpendicular() {
     println!("obj2 velocity: ({}, {})", obj2.velocity.x, obj2.velocity.y);
 
     // Object 2 should gain rightward motion from the collision
-    assert!(obj2.velocity.x > -0.001, "Object 2 should gain some rightward motion");
+    assert!(
+        obj2.velocity.x > -0.001,
+        "Object 2 should gain some rightward motion"
+    );
 }
 
 #[test]
@@ -110,8 +116,14 @@ fn test_elastic_collision_2d_different_masses() {
 
     assert!(result.is_ok());
     // The heavy object should be less affected by the collision
-    assert!(obj1.velocity.x > 0.5, "Heavy object should maintain most of its velocity");
-    assert!(obj2.velocity.x > 1.0, "Light object should reverse direction with increased speed");
+    assert!(
+        obj1.velocity.x > 0.5,
+        "Heavy object should maintain most of its velocity"
+    );
+    assert!(
+        obj2.velocity.x > 1.0,
+        "Light object should reverse direction with increased speed"
+    );
 }
 
 #[test]
@@ -134,91 +146,111 @@ fn test_velocity_magnitude_and_direction() {
 fn test_material_collision_2d_basic() {
     // Create two objects with materials colliding head-on
     let mut obj1 = ObjectIn2D::with_material(
-        1.0, (0.0, 0.0),
+        1.0,
+        (0.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::steel()
+        Material::steel(),
     );
-    obj1.velocity.x = 5.0;  // Moving right
+    obj1.velocity.x = 5.0; // Moving right
 
     let mut obj2 = ObjectIn2D::with_material(
-        1.0, (2.0, 0.0),
+        1.0,
+        (2.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::steel()
+        Material::steel(),
     );
-    obj2.velocity.x = -5.0;  // Moving left
+    obj2.velocity.x = -5.0; // Moving left
 
     // Collision normal pointing from obj1 to obj2 (left direction, toward obj2)
     // With this convention, relative velocity along normal is negative when approaching
     let result = material_collision_2d(&obj1, &obj2, (-1.0, 0.0));
 
     // After collision, velocities should be reversed
-    assert!(result.velocity1.x < 0.0, "Object 1 should now be moving left");
-    assert!(result.velocity2.x > 0.0, "Object 2 should now be moving right");
+    assert!(
+        result.velocity1.x < 0.0,
+        "Object 1 should now be moving left"
+    );
+    assert!(
+        result.velocity2.x > 0.0,
+        "Object 2 should now be moving right"
+    );
 }
 
 #[test]
 fn test_material_collision_2d_different_materials() {
     // Rubber vs Steel - rubber is more bouncy
     let obj1 = ObjectIn2D::with_material(
-        1.0, (0.0, 0.0),
+        1.0,
+        (0.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::rubber()  // High restitution (0.95)
+        Material::rubber(), // High restitution (0.95)
     );
 
     let mut obj2 = ObjectIn2D::with_material(
-        1.0, (2.0, 0.0),
+        1.0,
+        (2.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::concrete()  // Low restitution (0.2)
+        Material::concrete(), // Low restitution (0.2)
     );
-    obj2.velocity.x = -10.0;  // Moving toward obj1
+    obj2.velocity.x = -10.0; // Moving toward obj1
 
     // Normal points from obj1 toward obj2 (negative x direction)
     let result = material_collision_2d(&obj1, &obj2, (-1.0, 0.0));
 
     // The collision should happen and velocities should change
-    assert!(result.velocity2.x != -10.0, "Velocity should change after collision");
+    assert!(
+        result.velocity2.x != -10.0,
+        "Velocity should change after collision"
+    );
 }
 
 #[test]
 fn test_material_collision_2d_high_friction() {
     // Ice (low friction) vs Rubber (high friction)
     let mut obj1 = ObjectIn2D::with_material(
-        1.0, (0.0, 0.0),
+        1.0,
+        (0.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::ice()
+        Material::ice(),
     );
     obj1.velocity.x = 5.0;
     obj1.velocity.y = 3.0;
 
     let obj2 = ObjectIn2D::with_material(
-        1.0, (2.0, 0.0),
+        1.0,
+        (2.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::rubber()
+        Material::rubber(),
     );
 
     // Normal points from obj1 toward obj2 (negative x direction)
     let result = material_collision_2d(&obj1, &obj2, (-1.0, 0.0));
 
     // Collision should process since objects are approaching
-    assert!(result.velocity1.x != obj1.velocity.x, "Velocity should change");
+    assert!(
+        result.velocity1.x != obj1.velocity.x,
+        "Velocity should change"
+    );
 }
 
 #[test]
 fn test_material_collision_2d_objects_separating() {
     // Objects moving apart should not be affected
     let mut obj1 = ObjectIn2D::with_material(
-        1.0, (0.0, 0.0),
+        1.0,
+        (0.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::steel()
+        Material::steel(),
     );
-    obj1.velocity.x = -5.0;  // Moving left (away from obj2)
+    obj1.velocity.x = -5.0; // Moving left (away from obj2)
 
     let mut obj2 = ObjectIn2D::with_material(
-        1.0, (2.0, 0.0),
+        1.0,
+        (2.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::steel()
+        Material::steel(),
     );
-    obj2.velocity.x = 5.0;  // Moving right (away from obj1)
+    obj2.velocity.x = 5.0; // Moving right (away from obj1)
 
     // Normal points from obj1 toward obj2 (negative x direction)
     // Since objects are separating (obj1 going left, obj2 going right),
@@ -243,15 +275,19 @@ fn test_material_collision_2d_default_coefficients() {
     let result = material_collision_2d(&obj1, &obj2, (-1.0, 0.0));
 
     // Collision should process
-    assert!(result.velocity1.x < obj1.velocity.x, "Velocity1 should decrease");
+    assert!(
+        result.velocity1.x < obj1.velocity.x,
+        "Velocity1 should decrease"
+    );
 }
 
 #[test]
 fn test_object_get_friction_with_material() {
     let obj = ObjectIn2D::with_material(
-        1.0, (0.0, 0.0),
+        1.0,
+        (0.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::ice()
+        Material::ice(),
     );
 
     // Ice has friction of 0.03
@@ -269,9 +305,10 @@ fn test_object_get_friction_without_material() {
 #[test]
 fn test_object_get_restitution_with_material() {
     let obj = ObjectIn2D::with_material(
-        1.0, (0.0, 0.0),
+        1.0,
+        (0.0, 0.0),
         Shape2DCollider::Circle(1.0),
-        Material::rubber()
+        Material::rubber(),
     );
 
     // Rubber has restitution of 0.7 (realistic value for ball physics)

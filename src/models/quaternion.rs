@@ -19,12 +19,12 @@ impl Quaternion {
             z: 0.0,
         }
     }
-    
+
     pub fn is_near_identity(&self, epsilon: f64) -> bool {
-        (self.w - 1.0).abs() < epsilon &&
-            self.x.abs() < epsilon &&
-            self.y.abs() < epsilon &&
-            self.z.abs() < epsilon
+        (self.w - 1.0).abs() < epsilon
+            && self.x.abs() < epsilon
+            && self.y.abs() < epsilon
+            && self.z.abs() < epsilon
     }
 
     /// Creates a quaternion from axis-angle representation
@@ -177,7 +177,12 @@ impl Quaternion {
 
         // If the dot product is negative, we need to invert one quaternion to take the shorter path
         if dot < 0.0 {
-            q2 = Quaternion { w: -q2.w, x: -q2.x, y: -q2.y, z: -q2.z };
+            q2 = Quaternion {
+                w: -q2.w,
+                x: -q2.x,
+                y: -q2.y,
+                z: -q2.z,
+            };
             dot = -dot;
         }
 

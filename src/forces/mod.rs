@@ -67,7 +67,10 @@
 //! - Drag is linear (not quadratic like real air resistance at high speeds)
 //! - No collision detection or response (see `interactions` module)
 
-#[allow(clippy::module_inception, reason = "renaming it would move the paths dependents import from")]
+#[allow(
+    clippy::module_inception,
+    reason = "renaming it would move the paths dependents import from"
+)]
 mod forces;
 mod forces_2d;
 /// Friction laws as pure functions: Coulomb's bound, and twist friction about a normal.
@@ -76,6 +79,6 @@ pub mod friction;
 pub use forces::*;
 pub use forces_2d::*;
 #[cfg(test)]
-mod forces_tests;
-#[cfg(test)]
 mod forces_2d_tests;
+#[cfg(test)]
+mod forces_tests;

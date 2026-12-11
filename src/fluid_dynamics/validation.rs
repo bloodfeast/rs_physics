@@ -20,9 +20,10 @@ use crate::utils::PhysicsError;
 #[inline]
 pub fn validate_positive(value: f64, name: &str) -> Result<(), PhysicsError> {
     if !(value > 0.0) {
-        return Err(PhysicsError::CalculationError(
-            format!("{} must be positive, got {}", name, value)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "{} must be positive, got {}",
+            name, value
+        )));
     }
     Ok(())
 }
@@ -39,9 +40,10 @@ pub fn validate_positive(value: f64, name: &str) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_non_negative(value: f64, name: &str) -> Result<(), PhysicsError> {
     if !(value >= 0.0) {
-        return Err(PhysicsError::CalculationError(
-            format!("{} must be non-negative, got {}", name, value)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "{} must be non-negative, got {}",
+            name, value
+        )));
     }
     Ok(())
 }
@@ -58,9 +60,10 @@ pub fn validate_non_negative(value: f64, name: &str) -> Result<(), PhysicsError>
 #[inline]
 pub fn validate_finite(value: f64, name: &str) -> Result<(), PhysicsError> {
     if !value.is_finite() {
-        return Err(PhysicsError::CalculationError(
-            format!("{} must be finite, got {}", name, value)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "{} must be finite, got {}",
+            name, value
+        )));
     }
     Ok(())
 }
@@ -93,7 +96,11 @@ pub fn validate_dimensions_2d(width: usize, height: usize) -> Result<(), Physics
 /// * `Ok(())` if all dimensions are at least 1
 /// * `Err(PhysicsError::InvalidArea)` if any dimension is zero
 #[inline]
-pub fn validate_dimensions_3d(width: usize, height: usize, depth: usize) -> Result<(), PhysicsError> {
+pub fn validate_dimensions_3d(
+    width: usize,
+    height: usize,
+    depth: usize,
+) -> Result<(), PhysicsError> {
     if width == 0 || height == 0 || depth == 0 {
         return Err(PhysicsError::InvalidArea);
     }
@@ -112,11 +119,17 @@ pub fn validate_dimensions_3d(width: usize, height: usize, depth: usize) -> Resu
 /// * `Ok(())` if the position is within bounds
 /// * `Err(PhysicsError)` if the position is out of bounds
 #[inline]
-pub fn validate_position_2d(x: usize, y: usize, width: usize, height: usize) -> Result<(), PhysicsError> {
+pub fn validate_position_2d(
+    x: usize,
+    y: usize,
+    width: usize,
+    height: usize,
+) -> Result<(), PhysicsError> {
     if x >= width || y >= height {
-        return Err(PhysicsError::CalculationError(
-            format!("Position ({}, {}) out of bounds for grid {}x{}", x, y, width, height)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Position ({}, {}) out of bounds for grid {}x{}",
+            x, y, width, height
+        )));
     }
     Ok(())
 }
@@ -136,14 +149,18 @@ pub fn validate_position_2d(x: usize, y: usize, width: usize, height: usize) -> 
 /// * `Err(PhysicsError)` if the position is out of bounds
 #[inline]
 pub fn validate_position_3d(
-    x: usize, y: usize, z: usize,
-    width: usize, height: usize, depth: usize
+    x: usize,
+    y: usize,
+    z: usize,
+    width: usize,
+    height: usize,
+    depth: usize,
 ) -> Result<(), PhysicsError> {
     if x >= width || y >= height || z >= depth {
-        return Err(PhysicsError::CalculationError(
-            format!("Position ({}, {}, {}) out of bounds for grid {}x{}x{}",
-                    x, y, z, width, height, depth)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Position ({}, {}, {}) out of bounds for grid {}x{}x{}",
+            x, y, z, width, height, depth
+        )));
     }
     Ok(())
 }

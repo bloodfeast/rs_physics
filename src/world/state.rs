@@ -14,11 +14,7 @@ use super::world_constraints::ConstraintId;
 /// Takes the shortest arc (negating `b` when the quaternions are more than 90°
 /// apart) and falls back to normalized lerp when the inputs are nearly parallel,
 /// where `sin(theta)` underflows.
-fn slerp_quat(
-    a: (f64, f64, f64, f64),
-    b: (f64, f64, f64, f64),
-    t: f64,
-) -> (f64, f64, f64, f64) {
+fn slerp_quat(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64), t: f64) -> (f64, f64, f64, f64) {
     let mut dot = a.0 * b.0 + a.1 * b.1 + a.2 * b.2 + a.3 * b.3;
 
     // Shortest path: q and -q describe the same orientation.
@@ -36,7 +32,10 @@ fn slerp_quat(
     } else {
         let theta = dot.clamp(-1.0, 1.0).acos();
         let sin_theta = theta.sin();
-        (((1.0 - t) * theta).sin() / sin_theta, (t * theta).sin() / sin_theta)
+        (
+            ((1.0 - t) * theta).sin() / sin_theta,
+            (t * theta).sin() / sin_theta,
+        )
     };
 
     let q = (
@@ -111,7 +110,7 @@ impl Default for ObjectState {
         Self {
             id: ObjectId(0),
             position: (0.0, 0.0, 0.0),
-            orientation: (0.0, 0.0, 0.0, 1.0),  // Identity quaternion
+            orientation: (0.0, 0.0, 0.0, 1.0), // Identity quaternion
             velocity: (0.0, 0.0, 0.0),
             angular_velocity: (0.0, 0.0, 0.0),
             contacts: Vec::new(),
@@ -588,7 +587,11 @@ mod tests {
     }
 
     fn obj_at(id: ObjectId, pos: (f64, f64, f64)) -> ObjectState {
-        ObjectState { id, position: pos, ..Default::default() }
+        ObjectState {
+            id,
+            position: pos,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -681,7 +684,10 @@ mod tests {
 
         let mid = slerp_quat(a, b, 0.5);
         let len = (mid.0 * mid.0 + mid.1 * mid.1 + mid.2 * mid.2 + mid.3 * mid.3).sqrt();
-        assert!((len - 1.0).abs() < 1e-12, "slerp must stay unit length, got {len}");
+        assert!(
+            (len - 1.0).abs() < 1e-12,
+            "slerp must stay unit length, got {len}"
+        );
     }
 
     #[test]

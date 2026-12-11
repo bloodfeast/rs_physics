@@ -3,12 +3,12 @@
 //! This module provides functions for calculating heat transfer through
 //! conduction, convection, and radiation, as well as thermal resistance calculations.
 
-use crate::utils::PhysicsError;
 use super::constants::STEFAN_BOLTZMANN;
 use super::validation::{
-    validate_thermal_conductivity, validate_area, validate_length,
-    validate_temperature_kelvin, validate_emissivity,
+    validate_area, validate_emissivity, validate_length, validate_temperature_kelvin,
+    validate_thermal_conductivity,
 };
+use crate::utils::PhysicsError;
 
 // ============================================================================
 // Conduction (Fourier's Law)
@@ -35,7 +35,12 @@ use super::validation::{
 /// let q = conduction_rate(50.0, 1.0, 50.0, 0.1).unwrap();
 /// assert!((q - 25000.0).abs() < 1.0);
 /// ```
-pub fn conduction_rate(k: f64, area: f64, delta_t: f64, thickness: f64) -> Result<f64, PhysicsError> {
+pub fn conduction_rate(
+    k: f64,
+    area: f64,
+    delta_t: f64,
+    thickness: f64,
+) -> Result<f64, PhysicsError> {
     validate_thermal_conductivity(k)?;
     validate_area(area)?;
     validate_length(thickness)?;
@@ -63,12 +68,16 @@ pub fn conduction_rate(k: f64, area: f64, delta_t: f64, thickness: f64) -> Resul
 /// let layers = vec![(0.7, 0.2), (0.04, 0.05)];
 /// let q = conduction_multilayer(&layers, 1.0, 30.0).unwrap();
 /// ```
-pub fn conduction_multilayer(layers: &[(f64, f64)], area: f64, delta_t: f64) -> Result<f64, PhysicsError> {
+pub fn conduction_multilayer(
+    layers: &[(f64, f64)],
+    area: f64,
+    delta_t: f64,
+) -> Result<f64, PhysicsError> {
     validate_area(area)?;
 
     if layers.is_empty() {
         return Err(PhysicsError::CalculationError(
-            "At least one layer must be specified".to_string()
+            "At least one layer must be specified".to_string(),
         ));
     }
 
@@ -107,14 +116,16 @@ pub fn conduction_cylindrical(
     validate_length(length)?;
 
     if r_inner <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Inner radius must be positive, got {} m", r_inner)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Inner radius must be positive, got {} m",
+            r_inner
+        )));
     }
     if r_outer <= r_inner {
-        return Err(PhysicsError::CalculationError(
-            format!("Outer radius ({}) must be greater than inner radius ({})", r_outer, r_inner)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Outer radius ({}) must be greater than inner radius ({})",
+            r_outer, r_inner
+        )));
     }
 
     let ln_ratio = (r_outer / r_inner).ln();
@@ -142,14 +153,16 @@ pub fn conduction_spherical(
     validate_thermal_conductivity(k)?;
 
     if r_inner <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Inner radius must be positive, got {} m", r_inner)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Inner radius must be positive, got {} m",
+            r_inner
+        )));
     }
     if r_outer <= r_inner {
-        return Err(PhysicsError::CalculationError(
-            format!("Outer radius ({}) must be greater than inner radius ({})", r_outer, r_inner)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Outer radius ({}) must be greater than inner radius ({})",
+            r_outer, r_inner
+        )));
     }
 
     let reciprocal_diff = 1.0 / r_inner - 1.0 / r_outer;
@@ -188,9 +201,10 @@ pub fn convection_rate(
     t_fluid: f64,
 ) -> Result<f64, PhysicsError> {
     if h <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Convection coefficient must be positive, got {} W/(m²·K)", h)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Convection coefficient must be positive, got {} W/(m²·K)",
+            h
+        )));
     }
     validate_area(area)?;
     validate_temperature_kelvin(t_surface)?;
@@ -225,14 +239,11 @@ pub enum ConvectionType {
 /// - Natural convection (liquid): 50-1000 W/(m²·K)
 /// - Forced convection (gas): 25-250 W/(m²·K)
 /// - Forced convection (liquid): 50-20000 W/(m²·K)
-pub fn estimate_convection_coefficient(
-    convection_type: ConvectionType,
-    is_gas: bool,
-) -> f64 {
+pub fn estimate_convection_coefficient(convection_type: ConvectionType, is_gas: bool) -> f64 {
     match (convection_type, is_gas) {
-        (ConvectionType::Natural, true) => 10.0,   // Air natural convection
+        (ConvectionType::Natural, true) => 10.0, // Air natural convection
         (ConvectionType::Natural, false) => 500.0, // Water natural convection
-        (ConvectionType::Forced, true) => 100.0,   // Air forced convection
+        (ConvectionType::Forced, true) => 100.0, // Air forced convection
         (ConvectionType::Forced, false) => 5000.0, // Water forced convection
     }
 }
@@ -310,9 +321,10 @@ pub fn radiation_between_surfaces(
     validate_temperature_kelvin(t2)?;
 
     if view_factor < 0.0 || view_factor > 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("View factor must be between 0 and 1, got {}", view_factor)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "View factor must be between 0 and 1, got {}",
+            view_factor
+        )));
     }
 
     // Effective emissivity for two-surface enclosure
@@ -353,7 +365,11 @@ pub fn blackbody_emissive_power(temperature: f64) -> Result<f64, PhysicsError> {
 ///
 /// # Returns
 /// Thermal resistance in K/W
-pub fn thermal_resistance_conduction(k: f64, area: f64, thickness: f64) -> Result<f64, PhysicsError> {
+pub fn thermal_resistance_conduction(
+    k: f64,
+    area: f64,
+    thickness: f64,
+) -> Result<f64, PhysicsError> {
     validate_thermal_conductivity(k)?;
     validate_area(area)?;
     validate_length(thickness)?;
@@ -373,9 +389,10 @@ pub fn thermal_resistance_conduction(k: f64, area: f64, thickness: f64) -> Resul
 /// Thermal resistance in K/W
 pub fn thermal_resistance_convection(h: f64, area: f64) -> Result<f64, PhysicsError> {
     if h <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Convection coefficient must be positive, got {} W/(m²·K)", h)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Convection coefficient must be positive, got {} W/(m²·K)",
+            h
+        )));
     }
     validate_area(area)?;
 
@@ -408,19 +425,18 @@ pub fn thermal_resistance_series(resistances: &[f64]) -> f64 {
 pub fn thermal_resistance_parallel(resistances: &[f64]) -> Result<f64, PhysicsError> {
     if resistances.is_empty() {
         return Err(PhysicsError::CalculationError(
-            "At least one resistance must be specified".to_string()
+            "At least one resistance must be specified".to_string(),
         ));
     }
 
-    let sum_reciprocals: f64 = resistances.iter()
-        .map(|r| {
-            if *r <= 0.0 { 0.0 } else { 1.0 / r }
-        })
+    let sum_reciprocals: f64 = resistances
+        .iter()
+        .map(|r| if *r <= 0.0 { 0.0 } else { 1.0 / r })
         .sum();
 
     if sum_reciprocals <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "All resistances must be positive".to_string()
+            "All resistances must be positive".to_string(),
         ));
     }
 
@@ -442,9 +458,10 @@ pub fn overall_heat_transfer_coefficient(
     area: f64,
 ) -> Result<f64, PhysicsError> {
     if total_resistance <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Total resistance must be positive, got {} K/W", total_resistance)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Total resistance must be positive, got {} K/W",
+            total_resistance
+        )));
     }
     validate_area(area)?;
 
@@ -463,9 +480,10 @@ pub fn overall_heat_transfer_coefficient(
 /// Heat transfer rate in Watts
 pub fn heat_rate_from_resistance(delta_t: f64, resistance: f64) -> Result<f64, PhysicsError> {
     if resistance <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Thermal resistance must be positive, got {} K/W", resistance)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Thermal resistance must be positive, got {} K/W",
+            resistance
+        )));
     }
 
     Ok(delta_t / resistance)
@@ -604,7 +622,10 @@ mod tests {
     fn test_radiation_net_exchange() {
         // If T_surface < T_surroundings, heat flows into the surface
         let q = radiation_rate(1.0, 1.0, 250.0, 300.0).unwrap();
-        assert!(q < 0.0, "Net radiation should be negative (heat into surface)");
+        assert!(
+            q < 0.0,
+            "Net radiation should be negative (heat into surface)"
+        );
     }
 
     #[test]
@@ -614,7 +635,8 @@ mod tests {
         assert!(radiation_rate(1.0, 0.0, 500.0, 300.0).is_err()); // Zero area
         assert!(radiation_rate(1.0, 1.0, 0.0, 300.0).is_err()); // Zero temperature
 
-        assert!(radiation_between_surfaces(0.9, 0.9, 1.0, 500.0, 300.0, 1.5).is_err()); // View factor > 1
+        assert!(radiation_between_surfaces(0.9, 0.9, 1.0, 500.0, 300.0, 1.5).is_err());
+        // View factor > 1
     }
 
     // ======================= Thermal Resistance Tests =======================

@@ -14,7 +14,9 @@
 //! - Escape: Exit
 
 use bevy::prelude::*;
-use bevy_visual_tests::{spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText};
+use bevy_visual_tests::{
+    spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText,
+};
 use rs_physics::fluid_dynamics::{FluidGrid3D, SolverConfig};
 
 const GRID_SIZE: usize = 24;
@@ -79,9 +81,15 @@ impl Default for SimulationState {
     fn default() -> Self {
         let solver_config = SolverConfig::high_quality();
         let grid = FluidGrid3D::with_solver(
-            GRID_SIZE, GRID_SIZE, GRID_SIZE,
-            0.0001, 0.1, DT, solver_config,
-        ).expect("Failed to create fluid grid");
+            GRID_SIZE,
+            GRID_SIZE,
+            GRID_SIZE,
+            0.0001,
+            0.1,
+            DT,
+            solver_config,
+        )
+        .expect("Failed to create fluid grid");
 
         Self {
             grid,
@@ -172,10 +180,14 @@ fn add_sources(mut sim_state: ResMut<SimulationState>) {
         Scenario::Vortex => {
             // Two opposing jets creating a vortex
             let _ = sim_state.grid.add_density(center - 5, center, center, 3.0);
-            let _ = sim_state.grid.add_velocity(center - 5, center, center, 5.0, 0.0, 2.0);
+            let _ = sim_state
+                .grid
+                .add_velocity(center - 5, center, center, 5.0, 0.0, 2.0);
 
             let _ = sim_state.grid.add_density(center + 5, center, center, 3.0);
-            let _ = sim_state.grid.add_velocity(center + 5, center, center, -5.0, 0.0, -2.0);
+            let _ = sim_state
+                .grid
+                .add_velocity(center + 5, center, center, -5.0, 0.0, -2.0);
         }
     }
 }
@@ -220,7 +232,9 @@ fn update_visualization(
                                 &mut materials,
                                 &particle_mesh,
                                 &sim_state,
-                                x, y, z,
+                                x,
+                                y,
+                                z,
                                 density,
                                 grid_offset,
                             );
@@ -240,7 +254,9 @@ fn update_visualization(
                             &mut materials,
                             &particle_mesh,
                             &sim_state,
-                            x, y, z,
+                            x,
+                            y,
+                            z,
                             density,
                             grid_offset,
                         );
@@ -259,7 +275,9 @@ fn update_visualization(
                             &mut materials,
                             &particle_mesh,
                             &sim_state,
-                            x, y, z,
+                            x,
+                            y,
+                            z,
                             density,
                             grid_offset,
                         );
@@ -278,7 +296,9 @@ fn update_visualization(
                             &mut materials,
                             &particle_mesh,
                             &sim_state,
-                            x, y, z,
+                            x,
+                            y,
+                            z,
                             density,
                             grid_offset,
                         );
@@ -294,11 +314,16 @@ fn spawn_particle(
     materials: &mut Assets<StandardMaterial>,
     mesh: &Handle<Mesh>,
     sim_state: &SimulationState,
-    x: usize, y: usize, z: usize,
+    x: usize,
+    y: usize,
+    z: usize,
     density: f64,
     grid_offset: f32,
 ) {
-    let (vx, vy, vz) = sim_state.grid.get_velocity(x, y, z).unwrap_or((0.0, 0.0, 0.0));
+    let (vx, vy, vz) = sim_state
+        .grid
+        .get_velocity(x, y, z)
+        .unwrap_or((0.0, 0.0, 0.0));
     let vel_mag = (vx * vx + vy * vy + vz * vz).sqrt();
 
     // Map density to alpha and size
@@ -330,8 +355,7 @@ fn spawn_particle(
             emissive: LinearRgba::from(color) * 0.5,
             ..default()
         })),
-        Transform::from_xyz(pos_x, pos_y, pos_z)
-            .with_scale(Vec3::splat(scale)),
+        Transform::from_xyz(pos_x, pos_y, pos_z).with_scale(Vec3::splat(scale)),
         FluidParticle,
     ));
 }
@@ -341,7 +365,11 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f64 * DT;
         let kinetic_energy = sim_state.grid.get_kinetic_energy();
         let total_mass = sim_state.grid.get_total_mass();
@@ -455,11 +483,14 @@ fn handle_keyboard_input(
 fn recreate_grid(sim_state: &mut SimulationState) {
     let solver_config = SolverConfig::high_quality();
     sim_state.grid = FluidGrid3D::with_solver(
-        GRID_SIZE, GRID_SIZE, GRID_SIZE,
+        GRID_SIZE,
+        GRID_SIZE,
+        GRID_SIZE,
         sim_state.diffusion,
         sim_state.viscosity,
         DT,
         solver_config,
-    ).expect("Failed to create fluid grid");
+    )
+    .expect("Failed to create fluid grid");
     sim_state.step_count = 0;
 }

@@ -16,7 +16,7 @@
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use bevy_visual_tests::{spawn_info_text, SimulationInfoText};
-use rs_physics::thermodynamics::{ThermalGrid, ThermalBoundaryCondition, GridSide};
+use rs_physics::thermodynamics::{GridSide, ThermalBoundaryCondition, ThermalGrid};
 
 const GRID_WIDTH: usize = 80;
 const GRID_HEIGHT: usize = 60;
@@ -34,18 +34,20 @@ const T_AMBIENT: f64 = 300.0; // Room temperature
 
 fn main() {
     App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "2D Thermal Simulation".to_string(),
-                resolution: (
-                    GRID_WIDTH as f32 * CELL_SIZE + 200.0,
-                    GRID_HEIGHT as f32 * CELL_SIZE + 40.0,
-                )
-                    .into(),
+        .add_plugins(
+            DefaultPlugins.set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "2D Thermal Simulation".to_string(),
+                    resolution: (
+                        GRID_WIDTH as f32 * CELL_SIZE + 200.0,
+                        GRID_HEIGHT as f32 * CELL_SIZE + 40.0,
+                    )
+                        .into(),
+                    ..default()
+                }),
                 ..default()
             }),
-            ..default()
-        }))
+        )
         .init_resource::<SimulationState>()
         .init_resource::<MouseState>()
         .add_systems(Startup, setup)
@@ -161,8 +163,12 @@ fn setup_scenario_1(sim_state: &mut SimulationState) {
 fn setup_scenario_2(sim_state: &mut SimulationState) {
     // Hot left boundary, cold right boundary
     sim_state.grid.reset(T_AMBIENT);
-    sim_state.grid.set_boundary_condition(GridSide::Left, ThermalBoundaryCondition::Dirichlet(T_MAX));
-    sim_state.grid.set_boundary_condition(GridSide::Right, ThermalBoundaryCondition::Dirichlet(T_MIN));
+    sim_state
+        .grid
+        .set_boundary_condition(GridSide::Left, ThermalBoundaryCondition::Dirichlet(T_MAX));
+    sim_state
+        .grid
+        .set_boundary_condition(GridSide::Right, ThermalBoundaryCondition::Dirichlet(T_MIN));
     sim_state.scenario = 2;
     sim_state.step_count = 0;
 }
@@ -206,11 +212,7 @@ fn handle_mouse_input(
         let grid_y = ((world_pos.y - grid_offset_y) / CELL_SIZE) as i32;
 
         // Check if within grid bounds
-        if grid_x >= 0
-            && grid_x < GRID_WIDTH as i32
-            && grid_y >= 0
-            && grid_y < GRID_HEIGHT as i32
-        {
+        if grid_x >= 0 && grid_x < GRID_WIDTH as i32 && grid_y >= 0 && grid_y < GRID_HEIGHT as i32 {
             let x = grid_x as usize;
             let y = grid_y as usize;
 
@@ -267,7 +269,10 @@ fn update_visualization(
     mut query: Query<(&ThermalCell, &mut Sprite)>,
 ) {
     for (cell, mut sprite) in query.iter_mut() {
-        let temperature = sim_state.grid.get_temperature(cell.x, cell.y).unwrap_or(T_AMBIENT);
+        let temperature = sim_state
+            .grid
+            .get_temperature(cell.x, cell.y)
+            .unwrap_or(T_AMBIENT);
 
         // Map temperature to color (blue -> white -> red)
         let t_norm = ((temperature - T_MIN) / (T_MAX - T_MIN)).clamp(0.0, 1.0) as f32;
@@ -291,7 +296,11 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f64 * DT;
 
         let avg_temp = sim_state.grid.average_temperature();

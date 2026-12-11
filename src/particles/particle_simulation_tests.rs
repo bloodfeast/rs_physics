@@ -13,7 +13,10 @@ fn test_new_simulation() {
     assert_eq!(sim.speeds.len(), 50);
     // Check that the direction vector for the first particle is normalized.
     let mag = (sim.directions_x[0].powi(2) + sim.directions_y[0].powi(2)).sqrt();
-    assert!((mag - 1.0).abs() < 1e-6, "Direction vector is not normalized");
+    assert!(
+        (mag - 1.0).abs() < 1e-6,
+        "Direction vector is not normalized"
+    );
 }
 
 #[test]
@@ -30,8 +33,16 @@ fn test_step_updates_positions() {
     // Each particle should have moved: x should increase (due to the initial velocity)
     // and y should increase because gravity is applied.
     for i in 0..sim.positions_x.len() {
-        assert!(sim.positions_x[i] > initial_x[i], "Particle {} x did not increase", i);
-        assert!(sim.positions_y[i] > initial_y[i], "Particle {} y did not increase", i);
+        assert!(
+            sim.positions_x[i] > initial_x[i],
+            "Particle {} x did not increase",
+            i
+        );
+        assert!(
+            sim.positions_y[i] > initial_y[i],
+            "Particle {} y did not increase",
+            i
+        );
     }
 }
 

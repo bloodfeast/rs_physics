@@ -162,7 +162,11 @@ pub struct TileFlux {
 
 impl TileFlux {
     /// Nothing is moving here.
-    pub const STILL: TileFlux = TileFlux { magnitude: 0.0, inv_total: 0.0, inv_depth: 0.0 };
+    pub const STILL: TileFlux = TileFlux {
+        magnitude: 0.0,
+        inv_total: 0.0,
+        inv_depth: 0.0,
+    };
 }
 
 /// What one [`TileFilm::step`] did.
@@ -362,7 +366,14 @@ impl TileFilm {
     /// display units: the terrain rise from the stored falls plus the liquid snapshot.
     /// Off the field reads as level.
     #[inline]
-    fn rises(&self, x: usize, y: usize, law: &TileFilmLaw, fall_x: &[i8], fall_z: &[i8]) -> [f32; 8] {
+    fn rises(
+        &self,
+        x: usize,
+        y: usize,
+        law: &TileFilmLaw,
+        fall_x: &[i8],
+        fall_z: &[i8],
+    ) -> [f32; 8] {
         let w = self.width;
         let cell = y * w + x;
         let g = law.fall_gain;
@@ -372,16 +383,48 @@ impl TileFilm {
         let south = y + 1 < self.height;
         let north = y >= 1;
 
-        let tx_e = if east { -(fall_x[cell] as f32) * g } else { 0.0 };
-        let tx_w = if west { fall_x[cell - 1] as f32 * g } else { 0.0 };
-        let tz_s = if south { -(fall_z[cell] as f32) * g } else { 0.0 };
-        let tz_n = if north { fall_z[cell - w] as f32 * g } else { 0.0 };
+        let tx_e = if east {
+            -(fall_x[cell] as f32) * g
+        } else {
+            0.0
+        };
+        let tx_w = if west {
+            fall_x[cell - 1] as f32 * g
+        } else {
+            0.0
+        };
+        let tz_s = if south {
+            -(fall_z[cell] as f32) * g
+        } else {
+            0.0
+        };
+        let tz_n = if north {
+            fall_z[cell - w] as f32 * g
+        } else {
+            0.0
+        };
         // A diagonal's vertical step is taken in the column it lands in, so the diagonal
         // is the sum of the two axis steps that reach it (exact for a bilinear surface).
-        let tz_s_e = if south && east { -(fall_z[cell + 1] as f32) * g } else { 0.0 };
-        let tz_n_e = if north && east { fall_z[cell + 1 - w] as f32 * g } else { 0.0 };
-        let tz_s_w = if south && west { -(fall_z[cell - 1] as f32) * g } else { 0.0 };
-        let tz_n_w = if north && west { fall_z[cell - 1 - w] as f32 * g } else { 0.0 };
+        let tz_s_e = if south && east {
+            -(fall_z[cell + 1] as f32) * g
+        } else {
+            0.0
+        };
+        let tz_n_e = if north && east {
+            fall_z[cell + 1 - w] as f32 * g
+        } else {
+            0.0
+        };
+        let tz_s_w = if south && west {
+            -(fall_z[cell - 1] as f32) * g
+        } else {
+            0.0
+        };
+        let tz_n_w = if north && west {
+            fall_z[cell - 1 - w] as f32 * g
+        } else {
+            0.0
+        };
 
         // The snapshot, never the live depth: pass two writes in place.
         let s = &self.surface[..];
@@ -497,7 +540,8 @@ impl TileFilm {
                 let mut total = 0.0f32;
                 let mut steepest = 0.0f32;
                 for (i, rise) in rises.iter().enumerate() {
-                    let slope = -rise * INV_DISTANCE[i] - law.threshold(inv_depth, retention, wet[i]);
+                    let slope =
+                        -rise * INV_DISTANCE[i] - law.threshold(inv_depth, retention, wet[i]);
                     if slope > 0.0 {
                         total += slope;
                         steepest = steepest.max(slope);
@@ -519,7 +563,11 @@ impl TileFilm {
                     self.flux[cell] = TileFlux::STILL;
                     continue;
                 }
-                self.flux[cell] = TileFlux { magnitude, inv_total: 1.0 / total, inv_depth };
+                self.flux[cell] = TileFlux {
+                    magnitude,
+                    inv_total: 1.0 / total,
+                    inv_depth,
+                };
             }
         }
     }
@@ -627,7 +675,12 @@ impl TileFilm {
                 let flowed = depth != before;
                 // A film too thin to stand dries where it lies, only where nothing is
                 // arriving (or a rim fed from behind would never stop drying).
-                if drying && arrived == 0.0 && depth > 0 && depth < film_depth && field.may_dry(x, y) {
+                if drying
+                    && arrived == 0.0
+                    && depth > 0
+                    && depth < film_depth
+                    && field.may_dry(x, y)
+                {
                     depth = (depth - law.subunits).max(0);
                 }
 

@@ -12,6 +12,6 @@ pub use math_helpers::*;
 
 pub mod vector3;
 pub use vector3::{
-    cross_product, dot_product, magnitude, magnitude_squared, normalize, scale, add, sub, negate,
-    point_velocity, angular_effective_inv_mass, angular_velocity_delta, Vec3,
+    add, angular_effective_inv_mass, angular_velocity_delta, cross_product, dot_product, magnitude,
+    magnitude_squared, negate, normalize, point_velocity, scale, sub, Vec3,
 };

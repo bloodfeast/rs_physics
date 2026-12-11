@@ -3,8 +3,8 @@
 //! This module provides a `Substance` struct representing materials with
 //! thermodynamic properties, along with predefined common substances.
 
+use super::validation::{validate_heat_capacity, validate_mass, validate_thermal_conductivity};
 use crate::utils::PhysicsError;
-use super::validation::{validate_heat_capacity, validate_thermal_conductivity, validate_mass};
 
 /// Represents the phase (state of matter) of a substance
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,9 +91,10 @@ impl Substance {
         validate_mass(density)?;
 
         if molar_mass <= 0.0 {
-            return Err(PhysicsError::CalculationError(
-                format!("Molar mass must be positive, got {} kg/mol", molar_mass)
-            ));
+            return Err(PhysicsError::CalculationError(format!(
+                "Molar mass must be positive, got {} kg/mol",
+                molar_mass
+            )));
         }
 
         Ok(Self {
@@ -233,9 +234,10 @@ impl Substance {
     /// * `Err(PhysicsError)` if molar mass is invalid
     pub fn ideal_gas(molar_mass: f64) -> Result<Self, PhysicsError> {
         if molar_mass <= 0.0 {
-            return Err(PhysicsError::CalculationError(
-                format!("Molar mass must be positive, got {} kg/mol", molar_mass)
-            ));
+            return Err(PhysicsError::CalculationError(format!(
+                "Molar mass must be positive, got {} kg/mol",
+                molar_mass
+            )));
         }
 
         // For ideal gas: C_p = (5/2) * R / M for monatomic
@@ -464,7 +466,11 @@ impl Substance {
     /// # Returns
     /// * `Ok(f64)` - Heat energy in Joules
     /// * `Err(PhysicsError)` if mass is invalid
-    pub fn heat_for_temperature_change(&self, mass: f64, delta_t: f64) -> Result<f64, PhysicsError> {
+    pub fn heat_for_temperature_change(
+        &self,
+        mass: f64,
+        delta_t: f64,
+    ) -> Result<f64, PhysicsError> {
         validate_mass(mass)?;
         Ok(mass * self.specific_heat_capacity * delta_t)
     }
@@ -567,14 +573,8 @@ mod tests {
 
     #[test]
     fn test_substance_custom_creation() {
-        let custom = Substance::new(
-            "Custom Material",
-            1000.0,
-            50.0,
-            2500.0,
-            0.1,
-            Phase::Solid,
-        ).unwrap();
+        let custom =
+            Substance::new("Custom Material", 1000.0, 50.0, 2500.0, 0.1, Phase::Solid).unwrap();
 
         assert_eq!(custom.name, "Custom Material");
         assert_eq!(custom.phase, Phase::Solid);
@@ -606,7 +606,8 @@ mod tests {
         let alpha = copper.thermal_diffusivity();
 
         // α = k / (ρ × c)
-        let expected = copper.thermal_conductivity / (copper.density * copper.specific_heat_capacity);
+        let expected =
+            copper.thermal_conductivity / (copper.density * copper.specific_heat_capacity);
         assert!((alpha - expected).abs() < 1e-10);
 
         // Copper has high thermal diffusivity (~1.1e-4 m²/s)
@@ -714,11 +715,23 @@ mod tests {
         ];
 
         for s in substances {
-            assert!(s.specific_heat_capacity > 0.0, "{} has invalid specific heat", s.name);
-            assert!(s.thermal_conductivity > 0.0, "{} has invalid conductivity", s.name);
+            assert!(
+                s.specific_heat_capacity > 0.0,
+                "{} has invalid specific heat",
+                s.name
+            );
+            assert!(
+                s.thermal_conductivity > 0.0,
+                "{} has invalid conductivity",
+                s.name
+            );
             assert!(s.density > 0.0, "{} has invalid density", s.name);
             assert!(s.molar_mass > 0.0, "{} has invalid molar mass", s.name);
-            assert!(s.thermal_diffusivity() > 0.0, "{} has invalid diffusivity", s.name);
+            assert!(
+                s.thermal_diffusivity() > 0.0,
+                "{} has invalid diffusivity",
+                s.name
+            );
         }
     }
 }

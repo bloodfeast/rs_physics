@@ -4,10 +4,12 @@
 //! for common thermodynamic processes: isothermal, adiabatic, isobaric, isochoric,
 //! and polytropic.
 
-use crate::utils::PhysicsError;
 use super::constants::R;
 use super::thermodynamics::{GasType, Thermodynamic};
-use super::validation::{validate_temperature_kelvin, validate_pressure, validate_volume, validate_moles};
+use super::validation::{
+    validate_moles, validate_pressure, validate_temperature_kelvin, validate_volume,
+};
+use crate::utils::PhysicsError;
 
 /// Types of thermodynamic processes
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,7 +66,12 @@ pub struct ProcessResult {
 /// let w = isothermal_work(1.0, 300.0, 0.01, 0.02).unwrap();
 /// assert!(w > 0.0); // Expansion does positive work
 /// ```
-pub fn isothermal_work(n: f64, temperature: f64, v_initial: f64, v_final: f64) -> Result<f64, PhysicsError> {
+pub fn isothermal_work(
+    n: f64,
+    temperature: f64,
+    v_initial: f64,
+    v_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_moles(n)?;
     validate_temperature_kelvin(temperature)?;
     validate_volume(v_initial)?;
@@ -85,7 +92,12 @@ pub fn isothermal_work(n: f64, temperature: f64, v_initial: f64, v_final: f64) -
 ///
 /// # Returns
 /// Heat added to the system in Joules
-pub fn isothermal_heat(n: f64, temperature: f64, v_initial: f64, v_final: f64) -> Result<f64, PhysicsError> {
+pub fn isothermal_heat(
+    n: f64,
+    temperature: f64,
+    v_initial: f64,
+    v_final: f64,
+) -> Result<f64, PhysicsError> {
     // For isothermal: Q = W (since ΔU = 0)
     isothermal_work(n, temperature, v_initial, v_final)
 }
@@ -101,7 +113,11 @@ pub fn isothermal_heat(n: f64, temperature: f64, v_initial: f64, v_final: f64) -
 ///
 /// # Returns
 /// Final pressure in Pa
-pub fn isothermal_final_pressure(p_initial: f64, v_initial: f64, v_final: f64) -> Result<f64, PhysicsError> {
+pub fn isothermal_final_pressure(
+    p_initial: f64,
+    v_initial: f64,
+    v_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_pressure(p_initial)?;
     validate_volume(v_initial)?;
     validate_volume(v_final)?;
@@ -112,7 +128,11 @@ pub fn isothermal_final_pressure(p_initial: f64, v_initial: f64, v_final: f64) -
 /// Calculates final volume for isothermal process given final pressure
 ///
 /// V_final = P_initial * V_initial / P_final
-pub fn isothermal_final_volume(p_initial: f64, v_initial: f64, p_final: f64) -> Result<f64, PhysicsError> {
+pub fn isothermal_final_volume(
+    p_initial: f64,
+    v_initial: f64,
+    p_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_pressure(p_initial)?;
     validate_volume(v_initial)?;
     validate_pressure(p_final)?;
@@ -150,9 +170,10 @@ pub fn adiabatic_work(
     validate_volume(v_final)?;
 
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     Ok((p_initial * v_initial - p_final * v_final) / (gamma - 1.0))
@@ -207,9 +228,10 @@ pub fn adiabatic_final_temperature(
     validate_volume(v_final)?;
 
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     Ok(t_initial * (v_initial / v_final).powf(gamma - 1.0))
@@ -229,9 +251,10 @@ pub fn adiabatic_final_temperature_from_pressure(
     validate_pressure(p_final)?;
 
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     let exponent = (gamma - 1.0) / gamma;
@@ -261,9 +284,10 @@ pub fn adiabatic_final_pressure(
     validate_volume(v_final)?;
 
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     Ok(p_initial * (v_initial / v_final).powf(gamma))
@@ -283,9 +307,10 @@ pub fn adiabatic_final_volume(
     validate_pressure(p_final)?;
 
     if gamma <= 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Gamma must be greater than 1, got {}", gamma)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Gamma must be greater than 1, got {}",
+            gamma
+        )));
     }
 
     Ok(v_initial * (p_initial / p_final).powf(1.0 / gamma))
@@ -335,7 +360,12 @@ pub fn isobaric_work(pressure: f64, v_initial: f64, v_final: f64) -> Result<f64,
 ///
 /// # Returns
 /// Heat added to the system in Joules
-pub fn isobaric_heat(n: f64, t_initial: f64, t_final: f64, gas_type: GasType) -> Result<f64, PhysicsError> {
+pub fn isobaric_heat(
+    n: f64,
+    t_initial: f64,
+    t_final: f64,
+    gas_type: GasType,
+) -> Result<f64, PhysicsError> {
     validate_moles(n)?;
     validate_temperature_kelvin(t_initial)?;
     validate_temperature_kelvin(t_final)?;
@@ -347,7 +377,11 @@ pub fn isobaric_heat(n: f64, t_initial: f64, t_final: f64, gas_type: GasType) ->
 /// Calculates final volume for isobaric process
 ///
 /// V_final = V_initial * (T_final / T_initial) (from V/T = constant)
-pub fn isobaric_final_volume(v_initial: f64, t_initial: f64, t_final: f64) -> Result<f64, PhysicsError> {
+pub fn isobaric_final_volume(
+    v_initial: f64,
+    t_initial: f64,
+    t_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_volume(v_initial)?;
     validate_temperature_kelvin(t_initial)?;
     validate_temperature_kelvin(t_final)?;
@@ -358,7 +392,11 @@ pub fn isobaric_final_volume(v_initial: f64, t_initial: f64, t_final: f64) -> Re
 /// Calculates final temperature for isobaric process given final volume
 ///
 /// T_final = T_initial * (V_final / V_initial)
-pub fn isobaric_final_temperature(t_initial: f64, v_initial: f64, v_final: f64) -> Result<f64, PhysicsError> {
+pub fn isobaric_final_temperature(
+    t_initial: f64,
+    v_initial: f64,
+    v_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_temperature_kelvin(t_initial)?;
     validate_volume(v_initial)?;
     validate_volume(v_final)?;
@@ -390,7 +428,12 @@ pub fn isochoric_work() -> f64 {
 ///
 /// # Returns
 /// Heat added to the system in Joules
-pub fn isochoric_heat(n: f64, t_initial: f64, t_final: f64, gas_type: GasType) -> Result<f64, PhysicsError> {
+pub fn isochoric_heat(
+    n: f64,
+    t_initial: f64,
+    t_final: f64,
+    gas_type: GasType,
+) -> Result<f64, PhysicsError> {
     validate_moles(n)?;
     validate_temperature_kelvin(t_initial)?;
     validate_temperature_kelvin(t_final)?;
@@ -402,7 +445,11 @@ pub fn isochoric_heat(n: f64, t_initial: f64, t_final: f64, gas_type: GasType) -
 /// Calculates final pressure for isochoric process
 ///
 /// P_final = P_initial * (T_final / T_initial) (from P/T = constant)
-pub fn isochoric_final_pressure(p_initial: f64, t_initial: f64, t_final: f64) -> Result<f64, PhysicsError> {
+pub fn isochoric_final_pressure(
+    p_initial: f64,
+    t_initial: f64,
+    t_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_pressure(p_initial)?;
     validate_temperature_kelvin(t_initial)?;
     validate_temperature_kelvin(t_final)?;
@@ -413,7 +460,11 @@ pub fn isochoric_final_pressure(p_initial: f64, t_initial: f64, t_final: f64) ->
 /// Calculates final temperature for isochoric process given final pressure
 ///
 /// T_final = T_initial * (P_final / P_initial)
-pub fn isochoric_final_temperature(t_initial: f64, p_initial: f64, p_final: f64) -> Result<f64, PhysicsError> {
+pub fn isochoric_final_temperature(
+    t_initial: f64,
+    p_initial: f64,
+    p_final: f64,
+) -> Result<f64, PhysicsError> {
     validate_temperature_kelvin(t_initial)?;
     validate_pressure(p_initial)?;
     validate_pressure(p_final)?;
@@ -494,12 +545,7 @@ pub fn polytropic_final_temperature(
 /// Determines the polytropic exponent from two states
 ///
 /// n = ln(P1/P2) / ln(V2/V1)
-pub fn polytropic_exponent(
-    p1: f64,
-    v1: f64,
-    p2: f64,
-    v2: f64,
-) -> Result<f64, PhysicsError> {
+pub fn polytropic_exponent(p1: f64, v1: f64, p2: f64, v2: f64) -> Result<f64, PhysicsError> {
     validate_pressure(p1)?;
     validate_volume(v1)?;
     validate_pressure(p2)?;
@@ -508,7 +554,7 @@ pub fn polytropic_exponent(
     let ln_v_ratio = (v2 / v1).ln();
     if ln_v_ratio.abs() < 1e-10 {
         return Err(PhysicsError::CalculationError(
-            "Cannot determine exponent when volumes are equal".to_string()
+            "Cannot determine exponent when volumes are equal".to_string(),
         ));
     }
 
@@ -548,16 +594,23 @@ pub fn execute_process(
     match process {
         ProcessType::Isothermal => {
             let v_f = final_volume.ok_or_else(|| {
-                PhysicsError::CalculationError("Final volume required for isothermal process".to_string())
+                PhysicsError::CalculationError(
+                    "Final volume required for isothermal process".to_string(),
+                )
             })?;
             validate_volume(v_f)?;
 
-            let work = isothermal_work(n_moles, initial_state.temperature, initial_state.volume, v_f)?;
+            let work = isothermal_work(
+                n_moles,
+                initial_state.temperature,
+                initial_state.volume,
+                v_f,
+            )?;
             let p_f = isothermal_final_pressure(initial_state.pressure, initial_state.volume, v_f)?;
 
             Ok(ProcessResult {
                 work,
-                heat: work, // Q = W for isothermal
+                heat: work,                 // Q = W for isothermal
                 delta_internal_energy: 0.0, // ΔU = 0 for isothermal
                 final_state: Thermodynamic::new(initial_state.temperature, p_f, v_f)?,
             })
@@ -565,12 +618,20 @@ pub fn execute_process(
 
         ProcessType::Adiabatic => {
             let v_f = final_volume.ok_or_else(|| {
-                PhysicsError::CalculationError("Final volume required for adiabatic process".to_string())
+                PhysicsError::CalculationError(
+                    "Final volume required for adiabatic process".to_string(),
+                )
             })?;
             validate_volume(v_f)?;
 
-            let t_f = adiabatic_final_temperature(initial_state.temperature, initial_state.volume, v_f, gamma)?;
-            let p_f = adiabatic_final_pressure(initial_state.pressure, initial_state.volume, v_f, gamma)?;
+            let t_f = adiabatic_final_temperature(
+                initial_state.temperature,
+                initial_state.volume,
+                v_f,
+                gamma,
+            )?;
+            let p_f =
+                adiabatic_final_pressure(initial_state.pressure, initial_state.volume, v_f, gamma)?;
             let delta_u = n_moles * cv * (t_f - initial_state.temperature);
             // For adiabatic: Q = 0, so from first law ΔU = Q - W = -W, thus W = -ΔU
             let work = -delta_u;
@@ -585,7 +646,9 @@ pub fn execute_process(
 
         ProcessType::Isobaric => {
             let t_f = final_temperature.ok_or_else(|| {
-                PhysicsError::CalculationError("Final temperature required for isobaric process".to_string())
+                PhysicsError::CalculationError(
+                    "Final temperature required for isobaric process".to_string(),
+                )
             })?;
             validate_temperature_kelvin(t_f)?;
 
@@ -605,11 +668,14 @@ pub fn execute_process(
 
         ProcessType::Isochoric => {
             let t_f = final_temperature.ok_or_else(|| {
-                PhysicsError::CalculationError("Final temperature required for isochoric process".to_string())
+                PhysicsError::CalculationError(
+                    "Final temperature required for isochoric process".to_string(),
+                )
             })?;
             validate_temperature_kelvin(t_f)?;
 
-            let p_f = isochoric_final_pressure(initial_state.pressure, initial_state.temperature, t_f)?;
+            let p_f =
+                isochoric_final_pressure(initial_state.pressure, initial_state.temperature, t_f)?;
             let heat = isochoric_heat(n_moles, initial_state.temperature, t_f, gas_type)?;
 
             Ok(ProcessResult {
@@ -622,12 +688,20 @@ pub fn execute_process(
 
         ProcessType::Polytropic(n) => {
             let v_f = final_volume.ok_or_else(|| {
-                PhysicsError::CalculationError("Final volume required for polytropic process".to_string())
+                PhysicsError::CalculationError(
+                    "Final volume required for polytropic process".to_string(),
+                )
             })?;
             validate_volume(v_f)?;
 
-            let p_f = polytropic_final_pressure(initial_state.pressure, initial_state.volume, v_f, n)?;
-            let t_f = polytropic_final_temperature(initial_state.temperature, initial_state.volume, v_f, n)?;
+            let p_f =
+                polytropic_final_pressure(initial_state.pressure, initial_state.volume, v_f, n)?;
+            let t_f = polytropic_final_temperature(
+                initial_state.temperature,
+                initial_state.volume,
+                v_f,
+                n,
+            )?;
             let work = polytropic_work(initial_state.pressure, initial_state.volume, p_f, v_f, n)?;
             let delta_u = n_moles * cv * (t_f - initial_state.temperature);
             let heat = delta_u + work; // First law: Q = ΔU + W
@@ -839,7 +913,8 @@ mod tests {
             GasType::Diatomic,
             Some(0.02),
             None,
-        ).unwrap();
+        )
+        .unwrap();
 
         // ΔU = 0 for isothermal
         assert!((result.delta_internal_energy).abs() < 1e-6);
@@ -859,7 +934,8 @@ mod tests {
             GasType::Diatomic,
             Some(0.02),
             None,
-        ).unwrap();
+        )
+        .unwrap();
 
         // Q = 0 for adiabatic
         assert!((result.heat).abs() < 1e-6);
@@ -877,7 +953,8 @@ mod tests {
             GasType::Diatomic,
             None,
             Some(600.0),
-        ).unwrap();
+        )
+        .unwrap();
 
         // Pressure unchanged
         assert!((result.final_state.pressure - 100000.0).abs() < 1.0);
@@ -895,7 +972,8 @@ mod tests {
             GasType::Diatomic,
             None,
             Some(600.0),
-        ).unwrap();
+        )
+        .unwrap();
 
         // W = 0 for isochoric
         assert!((result.work).abs() < 1e-6);
@@ -924,7 +1002,9 @@ mod tests {
             assert!(
                 (result.delta_internal_energy - delta_u_from_first_law).abs() < 1.0,
                 "First law violated for {:?}: ΔU={}, Q-W={}",
-                process, result.delta_internal_energy, delta_u_from_first_law
+                process,
+                result.delta_internal_energy,
+                delta_u_from_first_law
             );
         }
     }

@@ -799,8 +799,7 @@ impl SphFluid {
             || !non_negative(params.cohesion)
         {
             return Err(PhysicsError::CalculationError(
-                "stiffness, viscosity and cohesion must be finite and non-negative"
-                    .to_string(),
+                "stiffness, viscosity and cohesion must be finite and non-negative".to_string(),
             ));
         }
         // Fractions of velocity kept at the ground: above one, every contact gains
@@ -1841,7 +1840,11 @@ impl SphFluid {
                     let (mut x, mut y, mut z) =
                         (vx[i] + ax[k] * dt, vy[i] + ay[k] * dt, vz[i] + az[k] * dt);
                     let sq = x * x + y * y + z * z;
-                    let scale = if sq > max_sq { max_speed / speed_of(x, y, z, sq) } else { 1.0 };
+                    let scale = if sq > max_sq {
+                        max_speed / speed_of(x, y, z, sq)
+                    } else {
+                        1.0
+                    };
                     x *= scale;
                     y *= scale;
                     z *= scale;
@@ -1926,7 +1929,8 @@ impl SphFluid {
                 on_ground = true;
             }
 
-            let speed_sq = self.vx[i] * self.vx[i] + self.vy[i] * self.vy[i] + self.vz[i] * self.vz[i];
+            let speed_sq =
+                self.vx[i] * self.vx[i] + self.vy[i] * self.vy[i] + self.vz[i] * self.vz[i];
             let still_on = if on_ground {
                 (speed_sq < SETTLE_SPEED * SETTLE_SPEED).then_some(NO_SOLID)
             } else if solids && self.still_on_solid[i] != NO_SOLID {
@@ -2394,7 +2398,10 @@ impl Sorted<'_> {
 
     /// Four neighbours' pressure, viscosity and cohesion on `i`, added lane by lane.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments, reason = "kept: stale, the fn takes fewer than 8 arguments so the lint does not fire; dropping it is outside an attribute-only pass")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "kept: stale, the fn takes fewer than 8 arguments so the lint does not fire; dropping it is outside an attribute-only pass"
+    )]
     fn block(
         &self,
         i: usize,
@@ -2442,16 +2449,32 @@ impl Sorted<'_> {
             // Akinci's spline: zero at both ends, peaked between, so particles neither
             // collapse together nor pull from beyond the kernel.
             let a3r3 = hr * hr * hr * r[l] * r[l] * r[l];
-            let spline = if 2.0 * r[l] > h { a3r3 } else { 2.0 * a3r3 - k.cohesion_floor };
+            let spline = if 2.0 * r[l] > h {
+                a3r3
+            } else {
+                2.0 * a3r3 - k.cohesion_floor
+            };
             // Scaled by 2 rho_i / (rho_i + rho_j), written in the inverse densities the
             // block already holds, so that after the division by rho_i the pair's
             // accelerations are equal and opposite. Divided by rho_i alone, a surface
             // particle beside a denser interior one pulled harder than it was pulled, and
             // a free blob self-propelled. Unchanged wherever the density is uniform.
             let symmetric = 2.0 * inv_dj[l] / (inv_di + inv_dj[l]);
-            let cohesion = if r[l] <= h { k.cohesion * spline * symmetric } else { 0.0 };
-            radial[l] = if live { (pressure - cohesion) * inv_r } else { 0.0 };
-            visc[l] = if live { k.viscosity * hr * inv_dj[l] } else { 0.0 };
+            let cohesion = if r[l] <= h {
+                k.cohesion * spline * symmetric
+            } else {
+                0.0
+            };
+            radial[l] = if live {
+                (pressure - cohesion) * inv_r
+            } else {
+                0.0
+            };
+            visc[l] = if live {
+                k.viscosity * hr * inv_dj[l]
+            } else {
+                0.0
+            };
         }
         for l in 0..4 {
             fx[l] += radial[l] * dx[l] + visc[l] * dvx[l];
@@ -2611,7 +2634,6 @@ mod tests {
         assert!((p.particle_mass - 1000.0 * 0.05_f64.powi(3)).abs() < 1e-12);
     }
 
-
     /// Cohesion is the whole reason this module exists rather than reusing the
     /// existing particle systems, so it gets asserted directly: a loose cloud of
     /// particles must pull *together*, not disperse.
@@ -2668,7 +2690,10 @@ mod tests {
         let h = 0.3;
         assert_eq!(cohesion_kernel(0.0, h), 0.0);
         assert_eq!(cohesion_kernel(h * 1.01, h), 0.0);
-        assert!(cohesion_kernel(h * 0.5, h) > 0.0, "should peak in the middle");
+        assert!(
+            cohesion_kernel(h * 0.5, h) > 0.0,
+            "should peak in the middle"
+        );
     }
 
     /// The presets are not interchangeable, and the ordering between them is what
@@ -2682,7 +2707,10 @@ mod tests {
         let water = SphParams::water();
 
         assert!(gel.viscosity > blood.viscosity * 5.0, "gel should crawl");
-        assert!(blood.viscosity > water.viscosity, "blood is thicker than water");
+        assert!(
+            blood.viscosity > water.viscosity,
+            "blood is thicker than water"
+        );
 
         assert!(gel.cohesion > blood.cohesion, "gel should cling hardest");
         assert!(blood.cohesion > water.cohesion, "blood beads, water sheets");
@@ -2699,7 +2727,6 @@ mod tests {
     /// can bake them into whatever they leave behind, and must leave the solver.
     #[test]
     fn settled_particles_are_drained_and_reported() {
-
         let mut fluid = SphFluid::new(SphParams::blood(), 256).unwrap();
         for i in 0..12 {
             fluid.spawn([i as f64 * 0.05, 0.6, 0.0], [0.0, -2.0, 0.0]);
@@ -2849,7 +2876,6 @@ mod tests {
 
     #[test]
     fn the_pool_refuses_to_grow_past_capacity() {
-
         let mut fluid = SphFluid::new(SphParams::water(), 4).unwrap();
         for _ in 0..10 {
             fluid.spawn([0.0; 3], [0.0; 3]);
@@ -3280,7 +3306,10 @@ mod tests {
         // Half a dense blob, half scattered over 50 m so distant cells collide.
         for i in 0..600 {
             let spread = if i % 2 == 0 { 0.2 } else { 50.0 };
-            fluid.spawn([rand() * spread, 1.0 + rand() * 0.2, rand() * spread], [0.0; 3]);
+            fluid.spawn(
+                [rand() * spread, 1.0 + rand() * 0.2, rand() * spread],
+                [0.0; 3],
+            );
         }
         let before: Vec<[f64; 3]> = (0..fluid.len()).map(|i| fluid.position(i)).collect();
         fluid.step(1e-9, 0.0, |_, _| -10.0);

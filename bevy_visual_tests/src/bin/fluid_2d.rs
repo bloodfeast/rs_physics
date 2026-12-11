@@ -23,18 +23,20 @@ const DT: f64 = 0.016;
 
 fn main() {
     App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "2D Fluid Simulation".to_string(),
-                resolution: (
-                    GRID_WIDTH as f32 * CELL_SIZE + 200.0,
-                    GRID_HEIGHT as f32 * CELL_SIZE + 40.0,
-                )
-                    .into(),
+        .add_plugins(
+            DefaultPlugins.set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "2D Fluid Simulation".to_string(),
+                    resolution: (
+                        GRID_WIDTH as f32 * CELL_SIZE + 200.0,
+                        GRID_HEIGHT as f32 * CELL_SIZE + 40.0,
+                    )
+                        .into(),
+                    ..default()
+                }),
                 ..default()
             }),
-            ..default()
-        }))
+        )
         .init_resource::<SimulationState>()
         .init_resource::<MouseState>()
         .add_systems(Startup, setup)
@@ -191,7 +193,10 @@ fn update_visualization(
     for (cell, mut sprite) in query.iter_mut() {
         // Get density and velocity at this cell
         let density = sim_state.grid.get_density(cell.x, cell.y).unwrap_or(0.0);
-        let (vx, vy) = sim_state.grid.get_velocity(cell.x, cell.y).unwrap_or((0.0, 0.0));
+        let (vx, vy) = sim_state
+            .grid
+            .get_velocity(cell.x, cell.y)
+            .unwrap_or((0.0, 0.0));
 
         // Calculate velocity magnitude for color
         let vel_mag = (vx * vx + vy * vy).sqrt();
@@ -221,7 +226,11 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f64 * DT;
         let kinetic_energy = sim_state.grid.get_kinetic_energy();
         let total_mass = sim_state.grid.get_total_mass();

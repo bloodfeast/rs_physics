@@ -1080,7 +1080,11 @@ fn a_landing_is_counted_once_at_any_timestep() {
         // No bounce: a landing is final, so one landing per particle is the right count.
         fx.set_class(
             0,
-            ParticleClass { gravity: 9.8, drag: 0.0, restitution: 0.0 },
+            ParticleClass {
+                gravity: 9.8,
+                drag: 0.0,
+                restitution: 0.0,
+            },
         );
         pool.copy_classes_from(&fx);
         pool.set_ground(Some(GroundHeights {
@@ -1090,7 +1094,11 @@ fn a_landing_is_counted_once_at_any_timestep() {
             corners,
         }));
         for k in 0..drops {
-            let p = [(k % 10) as f32 - 5.0, 0.5 + 0.01 * k as f32, (k / 10) as f32 - 5.0];
+            let p = [
+                (k % 10) as f32 - 5.0,
+                0.5 + 0.01 * k as f32,
+                (k / 10) as f32 - 5.0,
+            ];
             pool.emit_one(p, [0.0, 0.0, 0.0], 30.0, k as f32 + 1.0, 0);
         }
         let dt = 1.0 / hz as f32;

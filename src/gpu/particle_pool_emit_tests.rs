@@ -48,7 +48,11 @@ fn bursts(frame: usize) -> Vec<Burst> {
         let k = class as usize + frame;
         out.push(Burst {
             origin: [f * 0.25 - 3.0, 20.0 + class as f32, -1.5 * class as f32],
-            class: if class == 8 && !cfg!(debug_assertions) { 200 } else { class },
+            class: if class == 8 && !cfg!(debug_assertions) {
+                200
+            } else {
+                class
+            },
             count: [0u32, 1, 2, 3, 17, 64, 131, 250, 9][k % 9],
             speed: match k % 4 {
                 0 => 6.0..15.0,

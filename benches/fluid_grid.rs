@@ -28,7 +28,8 @@ fn step_2d(c: &mut Criterion) {
     let mut group = c.benchmark_group("fluid_grid/step_2d");
     group.sample_size(20);
     for &n in &[64usize, 128, 256] {
-        let mut grid = FluidGrid::with_solver(n, n, 1e-5, 1e-5, 1.0 / 60.0, SolverConfig::default()).unwrap();
+        let mut grid =
+            FluidGrid::with_solver(n, n, 1e-5, 1e-5, 1.0 / 60.0, SolverConfig::default()).unwrap();
         // Settle past the cold start, so the samples time the steady forced state.
         for _ in 0..30 {
             source_2d(&mut grid, n);
@@ -50,7 +51,8 @@ fn step_3d(c: &mut Criterion) {
     group.sample_size(10);
     for &n in &[32usize, 64] {
         let mut grid =
-            FluidGrid3D::with_solver(n, n, n, 1e-5, 1e-5, 1.0 / 60.0, SolverConfig::default()).unwrap();
+            FluidGrid3D::with_solver(n, n, n, 1e-5, 1e-5, 1.0 / 60.0, SolverConfig::default())
+                .unwrap();
         for _ in 0..10 {
             source_3d(&mut grid, n);
             grid.step();
@@ -73,11 +75,23 @@ fn step_3d(c: &mut Criterion) {
 /// leaves 2e-13 (91); 1e-8 is converged to rounding.
 fn pressure_tolerance(c: &mut Criterion) {
     let configs = [
-        ("cg_tol_0.3", SolverConfig::default().with_pressure_tolerance(0.3, 200)),
-        ("cg_tol_1e-2", SolverConfig::default().with_pressure_tolerance(1e-2, 200)),
+        (
+            "cg_tol_0.3",
+            SolverConfig::default().with_pressure_tolerance(0.3, 200),
+        ),
+        (
+            "cg_tol_1e-2",
+            SolverConfig::default().with_pressure_tolerance(1e-2, 200),
+        ),
         ("cg_tol_1e-4_default", SolverConfig::default()),
-        ("cg_tol_1e-8", SolverConfig::default().with_pressure_tolerance(1e-8, 400)),
-        ("relaxation_4_sweeps_old", SolverConfig::default().with_pressure_solver(PressureSolver::Relaxation)),
+        (
+            "cg_tol_1e-8",
+            SolverConfig::default().with_pressure_tolerance(1e-8, 400),
+        ),
+        (
+            "relaxation_4_sweeps_old",
+            SolverConfig::default().with_pressure_solver(PressureSolver::Relaxation),
+        ),
     ];
     let mut group = c.benchmark_group("fluid_grid/pressure_tolerance_2d");
     group.sample_size(20);
@@ -124,10 +138,14 @@ fn pressure_tolerance(c: &mut Criterion) {
 fn options(c: &mut Criterion) {
     let configs = [
         ("off", SolverConfig::default()),
-        ("maccormack", SolverConfig::default().with_advection(AdvectionScheme::MacCormack)),
+        (
+            "maccormack",
+            SolverConfig::default().with_advection(AdvectionScheme::MacCormack),
+        ),
         (
             "confinement",
-            SolverConfig::default().with_vorticity_confinement(VorticityConfinement::MatchNumericalDissipation),
+            SolverConfig::default()
+                .with_vorticity_confinement(VorticityConfinement::MatchNumericalDissipation),
         ),
         (
             "both",
@@ -145,7 +163,10 @@ fn options(c: &mut Criterion) {
                 source_2d(&mut grid, n);
                 grid.step();
             }
-            eprintln!("options_2d {name}/{n}: {} pressure iterations a step", grid.get_last_pressure_iterations());
+            eprintln!(
+                "options_2d {name}/{n}: {} pressure iterations a step",
+                grid.get_last_pressure_iterations()
+            );
             group.bench_with_input(BenchmarkId::new(*name, n), &n, |b, _| {
                 b.iter(|| {
                     source_2d(&mut grid, n);
@@ -160,12 +181,16 @@ fn options(c: &mut Criterion) {
     group.sample_size(10);
     for &n in &[32usize, 64] {
         for (name, config) in &configs {
-            let mut grid = FluidGrid3D::with_solver(n, n, n, 1e-5, 1e-5, 1.0 / 60.0, *config).unwrap();
+            let mut grid =
+                FluidGrid3D::with_solver(n, n, n, 1e-5, 1e-5, 1.0 / 60.0, *config).unwrap();
             for _ in 0..10 {
                 source_3d(&mut grid, n);
                 grid.step();
             }
-            eprintln!("options_3d {name}/{n}: {} pressure iterations a step", grid.get_last_pressure_iterations());
+            eprintln!(
+                "options_3d {name}/{n}: {} pressure iterations a step",
+                grid.get_last_pressure_iterations()
+            );
             group.bench_with_input(BenchmarkId::new(*name, n), &n, |b, _| {
                 b.iter(|| {
                     source_3d(&mut grid, n);

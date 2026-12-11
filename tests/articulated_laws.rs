@@ -246,7 +246,12 @@ fn a_resting_capsule_sits_one_radius_above_the_ground() {
         for mass in [0.5, 4.0, 400.0] {
             let mut s = Skeleton::new();
             s.set_ground((0.0, 1.0, 0.0), 0.0);
-            let body = s.add_body(lying(Body::capsule(mass, radius, radius * 5.0, (0.0, 1.0, 0.0))));
+            let body = s.add_body(lying(Body::capsule(
+                mass,
+                radius,
+                radius * 5.0,
+                (0.0, 1.0, 0.0),
+            )));
             for _ in 0..600 {
                 s.step(DT, G, 8);
             }
@@ -297,11 +302,15 @@ fn a_closed_system_never_gains_energy() {
             (0.0, 3.0 - 0.2 - 0.4 * i as f64, 0.0),
         ));
         assert!(s.add_joint(Joint::free_ball(
-    previous,
-    link,
-    if i == 0 { (0.0, 0.0, 0.0) } else { (0.0, -0.2, 0.0) },
-    (0.0, 0.2, 0.0),
-)));
+            previous,
+            link,
+            if i == 0 {
+                (0.0, 0.0, 0.0)
+            } else {
+                (0.0, -0.2, 0.0)
+            },
+            (0.0, 0.2, 0.0),
+        )));
         previous = link;
     }
     // Shoved once, so there is real energy to account for rather than a chain at rest.
@@ -534,7 +543,11 @@ fn median_drift(s: &mut Skeleton, steps: usize) -> f64 {
         .map(|i| {
             let (was, now) = (before[i], (s.position(i), s.orientation(i)));
             let body = s.body(i);
-            let travel = speed((now.0 .0 - was.0 .0, now.0 .1 - was.0 .1, now.0 .2 - was.0 .2));
+            let travel = speed((
+                now.0 .0 - was.0 .0,
+                now.0 .1 - was.0 .1,
+                now.0 .2 - was.0 .2,
+            ));
 
             // The turn since, as an axis-angle vector, split into the part about the
             // capsule's own long axis and the rest. See the law above for why the two are
@@ -720,13 +733,19 @@ fn a_rig_that_touches_itself_comes_to_rest() {
     const CAP: usize = 2000;
 
     let mut slept = Vec::new();
-    #[allow(unused_assignments, reason = "every draw sets it; the 0 is only there because a loop is not known to run")]
+    #[allow(
+        unused_assignments,
+        reason = "every draw sets it; the 0 is only there because a loop is not known to run"
+    )]
     let mut bones = 0;
     for draw in 0..DRAWS {
         let mut s = Skeleton::new();
         s.set_ground((0.0, 1.0, 0.0), 0.0);
         bones = rig(&mut s, 1.0 * (1.0 + draw as f64 * 1e-12));
-        assert!(s.self_collision(), "this law is about a rig that may touch itself");
+        assert!(
+            s.self_collision(),
+            "this law is about a rig that may touch itself"
+        );
 
         let mut when = None;
         for step in 1..=CAP {
@@ -826,7 +845,10 @@ fn a_settled_rig_stays_where_it_settled() {
         // Self-collision left on, which is the whole point: with it off this rig goes to
         // sleep and there is nothing left to measure.
         bones = rig(&mut s, 1.0 * (1.0 + draw as f64 * 1e-12));
-        assert!(s.self_collision(), "this law is about a rig that may touch itself");
+        assert!(
+            s.self_collision(),
+            "this law is about a rig that may touch itself"
+        );
         s.set_sleeping(false);
         for _ in 0..1500 {
             s.step(DT, G, 8);
@@ -978,7 +1000,10 @@ fn a_settled_rig_does_not_sit_on_a_limit_cycle() {
         // Self-collision on, which is the case the cycle lived in: with it off this rig
         // goes to sleep and there is nothing to measure.
         bones = rig(&mut s, 1.0 * (1.0 + draw as f64 * 1e-12));
-        assert!(s.self_collision(), "this law is about a rig that may touch itself");
+        assert!(
+            s.self_collision(),
+            "this law is about a rig that may touch itself"
+        );
         // Sleeping off, or a rig that settles is removed from the step and reads zero --
         // which would pass the law by not answering it.
         s.set_sleeping(false);
@@ -1016,7 +1041,11 @@ fn surface_travel(
     now: ((f64, f64, f64), rs_physics::models::Quaternion),
 ) -> f64 {
     let body = s.body(i);
-    let travel = speed((now.0 .0 - was.0 .0, now.0 .1 - was.0 .1, now.0 .2 - was.0 .2));
+    let travel = speed((
+        now.0 .0 - was.0 .0,
+        now.0 .1 - was.0 .1,
+        now.0 .2 - was.0 .2,
+    ));
     let delta = now.1.multiply(&was.1.conjugate());
     let sign = if delta.w < 0.0 { -1.0 } else { 1.0 };
     let turn = (
@@ -1094,11 +1123,7 @@ fn a_skeleton_left_to_itself_does_not_move_its_own_centre_of_mass() {
     let mut worked = 0.0f64;
     for (i, was) in placed[..s.len()].iter().enumerate() {
         let now = s.position(i);
-        worked = worked.max(speed((
-            now.0 - was.0,
-            now.1 - was.1,
-            now.2 - was.2,
-        )));
+        worked = worked.max(speed((now.0 - was.0, now.1 - was.1, now.2 - was.2)));
     }
     assert!(
         worked > 0.01,
@@ -1107,7 +1132,11 @@ fn a_skeleton_left_to_itself_does_not_move_its_own_centre_of_mass() {
     );
 
     let ended = centre(&s);
-    let went = speed((ended.0 - started.0, ended.1 - started.1, ended.2 - started.2));
+    let went = speed((
+        ended.0 - started.0,
+        ended.1 - started.1,
+        ended.2 - started.2,
+    ));
     // The bound is arithmetic rather than physics: the corrections are equal and opposite
     // before they are divided by mass, so the only thing left is the last bits of the
     // division, and over two thousand steps of a seventeen-bone rig that is nanometres.
@@ -1166,7 +1195,10 @@ fn asking_for_more_passes_does_not_make_a_settled_rig_worse() {
             let mut s = Skeleton::new();
             s.set_ground((0.0, 1.0, 0.0), 0.0);
             bones = rig(&mut s, 1.0 * (1.0 + draw as f64 * 1e-12));
-            assert!(s.self_collision(), "this law is about a rig that may touch itself");
+            assert!(
+                s.self_collision(),
+                "this law is about a rig that may touch itself"
+            );
             // Sleeping off, or a rig that settles is removed from the step and reads zero
             // -- which would pass the law by not answering it.
             s.set_sleeping(false);
@@ -1246,8 +1278,7 @@ fn a_hinge_does_not_turn_itself_inside_out() {
     // what drives the hinges hard enough to be worth watching.
     for i in 0..s.len() {
         let mut body = s.body(i);
-        let turn =
-            rs_physics::models::Quaternion::from_axis_angle((0.0, 0.0, 1.0), 1.2);
+        let turn = rs_physics::models::Quaternion::from_axis_angle((0.0, 0.0, 1.0), 1.2);
         let p = turn.rotate_point((body.position.0, body.position.1 - 1.0, body.position.2));
         body.position = (p.0, p.1 + 1.0, p.2);
         body.orientation = turn.multiply(&body.orientation).normalized();
@@ -1283,8 +1314,8 @@ fn a_hinge_does_not_turn_itself_inside_out() {
         for &(a, b, axis_a, axis_b) in hinges.iter() {
             let wa = s.orientation(a).rotate_point(axis_a);
             let wb = s.orientation(b).rotate_point(axis_b);
-            let cosine = (wa.0 * wb.0 + wa.1 * wb.1 + wa.2 * wb.2)
-                / (speed(wa) * speed(wb)).max(1e-12);
+            let cosine =
+                (wa.0 * wb.0 + wa.1 * wb.1 + wa.2 * wb.2) / (speed(wa) * speed(wb)).max(1e-12);
             if cosine < worst {
                 worst = cosine;
                 worst_at = (step, a, b);
@@ -1400,9 +1431,18 @@ fn a_heap_of_rigs_that_touch_themselves_comes_to_rest() {
         let side = (RIGS as f64).sqrt().ceil() as usize;
         for k in 0..RIGS {
             let at = ((k % side) as f64 * 0.7, (k / side) as f64 * 0.7);
-            dropped_rig(&mut s, at, landing_turn(k), 0.55 * (1.0 + draw as f64 * 1e-12), None);
+            dropped_rig(
+                &mut s,
+                at,
+                landing_turn(k),
+                0.55 * (1.0 + draw as f64 * 1e-12),
+                None,
+            );
         }
-        assert!(s.self_collision(), "this law is about rigs that may touch themselves");
+        assert!(
+            s.self_collision(),
+            "this law is about rigs that may touch themselves"
+        );
         let mut when = None;
         for step in 1..=CAP {
             s.step(DT, G, 8);
@@ -1457,7 +1497,8 @@ fn two_bodies_leaning_on_each_other_come_to_rest() {
         s.set_ground((0.0, 1.0, 0.0), 0.0);
         s.set_sleeping(false);
         let mut under = Body::capsule(40.0, 0.06, 0.25, (0.0, 0.06, 0.0));
-        under.orientation = Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
+        under.orientation =
+            Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
         let under = s.add_body(under);
         let angle = degrees.to_radians();
         let foot = (-(0.12 + 0.001) / angle.sin(), 0.06 + 0.001, 0.0);
@@ -1465,15 +1506,23 @@ fn two_bodies_leaning_on_each_other_come_to_rest() {
             4.0,
             0.06,
             0.5,
-            (foot.0 + 0.25 * angle.cos(), foot.1 + 0.25 * angle.sin(), 0.0),
+            (
+                foot.0 + 0.25 * angle.cos(),
+                foot.1 + 0.25 * angle.sin(),
+                0.0,
+            ),
         );
-        over.orientation = Quaternion::from_axis_angle((0.0, 0.0, 1.0), angle - std::f64::consts::FRAC_PI_2);
+        over.orientation =
+            Quaternion::from_axis_angle((0.0, 0.0, 1.0), angle - std::f64::consts::FRAC_PI_2);
         let over = s.add_body(over);
 
         for _ in 0..1000 {
             s.step(DT, G, 8);
         }
-        let from: Vec<_> = [under, over].iter().map(|&i| (s.position(i), s.orientation(i))).collect();
+        let from: Vec<_> = [under, over]
+            .iter()
+            .map(|&i| (s.position(i), s.orientation(i)))
+            .collect();
         let mut worst = [0.0_f64; 2];
         let mut kinetic = Vec::with_capacity(1000);
         for _ in 0..1000 {
@@ -1495,7 +1544,11 @@ fn two_bodies_leaning_on_each_other_come_to_rest() {
             ));
         }
     }
-    assert!(failures.is_empty(), "{}; both bodies have to stay under 1", failures.join("; "));
+    assert!(
+        failures.is_empty(),
+        "{}; both bodies have to stay under 1",
+        failures.join("; ")
+    );
 }
 
 /// **A capsule laid across a slope holds below the rolling angle, and rolls past it.**
@@ -1523,7 +1576,8 @@ fn rolling_resistance_holds_a_slope_and_lets_go_past_its_angle() {
         s.set_ground(up, 0.0);
         s.set_sleeping(false);
         let mut body = Body::capsule(4.0, 0.06, 0.25, (up.0 * 0.062, up.1 * 0.062, 0.0));
-        body.orientation = Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
+        body.orientation =
+            Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
         let i = s.add_body(body);
         // Half a second to land, then the watch.
         for _ in 0..30 {
@@ -1537,7 +1591,10 @@ fn rolling_resistance_holds_a_slope_and_lets_go_past_its_angle() {
         let moved = (p.0 - landed.0, p.1 - landed.1, p.2 - landed.2);
         moved.0 * downhill.0 + moved.1 * downhill.1 + moved.2 * downhill.2
     };
-    let held: Vec<(f64, f64)> = [5.0, 10.0].iter().map(|&degrees| (degrees, rolled(degrees, 64.0))).collect();
+    let held: Vec<(f64, f64)> = [5.0, 10.0]
+        .iter()
+        .map(|&degrees| (degrees, rolled(degrees, 64.0)))
+        .collect();
     assert!(
         held.iter().all(|&(_, travelled)| travelled.abs() < STILL),
         "laid across a slope inside the rolling angle of 14.0 degrees the capsule has to stay \
@@ -1558,13 +1615,17 @@ fn still_ratio(s: &Skeleton, i: usize, from: ((f64, f64, f64), Quaternion)) -> f
     let body = s.body(i);
     let reach = (body.radius + body.half_length).max(1e-3);
     let p = body.position;
-    let moved = speed((p.0 - from.0.0, p.1 - from.0.1, p.2 - from.0.2));
+    let moved = speed((p.0 - from.0 .0, p.1 - from.0 .1, p.2 - from.0 .2));
     let delta = body.orientation.multiply(&from.1.conjugate());
     let sign = if delta.w < 0.0 { -2.0 } else { 2.0 };
     let turned = (delta.x * sign, delta.y * sign, delta.z * sign);
     let axis = body.orientation.rotate_point((0.0, 1.0, 0.0));
     let along = turned.0 * axis.0 + turned.1 * axis.1 + turned.2 * axis.2;
-    let across = speed((turned.0 - axis.0 * along, turned.1 - axis.1 * along, turned.2 - axis.2 * along));
+    let across = speed((
+        turned.0 - axis.0 * along,
+        turned.1 - axis.1 * along,
+        turned.2 - axis.2 * along,
+    ));
     (moved + across * reach + along.abs() * body.radius) / (0.02 * reach)
 }
 
@@ -1579,7 +1640,11 @@ fn kinetic_energy(s: &Skeleton) -> f64 {
         let v = body.velocity;
         total += 0.5 * (v.0 * v.0 + v.1 * v.1 + v.2 * v.2) / body.inv_mass;
         let w = body.angular_velocity;
-        for (component, inverse) in [(w.0, body.inv_inertia.0), (w.1, body.inv_inertia.1), (w.2, body.inv_inertia.2)] {
+        for (component, inverse) in [
+            (w.0, body.inv_inertia.0),
+            (w.1, body.inv_inertia.1),
+            (w.2, body.inv_inertia.2),
+        ] {
             if inverse > 0.0 {
                 total += 0.5 * component * component / inverse;
             }
@@ -1628,7 +1693,10 @@ fn landing_poses(field: Option<Field<'_>>) -> (usize, usize, usize) {
                 dropped_rig(&mut s, at, landing_turn(k), clearance, field)
             })
             .collect();
-        assert!(s.self_collision(), "this law is about rigs that may touch themselves");
+        assert!(
+            s.self_collision(),
+            "this law is about rigs that may touch themselves"
+        );
         let mut when = vec![None; RIGS];
         for step in 1..=CAP {
             s.step_over(DT, G, 8, field);
@@ -1707,12 +1775,26 @@ fn rig(into: &mut Skeleton, y: f64) -> usize {
     let pelvis = into.add_body(Body::capsule(8.0, 0.1, 0.16, (0.0, y, 0.0)));
     let mut up = pelvis;
     for i in 0..4 {
-        let link = into.add_body(Body::capsule(6.0, 0.08, 0.2, (0.0, y + 0.2 + 0.2 * i as f64, 0.0)));
-        let _ = into.add_joint(Joint::free_ball(up, link, (0.0, 0.1, 0.0), (0.0, -0.1, 0.0)));
+        let link = into.add_body(Body::capsule(
+            6.0,
+            0.08,
+            0.2,
+            (0.0, y + 0.2 + 0.2 * i as f64, 0.0),
+        ));
+        let _ = into.add_joint(Joint::free_ball(
+            up,
+            link,
+            (0.0, 0.1, 0.0),
+            (0.0, -0.1, 0.0),
+        ));
         up = link;
     }
     for limb in 0..4 {
-        let (root, side) = if limb < 2 { (base + 3, 1.0) } else { (pelvis, -1.0) };
+        let (root, side) = if limb < 2 {
+            (base + 3, 1.0)
+        } else {
+            (pelvis, -1.0)
+        };
         let side_z = if limb % 2 == 0 { 0.15 } else { -0.15 };
         let mut previous = root;
         for segment in 0..3 {
@@ -1772,12 +1854,26 @@ fn untangled_rig(into: &mut Skeleton) -> usize {
     let pelvis = into.add_body(Body::capsule(8.0, 0.1, 0.16, (0.0, 0.0, 0.0)));
     let mut up = pelvis;
     for i in 0..4 {
-        let link = into.add_body(Body::capsule(6.0, 0.08, 0.2, (0.0, 0.2 + 0.2 * i as f64, 0.0)));
-        assert!(into.add_joint(Joint::free_ball(up, link, (0.0, 0.1, 0.0), (0.0, -0.1, 0.0))));
+        let link = into.add_body(Body::capsule(
+            6.0,
+            0.08,
+            0.2,
+            (0.0, 0.2 + 0.2 * i as f64, 0.0),
+        ));
+        assert!(into.add_joint(Joint::free_ball(
+            up,
+            link,
+            (0.0, 0.1, 0.0),
+            (0.0, -0.1, 0.0)
+        )));
         up = link;
     }
     for which in 0..4 {
-        let (root, arm) = if which < 2 { (base + 3, true) } else { (pelvis, false) };
+        let (root, arm) = if which < 2 {
+            (base + 3, true)
+        } else {
+            (pelvis, false)
+        };
         let side_z = if which % 2 == 0 { 0.15 } else { -0.15 };
         let mut previous = root;
         for segment in 0..3 {
@@ -1986,8 +2082,6 @@ fn settled_heap_state(steps: usize) -> Vec<(u64, u64, u64, u64, u64, u64)> {
         })
         .collect()
 }
-
-
 
 /// A heap in which bodies are **retired while it is running**, reduced to the exact state
 /// of every body and to the step each one was taken out at.

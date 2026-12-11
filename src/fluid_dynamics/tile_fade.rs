@@ -185,7 +185,10 @@ mod tests {
     const PER_STEP: f32 = 255.0 / 20.0 * (1.0 / 60.0);
 
     fn field(width: usize, height: usize) -> (TileFade, Vec<u8>) {
-        (TileFade::new(width, height, PER_STEP), vec![0u8; width * height])
+        (
+            TileFade::new(width, height, PER_STEP),
+            vec![0u8; width * height],
+        )
     }
 
     fn raise(fade: &mut TileFade, f: &mut [u8], width: usize, x: usize, y: usize, h: u8) {
@@ -203,12 +206,18 @@ mod tests {
             fade.step(&mut f);
         }
         let left = f[32 * w + 32];
-        assert!((20..=30).contains(&left), "nine tenths through its life the byte is {left}, not about 25");
+        assert!(
+            (20..=30).contains(&left),
+            "nine tenths through its life the byte is {left}, not about 25"
+        );
         for _ in 0..life - life * 9 / 10 + 2 {
             fade.step(&mut f);
         }
         assert_eq!(f[32 * w + 32], 0, "the byte outlived its life");
-        assert!(!fade.any_standing(), "the last texel is zero and its tile is still flagged");
+        assert!(
+            !fade.any_standing(),
+            "the last texel is zero and its tile is still flagged"
+        );
     }
 
     #[test]
@@ -223,7 +232,10 @@ mod tests {
             assert!((0.0..1.0).contains(&fade.owed()));
         }
         let expected = PER_STEP * steps as f32;
-        assert!((spent as f32 - expected).abs() <= 1.0, "spent {spent} against {expected}");
+        assert!(
+            (spent as f32 - expected).abs() <= 1.0,
+            "spent {spent} against {expected}"
+        );
         assert_eq!(f[0], 200u32.saturating_sub(spent) as u8);
     }
 
@@ -232,7 +244,13 @@ mod tests {
         let (mut fade, mut f) = field(64, 64);
         raise(&mut fade, &mut f, 64, 10, 10, 9);
         let step = fade.step(&mut f);
-        assert_eq!(step, FadeStep { dirty_min: (64, 64), ..FadeStep::default() });
+        assert_eq!(
+            step,
+            FadeStep {
+                dirty_min: (64, 64),
+                ..FadeStep::default()
+            }
+        );
         assert_eq!(f[10 * 64 + 10], 9);
     }
 
@@ -266,10 +284,16 @@ mod tests {
         raise(&mut fade, &mut f, 64, 40, 40, 1);
         fade.set_owed(1.0);
         let first = fade.step(&mut f);
-        assert_eq!((first.dirty_min, first.dirty_max, first.tiles), ((32, 32), (64, 64), 1));
+        assert_eq!(
+            (first.dirty_min, first.dirty_max, first.tiles),
+            ((32, 32), (64, 64), 1)
+        );
         fade.set_owed(1.0);
         let second = fade.step(&mut f);
-        assert!(!second.moved && second.tiles == 0, "a finished tile was walked again");
+        assert!(
+            !second.moved && second.tiles == 0,
+            "a finished tile was walked again"
+        );
     }
 
     #[test]

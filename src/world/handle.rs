@@ -1,10 +1,10 @@
 //! PhysicsHandle - Thread-safe control interface for the physics simulation
 
-use std::sync::{Arc, RwLock};
-use crossbeam::channel::{Sender, Receiver, unbounded};
-use crate::models::PhysicalObject3D;
+use super::physics_world::{ContinuousForce, ForceId};
 use super::state::{ObjectId, StateBuffer, WorldState};
-use super::physics_world::{ForceId, ContinuousForce};
+use crate::models::PhysicalObject3D;
+use crossbeam::channel::{unbounded, Receiver, Sender};
+use std::sync::{Arc, RwLock};
 
 #[cfg(feature = "constraints")]
 use super::world_constraints::{ConstraintId, WorldConstraint};
@@ -323,7 +323,12 @@ impl PhysicsHandle {
     /// // Push object forward with 100N of force
     /// physics.apply_force_directed(id, 100.0, (1.0, 0.0, 0.0))?;
     /// ```
-    pub fn apply_force_directed(&self, id: ObjectId, magnitude: f64, direction: (f64, f64, f64)) -> Result<(), WorldClosed> {
+    pub fn apply_force_directed(
+        &self,
+        id: ObjectId,
+        magnitude: f64,
+        direction: (f64, f64, f64),
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::ApplyForceDirected(id, magnitude, direction))
     }
 
@@ -334,7 +339,12 @@ impl PhysicsHandle {
     /// // Pull object toward origin with 50N
     /// physics.apply_force_toward(id, (0.0, 0.0, 0.0), 50.0)?;
     /// ```
-    pub fn apply_force_toward(&self, id: ObjectId, target: (f64, f64, f64), magnitude: f64) -> Result<(), WorldClosed> {
+    pub fn apply_force_toward(
+        &self,
+        id: ObjectId,
+        target: (f64, f64, f64),
+        magnitude: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::ApplyForceToward(id, target, magnitude))
     }
 
@@ -345,7 +355,12 @@ impl PhysicsHandle {
     /// // Push object away from player with 30N
     /// physics.apply_force_away(id, player_pos, 30.0)?;
     /// ```
-    pub fn apply_force_away(&self, id: ObjectId, source: (f64, f64, f64), magnitude: f64) -> Result<(), WorldClosed> {
+    pub fn apply_force_away(
+        &self,
+        id: ObjectId,
+        source: (f64, f64, f64),
+        magnitude: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::ApplyForceAway(id, source, magnitude))
     }
 
@@ -367,8 +382,17 @@ impl PhysicsHandle {
     /// // Tether object to anchor point
     /// physics.apply_spring_force(id, anchor_pos, 10.0)?;
     /// ```
-    pub fn apply_spring_force(&self, id: ObjectId, rest_position: (f64, f64, f64), stiffness: f64) -> Result<(), WorldClosed> {
-        self.send_command(PhysicsCommand::ApplySpringForce(id, rest_position, stiffness))
+    pub fn apply_spring_force(
+        &self,
+        id: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+    ) -> Result<(), WorldClosed> {
+        self.send_command(PhysicsCommand::ApplySpringForce(
+            id,
+            rest_position,
+            stiffness,
+        ))
     }
 
     /// Apply damped spring force (spring + velocity damping)
@@ -378,8 +402,19 @@ impl PhysicsHandle {
     /// // Smooth return to rest position
     /// physics.apply_damped_spring(id, rest_pos, 10.0, 2.0)?;
     /// ```
-    pub fn apply_damped_spring(&self, id: ObjectId, rest_position: (f64, f64, f64), stiffness: f64, damping: f64) -> Result<(), WorldClosed> {
-        self.send_command(PhysicsCommand::ApplyDampedSpring(id, rest_position, stiffness, damping))
+    pub fn apply_damped_spring(
+        &self,
+        id: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+        damping: f64,
+    ) -> Result<(), WorldClosed> {
+        self.send_command(PhysicsCommand::ApplyDampedSpring(
+            id,
+            rest_position,
+            stiffness,
+            damping,
+        ))
     }
 
     /// Apply an explosion force to all objects within radius
@@ -389,7 +424,12 @@ impl PhysicsHandle {
     /// // Explosion at (0, 0, 0) with 1000N force, 10m radius
     /// physics.apply_explosion((0.0, 0.0, 0.0), 1000.0, 10.0)?;
     /// ```
-    pub fn apply_explosion(&self, center: (f64, f64, f64), force: f64, radius: f64) -> Result<(), WorldClosed> {
+    pub fn apply_explosion(
+        &self,
+        center: (f64, f64, f64),
+        force: f64,
+        radius: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::ApplyExplosion(center, force, radius))
     }
 
@@ -411,7 +451,12 @@ impl PhysicsHandle {
     /// // Water surface at y=0, water density
     /// physics.apply_buoyancy(id, 0.0, 1000.0)?;
     /// ```
-    pub fn apply_buoyancy(&self, id: ObjectId, surface_y: f64, fluid_density: f64) -> Result<(), WorldClosed> {
+    pub fn apply_buoyancy(
+        &self,
+        id: ObjectId,
+        surface_y: f64,
+        fluid_density: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::ApplyBuoyancy(id, surface_y, fluid_density))
     }
 
@@ -464,7 +509,12 @@ impl PhysicsHandle {
     /// // Tether ball to anchor - will oscillate then settle
     /// let spring_id = physics.add_spring(ball_id, anchor_pos, 10.0)?;
     /// ```
-    pub fn add_spring(&self, target: ObjectId, rest_position: (f64, f64, f64), stiffness: f64) -> Result<ForceId, WorldClosed> {
+    pub fn add_spring(
+        &self,
+        target: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddSpring {
             target,
@@ -481,7 +531,13 @@ impl PhysicsHandle {
     /// // Smooth return to position with reduced oscillation
     /// let spring_id = physics.add_damped_spring(ball_id, rest_pos, 10.0, 2.0)?;
     /// ```
-    pub fn add_damped_spring(&self, target: ObjectId, rest_position: (f64, f64, f64), stiffness: f64, damping: f64) -> Result<ForceId, WorldClosed> {
+    pub fn add_damped_spring(
+        &self,
+        target: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+        damping: f64,
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddDampedSpring {
             target,
@@ -500,7 +556,13 @@ impl PhysicsHandle {
     /// // Temporary gravity well for 5 seconds
     /// let force_id = physics.add_attraction(ball_id, center, 50.0, Some(5.0))?;
     /// ```
-    pub fn add_attraction(&self, target: ObjectId, point: (f64, f64, f64), strength: f64, duration: Option<f64>) -> Result<ForceId, WorldClosed> {
+    pub fn add_attraction(
+        &self,
+        target: ObjectId,
+        point: (f64, f64, f64),
+        strength: f64,
+        duration: Option<f64>,
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddAttraction {
             target,
@@ -518,7 +580,12 @@ impl PhysicsHandle {
     /// // Ball will float in water
     /// let buoyancy_id = physics.add_buoyancy(ball_id, water_level, 1000.0)?;
     /// ```
-    pub fn add_buoyancy(&self, target: ObjectId, surface_y: f64, fluid_density: f64) -> Result<ForceId, WorldClosed> {
+    pub fn add_buoyancy(
+        &self,
+        target: ObjectId,
+        surface_y: f64,
+        fluid_density: f64,
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddBuoyancy {
             target,
@@ -536,7 +603,11 @@ impl PhysicsHandle {
     /// // Constant wind pushing objects
     /// let wind_id = physics.add_constant_force(ball_id, (10.0, 0.0, 0.0))?;
     /// ```
-    pub fn add_constant_force(&self, target: ObjectId, force: (f64, f64, f64)) -> Result<ForceId, WorldClosed> {
+    pub fn add_constant_force(
+        &self,
+        target: ObjectId,
+        force: (f64, f64, f64),
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddConstantForce {
             target,
@@ -553,7 +624,13 @@ impl PhysicsHandle {
     /// // Push objects away from hazard zone for 10 seconds
     /// let force_id = physics.add_repulsion(ball_id, hazard_center, 100.0, Some(10.0))?;
     /// ```
-    pub fn add_repulsion(&self, target: ObjectId, point: (f64, f64, f64), strength: f64, duration: Option<f64>) -> Result<ForceId, WorldClosed> {
+    pub fn add_repulsion(
+        &self,
+        target: ObjectId,
+        point: (f64, f64, f64),
+        strength: f64,
+        duration: Option<f64>,
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddRepulsion {
             target,
@@ -573,7 +650,14 @@ impl PhysicsHandle {
     /// // Create tornado effect around Y axis
     /// let vortex_id = physics.add_vortex(ball_id, center, (0.0, 1.0, 0.0), 50.0, None)?;
     /// ```
-    pub fn add_vortex(&self, target: ObjectId, center: (f64, f64, f64), axis: (f64, f64, f64), strength: f64, duration: Option<f64>) -> Result<ForceId, WorldClosed> {
+    pub fn add_vortex(
+        &self,
+        target: ObjectId,
+        center: (f64, f64, f64),
+        axis: (f64, f64, f64),
+        strength: f64,
+        duration: Option<f64>,
+    ) -> Result<ForceId, WorldClosed> {
         let (response_tx, response_rx) = unbounded();
         self.send_command(PhysicsCommand::AddVortex {
             target,
@@ -596,7 +680,12 @@ impl PhysicsHandle {
     /// // Update plank position based on rope particle positions
     /// physics.set_position_kinematic(plank_id, new_pos, dt)?;
     /// ```
-    pub fn set_position_kinematic(&self, id: ObjectId, position: (f64, f64, f64), dt: f64) -> Result<(), WorldClosed> {
+    pub fn set_position_kinematic(
+        &self,
+        id: ObjectId,
+        position: (f64, f64, f64),
+        dt: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::SetPositionKinematic(id, position, dt))
     }
 
@@ -607,7 +696,12 @@ impl PhysicsHandle {
     /// [`Self::set_position_kinematic`] can be moved but never turned, which
     /// leaves a rotating visual and an axis-aligned collider describing
     /// different worlds.
-    pub fn set_orientation_kinematic(&self, id: ObjectId, orientation: (f64, f64, f64), dt: f64) -> Result<(), WorldClosed> {
+    pub fn set_orientation_kinematic(
+        &self,
+        id: ObjectId,
+        orientation: (f64, f64, f64),
+        dt: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::SetOrientationKinematic(id, orientation, dt))
     }
 
@@ -666,7 +760,12 @@ impl PhysicsHandle {
     /// that opens. Collapsing the range around the current angle holds it shut;
     /// widening it lets go.
     #[cfg(feature = "constraints")]
-    pub fn set_hinge_limits(&self, id: ConstraintId, min: f64, max: f64) -> Result<(), WorldClosed> {
+    pub fn set_hinge_limits(
+        &self,
+        id: ConstraintId,
+        min: f64,
+        max: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::SetHingeLimits(id, min, max))
     }
 
@@ -677,7 +776,11 @@ impl PhysicsHandle {
     /// have delivered, so a door reacts to being hit rather than swinging on its
     /// own schedule.
     #[cfg(feature = "constraints")]
-    pub fn apply_hinge_impulse(&self, id: ConstraintId, angular_impulse: f64) -> Result<(), WorldClosed> {
+    pub fn apply_hinge_impulse(
+        &self,
+        id: ConstraintId,
+        angular_impulse: f64,
+    ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::ApplyHingeImpulse(id, angular_impulse))
     }
 
@@ -696,7 +799,9 @@ impl PhysicsHandle {
         particle_index: usize,
     ) -> Result<(), WorldClosed> {
         self.send_command(PhysicsCommand::AttachObjectToConstraint(
-            object, constraint, particle_index,
+            object,
+            constraint,
+            particle_index,
         ))
     }
 

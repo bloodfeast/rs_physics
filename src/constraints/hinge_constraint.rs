@@ -14,10 +14,10 @@
 //! This enables realistic behavior like a trap door swinging open, bouncing at
 //! its limit, and settling naturally.
 
-use crate::models::ObjectIn3D;
-use crate::materials::Material;
-use crate::utils::PhysicsError;
 use super::solver::Constraint3D;
+use crate::materials::Material;
+use crate::models::ObjectIn3D;
+use crate::utils::PhysicsError;
 
 /// A hinge (revolute) constraint between two 3D objects with true angular dynamics.
 ///
@@ -121,7 +121,9 @@ impl Hinge3D {
         // Normalize the axis
         let axis_len = (axis.0 * axis.0 + axis.1 * axis.1 + axis.2 * axis.2).sqrt();
         if axis_len < 1e-10 {
-            return Err(PhysicsError::CalculationError("Hinge axis cannot be zero-length".to_string()));
+            return Err(PhysicsError::CalculationError(
+                "Hinge axis cannot be zero-length".to_string(),
+            ));
         }
         let axis = (axis.0 / axis_len, axis.1 / axis_len, axis.2 / axis_len);
 
@@ -155,7 +157,8 @@ impl Hinge3D {
         );
 
         // Arm length is the distance in the swing plane (perpendicular to axis)
-        let arm_length = (arm_perp.0 * arm_perp.0 + arm_perp.1 * arm_perp.1 + arm_perp.2 * arm_perp.2).sqrt();
+        let arm_length =
+            (arm_perp.0 * arm_perp.0 + arm_perp.1 * arm_perp.1 + arm_perp.2 * arm_perp.2).sqrt();
 
         // If arm_length is near zero, object is on the axis - use small default
         let arm_length = if arm_length < 1e-6 { 0.1 } else { arm_length };
@@ -168,7 +171,11 @@ impl Hinge3D {
         );
 
         // Moment of inertia: I = m × r² (point mass at end of arm)
-        let mass = if object2.mass.is_infinite() { 1.0 } else { object2.mass };
+        let mass = if object2.mass.is_infinite() {
+            1.0
+        } else {
+            object2.mass
+        };
         let moment_of_inertia = mass * arm_length * arm_length;
 
         // Initial angle is 0 by definition (reference_direction is current position)
@@ -191,7 +198,7 @@ impl Hinge3D {
             angular_velocity,
             arm_length,
             moment_of_inertia,
-            restitution: 0.5,       // Default bounce at limits
+            restitution: 0.5, // Default bounce at limits
             // Small friction. 1.2 /s matches the old 2%-per-call default at 60 Hz;
             // the old per-call rule decayed ten times faster at 600 Hz.
             angular_damping: 1.2,
@@ -275,7 +282,10 @@ impl Hinge3D {
     }
 
     /// Returns the current world-space anchor point for object2.
-    #[allow(dead_code, reason = "kept: stale, calculate_error now calls this; dropping it is outside an attribute-only pass")]
+    #[allow(
+        dead_code,
+        reason = "kept: stale, calculate_error now calls this; dropping it is outside an attribute-only pass"
+    )]
     fn anchor_world_2(&self) -> (f64, f64, f64) {
         (
             self.object2.position.x + self.local_anchor2.0,
@@ -424,9 +434,12 @@ impl Hinge3D {
         let anchor = self.anchor_world_1();
 
         // New position = anchor + arm
-        self.object2.position.x = anchor.0 + current_dir.0 * self.arm_length + axis.0 * self.axial_offset;
-        self.object2.position.y = anchor.1 + current_dir.1 * self.arm_length + axis.1 * self.axial_offset;
-        self.object2.position.z = anchor.2 + current_dir.2 * self.arm_length + axis.2 * self.axial_offset;
+        self.object2.position.x =
+            anchor.0 + current_dir.0 * self.arm_length + axis.0 * self.axial_offset;
+        self.object2.position.y =
+            anchor.1 + current_dir.1 * self.arm_length + axis.1 * self.axial_offset;
+        self.object2.position.z =
+            anchor.2 + current_dir.2 * self.arm_length + axis.2 * self.axial_offset;
 
         // === Step 7: Update linear velocity to match angular motion ===
         // Linear velocity = ω × r (angular velocity cross arm)
@@ -517,7 +530,11 @@ mod tests {
     fn make_3d_object(mass: f64, x: f64, y: f64, z: f64) -> ObjectIn3D {
         ObjectIn3D {
             mass,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             position: Axis3D { x, y, z },
             forces: Vec::new(),
             material: None,
@@ -559,7 +576,10 @@ mod tests {
         let hinge = Hinge3D::new(obj1, obj2, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)).unwrap();
 
         let error = hinge.calculate_error();
-        assert!(error < 1e-10, "Error should be near zero when objects aligned at anchor");
+        assert!(
+            error < 1e-10,
+            "Error should be near zero when objects aligned at anchor"
+        );
     }
 
     #[test]
@@ -615,23 +635,25 @@ mod tests {
         // - Object2 offset in +Z direction (arm in Z direction)
         // - Gravity acts in -Y direction
         // - Torque = arm × gravity = Z × (-Y) = rotation around X axis
-        let obj1 = make_3d_object(f64::INFINITY, 0.0, 0.0, 0.0);  // Fixed anchor
-        let obj2_light = make_3d_object(1.0, 0.0, 0.0, 2.0);      // Light door at Z=2
-        let obj2_heavy = make_3d_object(10.0, 0.0, 0.0, 2.0);     // Heavy door at Z=2
+        let obj1 = make_3d_object(f64::INFINITY, 0.0, 0.0, 0.0); // Fixed anchor
+        let obj2_light = make_3d_object(1.0, 0.0, 0.0, 2.0); // Light door at Z=2
+        let obj2_heavy = make_3d_object(10.0, 0.0, 0.0, 2.0); // Heavy door at Z=2
 
         let mut hinge_light = Hinge3D::new(
             obj1.clone(),
             obj2_light,
             (0.0, 0.0, 0.0),
-            (1.0, 0.0, 0.0)  // X axis rotation (like trap door)
-        ).unwrap();
+            (1.0, 0.0, 0.0), // X axis rotation (like trap door)
+        )
+        .unwrap();
 
         let mut hinge_heavy = Hinge3D::new(
             obj1,
             obj2_heavy,
             (0.0, 0.0, 0.0),
-            (1.0, 0.0, 0.0)  // X axis rotation
-        ).unwrap();
+            (1.0, 0.0, 0.0), // X axis rotation
+        )
+        .unwrap();
 
         // Run both for same time with gravity
         let dt = 0.016;

@@ -64,15 +64,15 @@
 
 pub mod acoustics;
 mod context;
-mod particle_sim;
 mod nbody;
 mod nbody_3d;
 #[cfg(feature = "particles")]
 mod particle_pool;
 #[cfg(all(test, feature = "particles"))]
-mod particle_pool_tests;
-#[cfg(all(test, feature = "particles"))]
 mod particle_pool_emit_tests;
+#[cfg(all(test, feature = "particles"))]
+mod particle_pool_tests;
+mod particle_sim;
 
 pub use context::GpuContext;
 pub use nbody::{GpuNBodySimulation, NBodyParticle};
@@ -82,4 +82,4 @@ pub use particle_pool::{
     FieldFormat, GpuParticlePool, GpuPoolConfig, GpuPoolCounts, GpuPoolError, GpuSlot,
     GroundHeights, PoolTimestamps, PoolWrite,
 };
-pub use particle_sim::{GpuParticleSimulation, GpuParticle};
+pub use particle_sim::{GpuParticle, GpuParticleSimulation};

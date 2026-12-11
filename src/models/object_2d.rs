@@ -33,7 +33,7 @@ pub trait To2D<T> {
     fn to_2d(&self) -> T;
 }
 
-impl <T: FromCoordinates<(f64, f64, f64)>>To3D<T> for Axis2D {
+impl<T: FromCoordinates<(f64, f64, f64)>> To3D<T> for Axis2D {
     /// Converts the struct to a 3D representation.
     /// # Returns
     /// A 3D representation of the struct.
@@ -51,7 +51,7 @@ impl <T: FromCoordinates<(f64, f64, f64)>>To3D<T> for Axis2D {
     /// ```
     fn to_3d(&self) -> T
     where
-        T: FromCoordinates<(f64, f64, f64)>
+        T: FromCoordinates<(f64, f64, f64)>,
     {
         T::from_coord((self.x, self.y, 0.0))
     }
@@ -102,7 +102,7 @@ impl ToCoordinates<(f64, f64)> for Velocity2D {
     }
 }
 
-impl <T: FromCoordinates<(f64, f64, f64)>>To3D<T> for Velocity2D {
+impl<T: FromCoordinates<(f64, f64, f64)>> To3D<T> for Velocity2D {
     /// Converts the struct to a 3D representation.
     /// # Returns
     /// A 3D representation of the struct.
@@ -120,7 +120,7 @@ impl <T: FromCoordinates<(f64, f64, f64)>>To3D<T> for Velocity2D {
     /// ```
     fn to_3d(&self) -> T
     where
-        T: FromCoordinates<(f64, f64, f64)>
+        T: FromCoordinates<(f64, f64, f64)>,
     {
         T::from_coord((self.x, self.y, 0.0))
     }
@@ -154,7 +154,7 @@ pub struct Direction2D {
     pub y: f64,
 }
 
-impl <T: FromCoordinates<(f64, f64, f64)>>To3D<T> for Direction2D {
+impl<T: FromCoordinates<(f64, f64, f64)>> To3D<T> for Direction2D {
     /// Converts the struct to a 3D representation.
     /// # Returns
     /// A 3D representation of the struct.
@@ -172,7 +172,7 @@ impl <T: FromCoordinates<(f64, f64, f64)>>To3D<T> for Direction2D {
     /// ```
     fn to_3d(&self) -> T
     where
-        T: FromCoordinates<(f64, f64, f64)>
+        T: FromCoordinates<(f64, f64, f64)>,
     {
         let x = self.x.clamp(-1.0, 1.0);
         let y = self.y.clamp(-1.0, 1.0);
@@ -190,10 +190,7 @@ impl FromCoordinates<(f64, f64)> for Direction2D {
     fn from_coord(position: (f64, f64)) -> Self {
         let x = position.0.clamp(-1.0, 1.0);
         let y = position.1.clamp(-1.0, 1.0);
-        Direction2D {
-            x,
-            y,
-        }
+        Direction2D { x, y }
     }
 }
 
@@ -284,7 +281,10 @@ impl ObjectIn2D {
         Self {
             mass,
             velocity: Velocity2D { x: 0.0, y: 0.0 },
-            position: Axis2D { x: position.0, y: position.1 },
+            position: Axis2D {
+                x: position.0,
+                y: position.1,
+            },
             forces: Vec::new(),
             angular: AngularState2D::default(),
             shape,
@@ -293,11 +293,19 @@ impl ObjectIn2D {
     }
 
     /// Create a new 2D object with the given mass, position, shape, and material
-    pub fn with_material(mass: f64, position: (f64, f64), shape: Shape2DCollider, material: Material) -> Self {
+    pub fn with_material(
+        mass: f64,
+        position: (f64, f64),
+        shape: Shape2DCollider,
+        material: Material,
+    ) -> Self {
         Self {
             mass,
             velocity: Velocity2D { x: 0.0, y: 0.0 },
-            position: Axis2D { x: position.0, y: position.1 },
+            position: Axis2D {
+                x: position.0,
+                y: position.1,
+            },
             forces: Vec::new(),
             angular: AngularState2D::default(),
             shape,
@@ -308,13 +316,17 @@ impl ObjectIn2D {
     /// Get the restitution coefficient for collision response.
     /// Returns the material's restitution if available, otherwise returns a default of 0.8.
     pub fn get_restitution(&self) -> f64 {
-        self.material.as_ref().map_or(0.8, |m| m.restitution_coefficient)
+        self.material
+            .as_ref()
+            .map_or(0.8, |m| m.restitution_coefficient)
     }
 
     /// Get the friction coefficient for collision response.
     /// Returns the material's friction if available, otherwise returns a default of 0.5.
     pub fn get_friction(&self) -> f64 {
-        self.material.as_ref().map_or(0.5, |m| m.friction_coefficient)
+        self.material
+            .as_ref()
+            .map_or(0.5, |m| m.friction_coefficient)
     }
 
     /// Get the moment of inertia for this object based on its shape and mass

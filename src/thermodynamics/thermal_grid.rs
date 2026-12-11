@@ -6,8 +6,8 @@
 //! The heat equation: ∂T/∂t = α * (∂²T/∂x² + ∂²T/∂y²)
 //! where α is thermal diffusivity.
 
-use crate::utils::PhysicsError;
 use super::validation::validate_grid_dimensions_2d;
+use crate::utils::PhysicsError;
 
 // ============================================================================
 // Boundary Conditions
@@ -102,32 +102,32 @@ impl ThermalGrid {
 
         if thermal_diffusivity <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Thermal diffusivity must be positive".to_string()
+                "Thermal diffusivity must be positive".to_string(),
             ));
         }
         if dt <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Time step must be positive".to_string()
+                "Time step must be positive".to_string(),
             ));
         }
         if dx <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Grid spacing must be positive".to_string()
+                "Grid spacing must be positive".to_string(),
             ));
         }
         if initial_temp <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Initial temperature must be positive (in Kelvin)".to_string()
+                "Initial temperature must be positive (in Kelvin)".to_string(),
             ));
         }
 
         // Check CFL stability condition: α * dt / dx² <= 0.25 for 2D
         let stability_factor = thermal_diffusivity * dt / (dx * dx);
         if stability_factor > 0.25 {
-            return Err(PhysicsError::CalculationError(
-                format!("Unstable parameters: α*dt/dx² = {} > 0.25. Reduce dt or increase dx.",
-                        stability_factor)
-            ));
+            return Err(PhysicsError::CalculationError(format!(
+                "Unstable parameters: α*dt/dx² = {} > 0.25. Reduce dt or increase dx.",
+                stability_factor
+            )));
         }
 
         let size = width * height;
@@ -186,10 +186,10 @@ impl ThermalGrid {
     /// Gets the temperature at a cell
     pub fn get_temperature(&self, x: usize, y: usize) -> Result<f64, PhysicsError> {
         if x >= self.width || y >= self.height {
-            return Err(PhysicsError::CalculationError(
-                format!("Coordinates ({}, {}) out of bounds for {}x{} grid",
-                        x, y, self.width, self.height)
-            ));
+            return Err(PhysicsError::CalculationError(format!(
+                "Coordinates ({}, {}) out of bounds for {}x{} grid",
+                x, y, self.width, self.height
+            )));
         }
         Ok(self.temperature[self.index(x, y)])
     }
@@ -197,14 +197,14 @@ impl ThermalGrid {
     /// Sets the temperature at a cell
     pub fn set_temperature(&mut self, x: usize, y: usize, temp: f64) -> Result<(), PhysicsError> {
         if x >= self.width || y >= self.height {
-            return Err(PhysicsError::CalculationError(
-                format!("Coordinates ({}, {}) out of bounds for {}x{} grid",
-                        x, y, self.width, self.height)
-            ));
+            return Err(PhysicsError::CalculationError(format!(
+                "Coordinates ({}, {}) out of bounds for {}x{} grid",
+                x, y, self.width, self.height
+            )));
         }
         if temp <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Temperature must be positive (in Kelvin)".to_string()
+                "Temperature must be positive (in Kelvin)".to_string(),
             ));
         }
         let idx = self.index(x, y);
@@ -223,9 +223,9 @@ impl ThermalGrid {
         if x < 0 {
             return match self.boundary_conditions[0] {
                 ThermalBoundaryCondition::Dirichlet(t) => t,
-                ThermalBoundaryCondition::Neumann(_) |
-                ThermalBoundaryCondition::Convective(_, _) |
-                ThermalBoundaryCondition::Insulated => {
+                ThermalBoundaryCondition::Neumann(_)
+                | ThermalBoundaryCondition::Convective(_, _)
+                | ThermalBoundaryCondition::Insulated => {
                     self.temperature[self.index(0, y as usize)]
                 }
             };
@@ -234,9 +234,9 @@ impl ThermalGrid {
         if x >= self.width as isize {
             return match self.boundary_conditions[1] {
                 ThermalBoundaryCondition::Dirichlet(t) => t,
-                ThermalBoundaryCondition::Neumann(_) |
-                ThermalBoundaryCondition::Convective(_, _) |
-                ThermalBoundaryCondition::Insulated => {
+                ThermalBoundaryCondition::Neumann(_)
+                | ThermalBoundaryCondition::Convective(_, _)
+                | ThermalBoundaryCondition::Insulated => {
                     self.temperature[self.index(self.width - 1, y as usize)]
                 }
             };
@@ -245,9 +245,9 @@ impl ThermalGrid {
         if y < 0 {
             return match self.boundary_conditions[2] {
                 ThermalBoundaryCondition::Dirichlet(t) => t,
-                ThermalBoundaryCondition::Neumann(_) |
-                ThermalBoundaryCondition::Convective(_, _) |
-                ThermalBoundaryCondition::Insulated => {
+                ThermalBoundaryCondition::Neumann(_)
+                | ThermalBoundaryCondition::Convective(_, _)
+                | ThermalBoundaryCondition::Insulated => {
                     self.temperature[self.index(x as usize, 0)]
                 }
             };
@@ -256,9 +256,9 @@ impl ThermalGrid {
         if y >= self.height as isize {
             return match self.boundary_conditions[3] {
                 ThermalBoundaryCondition::Dirichlet(t) => t,
-                ThermalBoundaryCondition::Neumann(_) |
-                ThermalBoundaryCondition::Convective(_, _) |
-                ThermalBoundaryCondition::Insulated => {
+                ThermalBoundaryCondition::Neumann(_)
+                | ThermalBoundaryCondition::Convective(_, _)
+                | ThermalBoundaryCondition::Insulated => {
                     self.temperature[self.index(x as usize, self.height - 1)]
                 }
             };
@@ -292,9 +292,10 @@ impl ThermalGrid {
     /// Adds a heat source at position (x, y) with given power in Watts
     pub fn add_heat_source(&mut self, x: usize, y: usize, power: f64) -> Result<(), PhysicsError> {
         if x >= self.width || y >= self.height {
-            return Err(PhysicsError::CalculationError(
-                format!("Heat source position ({}, {}) out of bounds", x, y)
-            ));
+            return Err(PhysicsError::CalculationError(format!(
+                "Heat source position ({}, {}) out of bounds",
+                x, y
+            )));
         }
         self.heat_sources.push(HeatSource { x, y, power });
         Ok(())
@@ -418,12 +419,18 @@ impl ThermalGrid {
 
     /// Returns the maximum temperature in the grid
     pub fn max_temperature(&self) -> f64 {
-        self.temperature.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
+        self.temperature
+            .iter()
+            .cloned()
+            .fold(f64::NEG_INFINITY, f64::max)
     }
 
     /// Returns the minimum temperature in the grid
     pub fn min_temperature(&self) -> f64 {
-        self.temperature.iter().cloned().fold(f64::INFINITY, f64::min)
+        self.temperature
+            .iter()
+            .cloned()
+            .fold(f64::INFINITY, f64::min)
     }
 
     /// Returns the temperature range (max - min)
@@ -463,12 +470,12 @@ impl ThermalGrid {
     ) -> Result<(), PhysicsError> {
         if x_end > self.width || y_end > self.height {
             return Err(PhysicsError::CalculationError(
-                "Region extends beyond grid boundaries".to_string()
+                "Region extends beyond grid boundaries".to_string(),
             ));
         }
         if temperature <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Temperature must be positive".to_string()
+                "Temperature must be positive".to_string(),
             ));
         }
 

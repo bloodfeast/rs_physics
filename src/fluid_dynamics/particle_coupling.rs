@@ -88,14 +88,14 @@ pub fn sample_velocity_2d(grid: &FluidGrid, x: f64, y: f64) -> (f64, f64) {
 
     // Bilinear interpolation
     let vx = (1.0 - s) * (1.0 - t) * v00.0
-           + s * (1.0 - t) * v10.0
-           + (1.0 - s) * t * v01.0
-           + s * t * v11.0;
+        + s * (1.0 - t) * v10.0
+        + (1.0 - s) * t * v01.0
+        + s * t * v11.0;
 
     let vy = (1.0 - s) * (1.0 - t) * v00.1
-           + s * (1.0 - t) * v10.1
-           + (1.0 - s) * t * v01.1
-           + s * t * v11.1;
+        + s * (1.0 - t) * v10.1
+        + (1.0 - s) * t * v01.1
+        + s * t * v11.1;
 
     (vx, vy)
 }
@@ -129,10 +129,7 @@ pub fn sample_density_2d(grid: &FluidGrid, x: f64, y: f64) -> f64 {
     let d01 = grid.get_density(i0, j1).unwrap_or(0.0);
     let d11 = grid.get_density(i1, j1).unwrap_or(0.0);
 
-    (1.0 - s) * (1.0 - t) * d00
-    + s * (1.0 - t) * d10
-    + (1.0 - s) * t * d01
-    + s * t * d11
+    (1.0 - s) * (1.0 - t) * d00 + s * (1.0 - t) * d10 + (1.0 - s) * t * d01 + s * t * d11
 }
 
 // =============================================================================
@@ -192,9 +189,15 @@ pub fn sample_velocity_3d(grid: &FluidGrid3D, x: f64, y: f64, z: f64) -> (f64, f
     let v111 = grid.get_velocity(i1, j1, k1).unwrap_or((0.0, 0.0, 0.0));
 
     // Trilinear interpolation for each component
-    let vx = trilinear_interp(v000.0, v100.0, v010.0, v110.0, v001.0, v101.0, v011.0, v111.0, s, t, u);
-    let vy = trilinear_interp(v000.1, v100.1, v010.1, v110.1, v001.1, v101.1, v011.1, v111.1, s, t, u);
-    let vz = trilinear_interp(v000.2, v100.2, v010.2, v110.2, v001.2, v101.2, v011.2, v111.2, s, t, u);
+    let vx = trilinear_interp(
+        v000.0, v100.0, v010.0, v110.0, v001.0, v101.0, v011.0, v111.0, s, t, u,
+    );
+    let vy = trilinear_interp(
+        v000.1, v100.1, v010.1, v110.1, v001.1, v101.1, v011.1, v111.1, s, t, u,
+    );
+    let vz = trilinear_interp(
+        v000.2, v100.2, v010.2, v110.2, v001.2, v101.2, v011.2, v111.2, s, t, u,
+    );
 
     (vx, vy, vz)
 }
@@ -234,11 +237,22 @@ pub fn sample_density_3d(grid: &FluidGrid3D, x: f64, y: f64, z: f64) -> f64 {
 
 /// Helper function for trilinear interpolation.
 #[inline]
-#[allow(clippy::too_many_arguments, reason = "scalar inputs to one formula; a struct would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "scalar inputs to one formula; a struct would only be built to be taken apart"
+)]
 fn trilinear_interp(
-    v000: f64, v100: f64, v010: f64, v110: f64,
-    v001: f64, v101: f64, v011: f64, v111: f64,
-    s: f64, t: f64, u: f64
+    v000: f64,
+    v100: f64,
+    v010: f64,
+    v110: f64,
+    v001: f64,
+    v101: f64,
+    v011: f64,
+    v111: f64,
+    s: f64,
+    t: f64,
+    u: f64,
 ) -> f64 {
     let c00 = v000 * (1.0 - s) + v100 * s;
     let c10 = v010 * (1.0 - s) + v110 * s;
@@ -521,7 +535,14 @@ pub struct FluidParticle2D {
 impl FluidParticle2D {
     /// Creates a new 2D particle.
     pub fn new(x: f64, y: f64, radius: f64, mass: f64) -> Self {
-        Self { x, y, vx: 0.0, vy: 0.0, radius, mass }
+        Self {
+            x,
+            y,
+            vx: 0.0,
+            vy: 0.0,
+            radius,
+            mass,
+        }
     }
 
     /// Updates the particle state based on fluid forces.
@@ -535,7 +556,14 @@ impl FluidParticle2D {
     /// * `fluid_viscosity` - Viscosity of the fluid for drag calculation
     /// * `dt` - Time step
     /// * `two_way_coupling` - Whether to apply reaction force to the fluid
-    pub fn update(&mut self, grid: &mut FluidGrid, fluid_density: f64, fluid_viscosity: f64, dt: f64, two_way_coupling: bool) {
+    pub fn update(
+        &mut self,
+        grid: &mut FluidGrid,
+        fluid_density: f64,
+        fluid_viscosity: f64,
+        dt: f64,
+        two_way_coupling: bool,
+    ) {
         // Sample fluid velocity at particle position
         let fluid_vel = sample_velocity_2d(grid, self.x, self.y);
 
@@ -600,13 +628,29 @@ pub struct FluidParticle3D {
 impl FluidParticle3D {
     /// Creates a new 3D particle.
     pub fn new(x: f64, y: f64, z: f64, radius: f64, mass: f64) -> Self {
-        Self { x, y, z, vx: 0.0, vy: 0.0, vz: 0.0, radius, mass }
+        Self {
+            x,
+            y,
+            z,
+            vx: 0.0,
+            vy: 0.0,
+            vz: 0.0,
+            radius,
+            mass,
+        }
     }
 
     /// Updates the particle state based on fluid forces.
     ///
     /// Position is in grid cells and velocity in domain widths per second, not m/s.
-    pub fn update(&mut self, grid: &mut FluidGrid3D, fluid_density: f64, fluid_viscosity: f64, dt: f64, two_way_coupling: bool) {
+    pub fn update(
+        &mut self,
+        grid: &mut FluidGrid3D,
+        fluid_density: f64,
+        fluid_viscosity: f64,
+        dt: f64,
+        two_way_coupling: bool,
+    ) {
         let fluid_vel = sample_velocity_3d(grid, self.x, self.y, self.z);
 
         let drag = calculate_fluid_drag_3d(
@@ -625,8 +669,7 @@ impl FluidParticle3D {
         );
         let rel_speed = (rel_v.0 * rel_v.0 + rel_v.1 * rel_v.1 + rel_v.2 * rel_v.2).sqrt();
         let rate = if rel_speed > 1e-10 {
-            (drag.0 * drag.0 + drag.1 * drag.1 + drag.2 * drag.2).sqrt()
-                / (self.mass * rel_speed)
+            (drag.0 * drag.0 + drag.1 * drag.1 + drag.2 * drag.2).sqrt() / (self.mass * rel_speed)
         } else {
             0.0
         };
@@ -698,13 +741,7 @@ mod tests {
     #[test]
     fn test_drag_force_direction() {
         // Fluid moving right, particle stationary
-        let drag = calculate_fluid_drag_2d(
-            (1.0, 0.0),
-            (0.0, 0.0),
-            0.01,
-            1000.0,
-            0.001,
-        );
+        let drag = calculate_fluid_drag_2d((1.0, 0.0), (0.0, 0.0), 0.01, 1000.0, 0.001);
         // Drag should push particle in direction of fluid flow
         assert!(drag.0 > 0.0);
         assert!(drag.1.abs() < 1e-10);
@@ -712,26 +749,14 @@ mod tests {
 
     #[test]
     fn test_drag_force_zero_relative_velocity() {
-        let drag = calculate_fluid_drag_2d(
-            (1.0, 1.0),
-            (1.0, 1.0),
-            0.01,
-            1000.0,
-            0.001,
-        );
+        let drag = calculate_fluid_drag_2d((1.0, 1.0), (1.0, 1.0), 0.01, 1000.0, 0.001);
         assert!(drag.0.abs() < 1e-10);
         assert!(drag.1.abs() < 1e-10);
     }
 
     #[test]
     fn test_drag_force_3d() {
-        let drag = calculate_fluid_drag_3d(
-            (1.0, 0.0, 0.0),
-            (0.0, 0.0, 0.0),
-            0.01,
-            1000.0,
-            0.001,
-        );
+        let drag = calculate_fluid_drag_3d((1.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.01, 1000.0, 0.001);
         assert!(drag.0 > 0.0);
         assert!(drag.1.abs() < 1e-10);
         assert!(drag.2.abs() < 1e-10);

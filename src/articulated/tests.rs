@@ -13,14 +13,22 @@ fn a_ball_joint_keeps_its_two_anchors_in_one_place() {
     let mut s = Skeleton::new();
     let root = s.add_body(Body::pinned((0.0, 2.0, 0.0)));
     let limb = s.add_body(Body::capsule(5.0, 0.05, 0.4, (0.0, 1.6, 0.0)));
-    assert!(s.add_joint(Joint::free_ball(root, limb, (0.0, 0.0, 0.0), (0.0, 0.2, 0.0))));
+    assert!(s.add_joint(Joint::free_ball(
+        root,
+        limb,
+        (0.0, 0.0, 0.0),
+        (0.0, 0.2, 0.0)
+    )));
 
     for _ in 0..600 {
         s.step(DT, G, 8);
     }
 
     let a = s.position(root);
-    let b = add(s.position(limb), s.orientation(limb).rotate_point((0.0, 0.2, 0.0)));
+    let b = add(
+        s.position(limb),
+        s.orientation(limb).rotate_point((0.0, 0.2, 0.0)),
+    );
     let gap = length(sub(b, a));
     assert!(
         gap < 0.01,
@@ -36,7 +44,15 @@ fn a_pinned_body_does_not_move() {
     let mut s = Skeleton::new();
     let root = s.add_body(Body::pinned((1.0, 2.0, 3.0)));
     let limb = s.add_body(Body::capsule(50.0, 0.1, 0.8, (1.0, 1.2, 3.0)));
-    assert!(s.add_joint(Joint::free_ball(root, limb, (0.0, 0.0, 0.0), (0.0, 0.4, 0.0))), "the fixture could not build its own rig");
+    assert!(
+        s.add_joint(Joint::free_ball(
+            root,
+            limb,
+            (0.0, 0.0, 0.0),
+            (0.0, 0.4, 0.0)
+        )),
+        "the fixture could not build its own rig"
+    );
 
     for _ in 0..300 {
         s.step(DT, G, 8);
@@ -224,7 +240,15 @@ fn no_two_joints_in_a_colour_share_a_body() {
                 0.3,
                 (0.4 + 0.3 * segment as f64, 3.0 - 0.4 * link as f64, 0.0),
             ));
-            assert!(s.add_joint(Joint::free_ball(previous, limb, (0.0, -0.2, 0.0), (0.0, 0.15, 0.0))), "the fixture could not build its own rig");
+            assert!(
+                s.add_joint(Joint::free_ball(
+                    previous,
+                    limb,
+                    (0.0, -0.2, 0.0),
+                    (0.0, 0.15, 0.0)
+                )),
+                "the fixture could not build its own rig"
+            );
             previous = limb;
         }
     }
@@ -273,7 +297,12 @@ fn a_joint_to_nowhere_is_refused() {
     let only = s.add_body(Body::pinned((0.0, 0.0, 0.0)));
     assert!(!s.add_joint(Joint::free_ball(only, 7, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))));
     assert!(
-        !s.add_joint(Joint::free_ball(only, only, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))),
+        !s.add_joint(Joint::free_ball(
+            only,
+            only,
+            (0.0, 0.0, 0.0),
+            (0.0, 0.0, 0.0)
+        )),
         "a body jointed to itself has no solution and a solver should not be asked for one",
     );
     assert!(s.joints().is_empty());
@@ -326,7 +355,10 @@ fn a_body_comes_to_rest_on_another_body() {
         Body::pinned((0.0, lower_r, 0.0)).shaped(lower_r, 0.6),
         0.0,
     ));
-    let upper = s.add_body(lying(Body::capsule(4.0, upper_r, 0.5, (0.0, 1.5, 0.0)), 0.0));
+    let upper = s.add_body(lying(
+        Body::capsule(4.0, upper_r, 0.5, (0.0, 1.5, 0.0)),
+        0.0,
+    ));
 
     for _ in 0..600 {
         s.step(DT, G, 8);
@@ -411,7 +443,12 @@ fn bones_that_share_a_joint_do_not_collide() {
     let mut s = Skeleton::new();
     let upper = s.add_body(Body::pinned((0.0, 2.0, 0.0)).shaped(0.08, 0.4));
     let lower = s.add_body(Body::capsule(4.0, 0.08, 0.4, (0.0, 1.6, 0.0)));
-    assert!(s.add_joint(Joint::free_ball(upper, lower, (0.0, -0.2, 0.0), (0.0, 0.2, 0.0))));
+    assert!(s.add_joint(Joint::free_ball(
+        upper,
+        lower,
+        (0.0, -0.2, 0.0),
+        (0.0, 0.2, 0.0)
+    )));
 
     s.step(DT, G, 8);
 
@@ -441,13 +478,18 @@ fn parallel_capsules_meet_along_a_line_and_crossed_ones_at_a_point() {
     // shapes, and the two ends of the patch the overlap has with `set_contact_patch` on.
     for (patch, expected, why) in [
         (false, 1, "two rigid capsules crossing touch at one point"),
-        (true, 2, "an overlapping crossed pair is held by the two ends of its patch"),
+        (
+            true,
+            2,
+            "an overlapping crossed pair is held by the two ends of its patch",
+        ),
     ] {
         let mut s = Skeleton::new();
         s.set_contact_patch(patch);
         s.add_body(lying(Body::pinned((0.0, 0.0, 0.0)).shaped(0.1, 0.5), 0.0));
         let mut across = Body::capsule(4.0, 0.1, 0.5, (0.0, 0.19, 0.0));
-        across.orientation = Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
+        across.orientation =
+            Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
         s.add_body(across);
         s.step(DT, G, 1);
         assert_eq!(s.contact_count(), expected, "{why}");
@@ -476,7 +518,16 @@ fn a_loaded_pair_keeps_its_contact_when_it_is_solved_exactly_together() {
     let radius = [0.1, 0.1];
     let half_length = [0.5, 0.5];
 
-    let gone = capsule_contact(0, 1, &position, &orientation, &radius, &half_length, false, true);
+    let gone = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        false,
+        true,
+    );
     assert_eq!(
         gone.iter().flatten().count(),
         0,
@@ -484,7 +535,16 @@ fn a_loaded_pair_keeps_its_contact_when_it_is_solved_exactly_together() {
          told otherwise says so",
     );
 
-    let kept = capsule_contact(0, 1, &position, &orientation, &radius, &half_length, true, true);
+    let kept = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        true,
+        true,
+    );
     let kept: Vec<Contact> = kept.iter().flatten().copied().collect();
     assert_eq!(
         kept.len(),
@@ -530,13 +590,31 @@ fn a_patch_with_one_end_loaded_is_not_given_a_second() {
     let radius = [0.1, 0.1];
     let half_length = [0.5, 0.5];
 
-    let plain = capsule_contact(0, 1, &position, &orientation, &radius, &half_length, false, true);
+    let plain = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        false,
+        true,
+    );
     assert_eq!(
         plain.iter().flatten().count(),
         1,
         "one end of the overlap is loaded and the other is clear",
     );
-    let revived = capsule_contact(0, 1, &position, &orientation, &radius, &half_length, true, true);
+    let revived = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        true,
+        true,
+    );
     assert_eq!(
         revived.iter().flatten().count(),
         1,
@@ -565,29 +643,59 @@ fn a_crossed_pair_is_held_by_the_two_ends_of_its_patch() {
         (surface_a, dot(sub(surface_a, surface_b), c.normal))
     };
 
-    let point: Vec<Contact> =
-        capsule_contact(0, 1, &position, &orientation, &radius, &half_length, false, false)
-            .iter()
-            .flatten()
-            .copied()
-            .collect();
-    assert_eq!(point.len(), 1, "with the patch off a crossed pair touches at one point");
+    let point: Vec<Contact> = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        false,
+        false,
+    )
+    .iter()
+    .flatten()
+    .copied()
+    .collect();
+    assert_eq!(
+        point.len(),
+        1,
+        "with the patch off a crossed pair touches at one point"
+    );
     let (centre, centre_depth) = world(&point[0]);
-    assert!((centre_depth - d).abs() < 1e-12, "the point is at depth {centre_depth:e}, not {d:e}");
+    assert!(
+        (centre_depth - d).abs() < 1e-12,
+        "the point is at depth {centre_depth:e}, not {d:e}"
+    );
     assert_eq!(point[0].span, (0.0, 0.0, 0.0));
 
-    let ends: Vec<Contact> =
-        capsule_contact(0, 1, &position, &orientation, &radius, &half_length, false, true)
-            .iter()
-            .flatten()
-            .copied()
-            .collect();
-    assert_eq!(ends.len(), 2, "with the patch on a crossed pair is held at two points");
+    let ends: Vec<Contact> = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        false,
+        true,
+    )
+    .iter()
+    .flatten()
+    .copied()
+    .collect();
+    assert_eq!(
+        ends.len(),
+        2,
+        "with the patch on a crossed pair is held at two points"
+    );
     let rho = (2.0 * d * ra * rb / (ra + rb)).sqrt();
     let (one, depth_one) = world(&ends[0]);
     let (two, depth_two) = world(&ends[1]);
     for depth in [depth_one, depth_two] {
-        assert!((depth - d).abs() < 1e-12, "an end is at depth {depth:e}, not the closest point's {d:e}");
+        assert!(
+            (depth - d).abs() < 1e-12,
+            "an end is at depth {depth:e}, not the closest point's {d:e}"
+        );
     }
     let apart = sub(two, one);
     assert!(
@@ -597,8 +705,14 @@ fn a_crossed_pair_is_held_by_the_two_ends_of_its_patch() {
         2.0 * rho,
     );
     let middle = scale(add(one, two), 0.5);
-    assert!(length(sub(middle, centre)) < 1e-12, "the patch is centred on the closest point");
-    assert!(dot(apart, point[0].normal).abs() < 1e-12, "the patch lies in the tangent plane");
+    assert!(
+        length(sub(middle, centre)) < 1e-12,
+        "the patch is centred on the closest point"
+    );
+    assert!(
+        dot(apart, point[0].normal).abs() < 1e-12,
+        "the patch lies in the tangent plane"
+    );
     assert!(
         (dot(apart, (1.0, 0.0, 0.0)).abs() - 2.0 * rho).abs() < 1e-12,
         "the ends lie along the thinner body, the patch's long axis; they are {apart:?} apart",
@@ -611,8 +725,21 @@ fn a_crossed_pair_is_held_by_the_two_ends_of_its_patch() {
     // The same pair a hundredth of a millimetre clear but remembered: no overlap, no patch.
     let mut clear = position;
     clear[1].1 = ra + rb + 1e-5;
-    let kept = capsule_contact(0, 1, &clear, &orientation, &radius, &half_length, true, true);
-    assert_eq!(kept.iter().flatten().count(), 1, "a revived pair has no overlap to make a patch of");
+    let kept = capsule_contact(
+        0,
+        1,
+        &clear,
+        &orientation,
+        &radius,
+        &half_length,
+        true,
+        true,
+    );
+    assert_eq!(
+        kept.iter().flatten().count(),
+        1,
+        "a revived pair has no overlap to make a patch of"
+    );
 }
 
 /// **And the parallel case is the line patch it always was, switch or no switch.**
@@ -625,9 +752,31 @@ fn the_patch_switch_leaves_a_parallel_pair_alone() {
     ];
     let radius = [0.1, 0.1];
     let half_length = [0.5, 0.5];
-    let off = capsule_contact(0, 1, &position, &orientation, &radius, &half_length, false, false);
-    let on = capsule_contact(0, 1, &position, &orientation, &radius, &half_length, false, true);
-    assert_eq!(off.iter().flatten().count(), 2, "a parallel pair has its two line ends");
+    let off = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        false,
+        false,
+    );
+    let on = capsule_contact(
+        0,
+        1,
+        &position,
+        &orientation,
+        &radius,
+        &half_length,
+        false,
+        true,
+    );
+    assert_eq!(
+        off.iter().flatten().count(),
+        2,
+        "a parallel pair has its two line ends"
+    );
     for (x, y) in off.iter().zip(on.iter()) {
         let (x, y) = (x.expect("both ends"), y.expect("both ends"));
         assert_eq!(
@@ -818,8 +967,7 @@ fn the_grid_finds_every_pair_the_quadratic_search_would() {
             }
             // The same near-enough test the grid applies once a pair is in hand.
             let apart = sub(s.position[a], s.position[b]);
-            let allowed =
-                s.radius[a] + s.half_length[a] + s.radius[b] + s.half_length[b];
+            let allowed = s.radius[a] + s.half_length[a] + s.radius[b] + s.half_length[b];
             if dot(apart, apart) > allowed * allowed {
                 continue;
             }
@@ -834,7 +982,8 @@ fn the_grid_finds_every_pair_the_quadratic_search_would() {
         expected.len(),
     );
     assert_eq!(
-        got, expected,
+        got,
+        expected,
         "the grid produced {} pairs where testing every one gives {}",
         got.len(),
         expected.len(),
@@ -852,8 +1001,9 @@ fn an_outlier_leaves_the_grid_and_a_graded_set_keeps_it() {
     // `reach` is radius plus half-length, so a body of radius `r` and no length has
     // reach `r`, which is all these cases are about.
     fn held_out(reaches: &[f64]) -> Vec<u32> {
-        let position: Vec<(f64, f64, f64)> =
-            (0..reaches.len()).map(|i| (i as f64 * 0.01, 0.0, 0.0)).collect();
+        let position: Vec<(f64, f64, f64)> = (0..reaches.len())
+            .map(|i| (i as f64 * 0.01, 0.0, 0.0))
+            .collect();
         let half_length = vec![0.0; reaches.len()];
         let mut grid = super::broadphase::Grid::default();
         grid.rebuild(&position, reaches, &half_length);
@@ -1023,7 +1173,8 @@ fn the_same_crowd_twice_lands_on_the_same_bits() {
         .filter(|(a, b)| a != b)
         .count();
     assert_eq!(
-        differing, 0,
+        differing,
+        0,
         "{differing} of {} doubles came out different on the second run of an identical \
          simulation; the solve is depending on the order the thread pool chose",
         first.len(),
@@ -1066,10 +1217,22 @@ fn folded(into: &mut Skeleton, x: f64) {
     let root = into.add_body(Body::capsule(8.0, 0.1, 0.16, (x, 0.5, 0.0)));
     for (dx, dz) in [(1.0, 0.0), (0.0, 1.0)] {
         let mut arm = Body::capsule(4.0, 0.06, 0.25, (x + dx * 0.205, 0.5, dz * 0.205));
-        arm.orientation = Quaternion::from_axis_angle((0.0, 1.0, 0.0), -dz * std::f64::consts::FRAC_PI_2)
-            .multiply(&Quaternion::from_axis_angle((0.0, 0.0, 1.0), -std::f64::consts::FRAC_PI_2));
+        arm.orientation =
+            Quaternion::from_axis_angle((0.0, 1.0, 0.0), -dz * std::f64::consts::FRAC_PI_2)
+                .multiply(&Quaternion::from_axis_angle(
+                    (0.0, 0.0, 1.0),
+                    -std::f64::consts::FRAC_PI_2,
+                ));
         let arm = into.add_body(arm);
-        assert!(into.add_joint(Joint::free_ball(root, arm, (dx * 0.08, 0.0, dz * 0.08), (0.0, 0.125, 0.0))), "the fixture could not build its own rig");
+        assert!(
+            into.add_joint(Joint::free_ball(
+                root,
+                arm,
+                (dx * 0.08, 0.0, dz * 0.08),
+                (0.0, 0.125, 0.0)
+            )),
+            "the fixture could not build its own rig"
+        );
     }
 }
 
@@ -1360,7 +1523,12 @@ fn a_limb_hanging_from_an_anchor_goes_to_sleep() {
             (0.0, 2.0 - 0.125 - 0.25 * i as f64, 0.0),
         ));
         assert!(
-            s.add_joint(Joint::free_ball(previous, body, anchor_a, (0.0, 0.125, 0.0))),
+            s.add_joint(Joint::free_ball(
+                previous,
+                body,
+                anchor_a,
+                (0.0, 0.125, 0.0)
+            )),
             "the fixture could not build its own rig",
         );
         anchor_a = (0.0, -0.125, 0.0);
@@ -1611,7 +1779,15 @@ fn rig(into: &mut Skeleton, x: f64) {
                 0.3,
                 (x + side * 0.1, 1.7 - 0.35 * i as f64, 0.0),
             ));
-            assert!(into.add_joint(Joint::free_ball(previous, body, (0.0, -0.15, 0.0), (0.0, 0.15, 0.0))), "the fixture could not build its own rig");
+            assert!(
+                into.add_joint(Joint::free_ball(
+                    previous,
+                    body,
+                    (0.0, -0.15, 0.0),
+                    (0.0, 0.15, 0.0)
+                )),
+                "the fixture could not build its own rig"
+            );
             previous = body;
         }
     }
@@ -1625,12 +1801,19 @@ fn chain(links: usize) -> Skeleton {
     for i in 0..links {
         let y = 3.0 - 0.4 * (i as f64 + 1.0);
         let link = s.add_body(Body::capsule(3.0, 0.05, 0.35, (0.0, y, 0.0)));
-        assert!(s.add_joint(Joint::free_ball(
-    previous,
-    link,
-    if i == 0 { (0.0, 0.0, 0.0) } else { (0.0, -0.2, 0.0) },
-    (0.0, 0.2, 0.0),
-)), "the fixture could not build its own rig");
+        assert!(
+            s.add_joint(Joint::free_ball(
+                previous,
+                link,
+                if i == 0 {
+                    (0.0, 0.0, 0.0)
+                } else {
+                    (0.0, -0.2, 0.0)
+                },
+                (0.0, 0.2, 0.0),
+            )),
+            "the fixture could not build its own rig"
+        );
         previous = link;
     }
     s
@@ -1899,7 +2082,6 @@ fn a_joint_carries_a_disturbance_into_a_sleeping_body() {
     }
 }
 
-
 // -- what a body is carrying ------------------------------------------------------
 
 /// **The load accessor is calibrated, and this is the calibration.** A capsule lying on
@@ -1929,7 +2111,12 @@ fn a_body_resting_on_the_ground_reads_its_own_weight() {
         floor(&mut s, 0.0);
         s.set_sleeping(false);
         let body = s.add_body(lying(
-            Body::capsule(MASS, 0.1, 0.5, (0.0, 0.11 * (1.0 + draw as f64 * 1e-12), 0.0)),
+            Body::capsule(
+                MASS,
+                0.1,
+                0.5,
+                (0.0, 0.11 * (1.0 + draw as f64 * 1e-12), 0.0),
+            ),
             0.0,
         ));
         assert_eq!(
@@ -2319,7 +2506,11 @@ fn a_retired_body_never_wakes_and_never_appears_in_a_colour() {
     s.set_angular_velocity(1, (9.0, 9.0, 9.0));
     s.wake(1);
     s.wake_all();
-    assert_eq!(s.body(1), was, "a retired body was written back into the solve");
+    assert_eq!(
+        s.body(1),
+        was,
+        "a retired body was written back into the solve"
+    );
     assert!(!s.is_awake(1), "a retired body was woken by hand");
     assert!(
         !s.add_joint(Joint::free_ball(0, 1, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))),
@@ -2328,10 +2519,7 @@ fn a_retired_body_never_wakes_and_never_appears_in_a_colour() {
 
     for step in 0..900 {
         if step % 150 == 0 {
-            s.add_body(lying(
-                Body::capsule(4.0, 0.1, 0.5, (0.0, 1.4, 0.0)),
-                0.0,
-            ));
+            s.add_body(lying(Body::capsule(4.0, 0.1, 0.5, (0.0, 1.4, 0.0)), 0.0));
         }
         s.step(DT, G, 8);
 
@@ -2382,7 +2570,10 @@ fn retiring_a_body_wakes_what_was_resting_on_it() {
             break;
         }
     }
-    assert!(slept.is_some(), "the stack never settled, so there is nothing to wake");
+    assert!(
+        slept.is_some(),
+        "the stack never settled, so there is nothing to wake"
+    );
     let was = [s.position(1).1, s.position(2).1];
 
     assert!(s.retire(0), "the bottom of the stack refused to be retired");
@@ -2423,7 +2614,15 @@ fn limb(links: usize) -> Skeleton {
             0.3,
             (0.0, 3.7 - 0.35 * i as f64, 0.0),
         ));
-        assert!(s.add_joint(Joint::free_ball(previous, body, (0.0, -0.175, 0.0), (0.0, 0.175, 0.0))), "the fixture could not build its own rig");
+        assert!(
+            s.add_joint(Joint::free_ball(
+                previous,
+                body,
+                (0.0, -0.175, 0.0),
+                (0.0, 0.175, 0.0)
+            )),
+            "the fixture could not build its own rig"
+        );
         previous = body;
     }
     s
@@ -2459,12 +2658,7 @@ fn colouring_after_a_retirement_matches_colouring_what_is_left() {
     for i in 0..6 {
         let a = 14 + i * 3;
         let b = 15 + i * 3;
-        assert!(s.add_joint(Joint::free_ball(
-            a,
-            b,
-            (0.0, -0.15, 0.0),
-            (0.0, 0.15, 0.0)
-        )));
+        assert!(s.add_joint(Joint::free_ball(a, b, (0.0, -0.15, 0.0), (0.0, 0.15, 0.0))));
     }
 
     let mut taken: Vec<Vec<usize>> = vec![Vec::new(); s.len()];
@@ -2517,7 +2711,10 @@ fn a_hinge_reads_the_same_angle_whichever_way_the_world_faces() {
         ("rolled", Quaternion::from_axis_angle((0.0, 1.0, 0.0), 1.1)),
         ("pitched", Quaternion::from_axis_angle((1.0, 0.0, 0.0), 1.4)),
         ("yawed", Quaternion::from_axis_angle((0.0, 0.0, 1.0), 2.3)),
-        ("tumbled", Quaternion::from_axis_angle((0.3, -0.7, 0.5), 2.9)),
+        (
+            "tumbled",
+            Quaternion::from_axis_angle((0.3, -0.7, 0.5), 2.9),
+        ),
     ] {
         let a = frame.normalized();
         let axis = normalized(rotate(a, axis_a)).expect("a world axis");
@@ -2682,10 +2879,7 @@ fn a_step_of_no_time_or_of_nonsense_does_nothing() {
                 "a step of dt = {dt} left body {i} at {now:?}; the skeleton is poisoned \
                  and there is no way back from it",
             );
-            assert_eq!(
-                now, was,
-                "a step of dt = {dt} moved body {i}",
-            );
+            assert_eq!(now, was, "a step of dt = {dt} moved body {i}",);
         }
     }
 }
@@ -2714,7 +2908,10 @@ fn swung(cone: Option<f64>, speed: f64) -> (f64, f64) {
         ),
         None => Joint::free_ball(anchor, limb, (0.0, 0.0, 0.0), (0.0, 0.4, 0.0)),
     };
-    assert!(s.add_joint(joint), "the fixture could not build its own joint");
+    assert!(
+        s.add_joint(joint),
+        "the fixture could not build its own joint"
+    );
     s.set_velocity(limb, (speed, 0.0, 0.0));
 
     let angle = |s: &Skeleton| {
@@ -2747,7 +2944,13 @@ fn swung(cone: Option<f64>, speed: f64) -> (f64, f64) {
 fn a_ball_joint_keeps_its_limb_inside_its_cone() {
     // Each cone with a throw that clears it: the swing is a pendulum, so reaching further
     // costs more than linearly and one speed cannot test both ends of this range.
-    for (cone, speed) in [(0.3f64, 2.5f64), (0.6, 3.0), (1.0, 3.5), (1.4, 4.0), (2.0, 6.0)] {
+    for (cone, speed) in [
+        (0.3f64, 2.5f64),
+        (0.6, 3.0),
+        (1.0, 3.5),
+        (1.4, 4.0),
+        (2.0, 6.0),
+    ] {
         // Thrown hard enough that an unlimited joint would go well past the cone.
         let (free_worst, _) = swung(None, speed);
         assert!(
@@ -2816,7 +3019,12 @@ fn a_cone_with_no_axis_is_refused() {
         "a cone with no axis was accepted; it would enforce nothing and say nothing",
     );
     assert!(
-        s.add_joint(Joint::free_ball(anchor, limb, (0.0, 0.0, 0.0), (0.0, 0.4, 0.0))),
+        s.add_joint(Joint::free_ball(
+            anchor,
+            limb,
+            (0.0, 0.0, 0.0),
+            (0.0, 0.4, 0.0)
+        )),
         "a ball joint with no cone was refused over axes it never reads",
     );
 }
@@ -2889,7 +3097,6 @@ fn a_prism_of_too_few_flats_is_a_capsule() {
         );
     }
 }
-
 
 /// **A resting pair of prisms keeps the direction it is being pushed apart along.**
 ///
@@ -2971,11 +3178,20 @@ fn shaped_rig(into: &mut Skeleton, x: f64, y: f64, z: f64, facets: u32) {
     let mut up = pelvis;
     for i in 0..4 {
         let link = into.add_body(make(6.0, 0.08, 0.2, (x, y + 0.2 + 0.2 * i as f64, z)));
-        assert!(into.add_joint(Joint::free_ball(up, link, (0.0, 0.1, 0.0), (0.0, -0.1, 0.0))));
+        assert!(into.add_joint(Joint::free_ball(
+            up,
+            link,
+            (0.0, 0.1, 0.0),
+            (0.0, -0.1, 0.0)
+        )));
         up = link;
     }
     for limb in 0..4 {
-        let (root, side) = if limb < 2 { (base + 3, 1.0) } else { (pelvis, -1.0) };
+        let (root, side) = if limb < 2 {
+            (base + 3, 1.0)
+        } else {
+            (pelvis, -1.0)
+        };
         let side_z = if limb % 2 == 0 { 0.15 } else { -0.15 };
         let mut previous = root;
         for segment in 0..3 {
@@ -3007,11 +3223,14 @@ fn shaped_rig(into: &mut Skeleton, x: f64, y: f64, z: f64, facets: u32) {
         let n = i as f64;
         into.set_angular_velocity(
             i,
-            (3.0 * (n * 0.7).sin(), 3.0 * (n * 1.1).cos(), 3.0 * (n * 0.3).sin()),
+            (
+                3.0 * (n * 0.7).sin(),
+                3.0 * (n * 1.1).cos(),
+                3.0 * (n * 0.3).sin(),
+            ),
         );
     }
 }
-
 
 // -- what a joint takes out of the motion through it -------------------------------
 
@@ -3064,9 +3283,7 @@ fn a_damped_joint_only_ever_takes_energy_out() {
             let out = damp_joint(joint, &first, &second, wa, wb, zeta, length(G), DT);
             // `turn_by` writes the delta as `1 + dw/2`, so the change in spin is twice the
             // vector part.
-            let change = |c: &Correction| {
-                scale((c.rotation.x, c.rotation.y, c.rotation.z), 2.0)
-            };
+            let change = |c: &Correction| scale((c.rotation.x, c.rotation.y, c.rotation.z), 2.0);
             let after_a = add(wa, change(&out[0]));
             let after_b = add(wb, change(&out[1]));
             let before = length(sub(wb, wa));
@@ -3152,7 +3369,10 @@ fn a_body_given_a_mass_falls() {
         s.step(DT, G, 8);
     }
     s.set_body(body, Body::capsule(1.0, 0.1, 0.4, (0.0, 10.0, 0.0)));
-    assert!(s.is_awake(body), "a body given a mass was not woken with it");
+    assert!(
+        s.is_awake(body),
+        "a body given a mass was not woken with it"
+    );
     for _ in 0..120 {
         s.step(DT, G, 8);
     }
@@ -3167,7 +3387,12 @@ fn a_body_given_a_mass_falls() {
     let root = s.add_body(Body::pinned((0.0, 2.0, 0.0)));
     let limb = s.add_body(Body::capsule(3.0, 0.05, 0.3, (0.0, 1.8, 0.0)));
     assert!(
-        s.add_joint(Joint::free_ball(root, limb, (0.0, -0.1, 0.0), (0.0, 0.15, 0.0))),
+        s.add_joint(Joint::free_ball(
+            root,
+            limb,
+            (0.0, -0.1, 0.0),
+            (0.0, 0.15, 0.0)
+        )),
         "the fixture could not build its own rig",
     );
     for _ in 0..600 {
@@ -3177,7 +3402,10 @@ fn a_body_given_a_mass_falls() {
         }
     }
     s.set_body(root, Body::capsule(8.0, 0.1, 0.16, (0.0, 2.0, 0.0)));
-    assert!(s.is_awake(root), "the root was not woken with the mass it was given");
+    assert!(
+        s.is_awake(root),
+        "the root was not woken with the mass it was given"
+    );
     assert!(s.is_awake(limb), "the joint walk did not reach the limb");
     for _ in 0..120 {
         s.step(DT, G, 8);
@@ -3366,8 +3594,15 @@ fn a_field_that_changes_underneath_a_body_is_read_changed() {
         }
     }
     let settled = s.position(body).1;
-    assert!((settled - 0.1).abs() < 0.02, "the body never settled: {settled:.4}");
-    assert_eq!(s.awake_count(), 0, "the fixture needs a sleeping body to be about anything");
+    assert!(
+        (settled - 0.1).abs() < 0.02,
+        "the body never settled: {settled:.4}"
+    );
+    assert_eq!(
+        s.awake_count(),
+        0,
+        "the fixture needs a sleeping body to be about anything"
+    );
 
     // The ground drops a metre out from under it, and nobody tells the skeleton.
     for h in heights.iter_mut() {
@@ -3406,15 +3641,36 @@ fn a_field_that_changes_underneath_a_body_is_read_changed() {
 #[test]
 fn a_field_refuses_a_grid_it_cannot_describe() {
     let good = vec![0.0; 9];
-    assert!(Field::new(&good, 3, 3, 1.0, (0.0, 0.0)).is_some(), "a valid grid was refused");
-    assert!(Field::new(&good, 1, 9, 1.0, (0.0, 0.0)).is_none(), "a grid one vertex wide");
-    assert!(Field::new(&good, 3, 3, 0.0, (0.0, 0.0)).is_none(), "a spacing of no metres");
-    assert!(Field::new(&good, 3, 3, f64::NAN, (0.0, 0.0)).is_none(), "a spacing of nonsense");
-    assert!(Field::new(&good, 4, 3, 1.0, (0.0, 0.0)).is_none(), "a length that is not the shape");
-    assert!(Field::new(&good, 3, 3, 1.0, (f64::INFINITY, 0.0)).is_none(), "an origin at infinity");
+    assert!(
+        Field::new(&good, 3, 3, 1.0, (0.0, 0.0)).is_some(),
+        "a valid grid was refused"
+    );
+    assert!(
+        Field::new(&good, 1, 9, 1.0, (0.0, 0.0)).is_none(),
+        "a grid one vertex wide"
+    );
+    assert!(
+        Field::new(&good, 3, 3, 0.0, (0.0, 0.0)).is_none(),
+        "a spacing of no metres"
+    );
+    assert!(
+        Field::new(&good, 3, 3, f64::NAN, (0.0, 0.0)).is_none(),
+        "a spacing of nonsense"
+    );
+    assert!(
+        Field::new(&good, 4, 3, 1.0, (0.0, 0.0)).is_none(),
+        "a length that is not the shape"
+    );
+    assert!(
+        Field::new(&good, 3, 3, 1.0, (f64::INFINITY, 0.0)).is_none(),
+        "an origin at infinity"
+    );
     let mut bad = good.clone();
     bad[4] = f64::NAN;
-    assert!(Field::new(&bad, 3, 3, 1.0, (0.0, 0.0)).is_none(), "a grid with a NaN in it");
+    assert!(
+        Field::new(&bad, 3, 3, 1.0, (0.0, 0.0)).is_none(),
+        "a grid with a NaN in it"
+    );
 }
 
 /// Off the edge the border extends rather than ending, so a body that leaves the field
@@ -3425,8 +3681,14 @@ fn a_field_extends_its_border_outwards() {
     let (heights, columns, rows, cell, origin) = terrace(|x| (x + 1.0).clamp(0.0, 2.0));
     let field = Field::new(&heights, columns, rows, cell, origin).expect("a valid grid");
     // The grid's own corners, and then a long way past each of them.
-    assert!((field.height_at(-10.0, 0.0) - 0.0).abs() < 1e-12, "the low corner moved");
-    assert!((field.height_at(10.0, 0.0) - 2.0).abs() < 1e-12, "the high corner moved");
+    assert!(
+        (field.height_at(-10.0, 0.0) - 0.0).abs() < 1e-12,
+        "the low corner moved"
+    );
+    assert!(
+        (field.height_at(10.0, 0.0) - 2.0).abs() < 1e-12,
+        "the high corner moved"
+    );
     assert!(
         (field.height_at(-1e6, 0.0) - 0.0).abs() < 1e-12,
         "off the low edge the ground should stay at the height of the edge",
@@ -3448,9 +3710,16 @@ fn a_forced_sleep_stops_a_body_in_mid_air() {
         s.step(DT, G, 8);
     }
     let falling = s.velocity(body).1;
-    assert!(falling < -1.0, "the fixture is not falling: {falling:.4} m/s");
+    assert!(
+        falling < -1.0,
+        "the fixture is not falling: {falling:.4} m/s"
+    );
 
-    assert_eq!(s.sleep(&[body]), 1, "one body was asked for and should have gone down");
+    assert_eq!(
+        s.sleep(&[body]),
+        1,
+        "one body was asked for and should have gone down"
+    );
     let caught = s.position(body);
     assert_eq!(s.awake_count(), 0, "the body is still being solved");
     assert_eq!(
@@ -3481,13 +3750,24 @@ fn a_forced_sleep_takes_the_whole_joint_component() {
         s.step(DT, G, 8);
     }
     s.wake_all();
-    assert_eq!(s.awake_count(), 3, "the fixture should have three live links");
+    assert_eq!(
+        s.awake_count(),
+        3,
+        "the fixture should have three live links"
+    );
 
     // The middle link only. The root is pinned and was never awake; the other two are
     // reachable only through joints.
     let taken = s.sleep(&[2]);
-    assert_eq!(taken, 3, "sleeping one link of a chain took {taken} bodies, not the chain");
-    assert_eq!(s.awake_count(), 0, "a joint is left straddling the awake set");
+    assert_eq!(
+        taken, 3,
+        "sleeping one link of a chain took {taken} bodies, not the chain"
+    );
+    assert_eq!(
+        s.awake_count(),
+        0,
+        "a joint is left straddling the awake set"
+    );
     s.check_no_joint_straddles_the_awake_set();
 }
 
@@ -3503,7 +3783,10 @@ fn a_forced_group_wakes_as_one_when_a_member_retires() {
     assert_eq!(s.sleep(&[0, 1, 2]), 3, "the whole stack was asked for");
     assert_eq!(s.awake_count(), 0, "the stack is still being solved");
 
-    assert!(s.retire(0), "the fixture could not retire its own bottom body");
+    assert!(
+        s.retire(0),
+        "the fixture could not retire its own bottom body"
+    );
     assert_eq!(
         s.awake_count(),
         2,
@@ -3523,7 +3806,11 @@ fn a_forced_sleep_still_wakes_when_something_arrives() {
     // Woken first: a body that settled on its own is already asleep, and this test is about
     // what wakes one that was put down by hand.
     s.wake_all();
-    assert_eq!(s.sleep(&[0]), 1, "the fixture could not put its own body down");
+    assert_eq!(
+        s.sleep(&[0]),
+        1,
+        "the fixture could not put its own body down"
+    );
 
     // Something dropped onto it from a height it cannot be asleep through.
     let falling = s.add_body(lying(Body::capsule(4.0, 0.1, 0.5, (0.0, 1.2, 0.0)), 0.0));
@@ -3561,7 +3848,10 @@ fn a_forced_sleep_leaves_an_island_it_finds_alone() {
     );
     // And the island they settled into is still whole, which is what the count above is
     // really asserting: retiring the bottom still wakes the two it was holding up.
-    assert!(s.retire(0), "the fixture could not retire its own bottom body");
+    assert!(
+        s.retire(0),
+        "the fixture could not retire its own bottom body"
+    );
     assert_eq!(
         s.awake_count(),
         2,
@@ -3611,17 +3901,40 @@ fn probe_joints_between(a: usize, b: usize) -> usize {
 
 /// The seventeen-bone rig of `tests/articulated_laws.rs`, turned about its pelvis and set
 /// down over `at` with its lowest surface `clearance` above the plane.
-fn probe_rig(into: &mut Skeleton, untangled: bool, at: (f64, f64), turn: Quaternion, clearance: f64) {
+fn probe_rig(
+    into: &mut Skeleton,
+    untangled: bool,
+    at: (f64, f64),
+    turn: Quaternion,
+    clearance: f64,
+) {
     let base = into.len();
     let pelvis = into.add_body(Body::capsule(8.0, 0.1, 0.16, (0.0, 0.0, 0.0)));
     let mut up = pelvis;
     for i in 0..4 {
-        let link = into.add_body(Body::capsule(6.0, 0.08, 0.2, (0.0, 0.2 + 0.2 * i as f64, 0.0)));
-        assert!(into.add_joint(Joint::free_ball(up, link, (0.0, 0.1, 0.0), (0.0, -0.1, 0.0))), "the fixture could not build its own rig");
+        let link = into.add_body(Body::capsule(
+            6.0,
+            0.08,
+            0.2,
+            (0.0, 0.2 + 0.2 * i as f64, 0.0),
+        ));
+        assert!(
+            into.add_joint(Joint::free_ball(
+                up,
+                link,
+                (0.0, 0.1, 0.0),
+                (0.0, -0.1, 0.0)
+            )),
+            "the fixture could not build its own rig"
+        );
         up = link;
     }
     for limb in 0..4 {
-        let (root, side) = if limb < 2 { (base + 3, 1.0) } else { (pelvis, -1.0) };
+        let (root, side) = if limb < 2 {
+            (base + 3, 1.0)
+        } else {
+            (pelvis, -1.0)
+        };
         let side_z = if limb % 2 == 0 { 0.15 } else { -0.15 };
         let mut previous = root;
         for segment in 0..3 {
@@ -3632,7 +3945,8 @@ fn probe_rig(into: &mut Skeleton, untangled: bool, at: (f64, f64), turn: Quatern
             let mut limb_body = Body::capsule(4.0, 0.06, 0.25, (0.0, side * along, side_z));
             if untangled && limb < 2 {
                 limb_body.position.1 = 0.725 + along;
-                limb_body.orientation = Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::PI);
+                limb_body.orientation =
+                    Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::PI);
             } else if untangled {
                 limb_body.position.1 = -0.125 - along;
             }
@@ -3651,7 +3965,10 @@ fn probe_rig(into: &mut Skeleton, untangled: bool, at: (f64, f64), turn: Quatern
                     max: 2.2,
                 }
             };
-            assert!(into.add_joint(joint), "the fixture could not build its own rig");
+            assert!(
+                into.add_joint(joint),
+                "the fixture could not build its own rig"
+            );
             previous = body;
         }
     }
@@ -3747,7 +4064,10 @@ impl ProbeTally {
     }
 
     fn print(&self, name: &str) {
-        println!("{name}: {} of {} worlds awake at the end; per awake world-step of the tail:", self.worlds_awake, self.worlds);
+        println!(
+            "{name}: {} of {} worlds awake at the end; per awake world-step of the tail:",
+            self.worlds_awake, self.worlds
+        );
         let steps = self.steps.max(1) as f64;
         println!("  kind                        a step  loaded  revived  1-point  depth mm (mean/max)  force N  driven/normal  cone binds  slip mm/step (mean/max)");
         for (k, name) in self.kinds.iter().zip(PROBE_KINDS) {
@@ -3793,14 +4113,21 @@ impl ProbeTally {
             if what.is_empty() {
                 what.push_str("nothing");
             }
-            print!(" [{what}] {:.0}%;", 100.0 * self.resets_by_touch[m] as f64 / total.max(1) as f64);
+            print!(
+                " [{what}] {:.0}%;",
+                100.0 * self.resets_by_touch[m] as f64 / total.max(1) as f64
+            );
         }
         println!();
         print!("  window resets by bone:");
         let mut order: Vec<usize> = (0..17).collect();
         order.sort_by_key(|&b| std::cmp::Reverse(self.resets_by_bone[b]));
         for b in order.into_iter().take(8) {
-            print!(" {} {:.0}%;", PROBE_BONES[b], 100.0 * self.resets_by_bone[b] as f64 / total.max(1) as f64);
+            print!(
+                " {} {:.0}%;",
+                PROBE_BONES[b],
+                100.0 * self.resets_by_bone[b] as f64 / total.max(1) as f64
+            );
         }
         println!();
     }
@@ -3830,11 +4157,26 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
     s.set_self_collision(scene.self_collision);
     let side = (rigs as f64).sqrt().ceil() as usize;
     for k in 0..rigs {
-        let turn = if scene.turned { probe_turn(scene.first_pose + k) } else { Quaternion::identity() };
-        let at = ((k % side) as f64 * scene.pitch, (k / side) as f64 * scene.pitch);
-        probe_rig(&mut s, scene.untangled, at, turn, 0.55 * (1.0 + scene.draw as f64 * 1e-12));
+        let turn = if scene.turned {
+            probe_turn(scene.first_pose + k)
+        } else {
+            Quaternion::identity()
+        };
+        let at = (
+            (k % side) as f64 * scene.pitch,
+            (k / side) as f64 * scene.pitch,
+        );
+        probe_rig(
+            &mut s,
+            scene.untangled,
+            at,
+            turn,
+            0.55 * (1.0 + scene.draw as f64 * 1e-12),
+        );
     }
-    let window = |s: &Skeleton, i: usize| sleep::settling_steps((s.radius[i] + s.half_length[i]).max(1e-3), 9.80665, DT);
+    let window = |s: &Skeleton, i: usize| {
+        sleep::settling_steps((s.radius[i] + s.half_length[i]).max(1e-3), 9.80665, DT)
+    };
     let mut restless = vec![false; rigs];
     let mut touch = vec![0u8; s.len()];
     tally.worlds += 1;
@@ -3849,13 +4191,26 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
         }
         tally.steps += 1;
         touch.iter_mut().for_each(|t| *t = 0);
-        let point_velocity = |i: usize, r: (f64, f64, f64)| add(s.velocity[i], cross(s.angular_velocity[i], r));
+        let point_velocity =
+            |i: usize, r: (f64, f64, f64)| add(s.velocity[i], cross(s.angular_velocity[i], r));
         for (k, contact) in s.contacts.iter().enumerate() {
             let spent = s.contact_impulse[k];
-            let (ra, rb) = (rotate(s.orientation[contact.a], contact.local_a), rotate(s.orientation[contact.b], contact.local_b));
-            let depth = dot(sub(add(s.position[contact.a], ra), add(s.position[contact.b], rb)), contact.normal);
+            let (ra, rb) = (
+                rotate(s.orientation[contact.a], contact.local_a),
+                rotate(s.orientation[contact.b], contact.local_b),
+            );
+            let depth = dot(
+                sub(
+                    add(s.position[contact.a], ra),
+                    add(s.position[contact.b], rb),
+                ),
+                contact.normal,
+            );
             let relative = sub(point_velocity(contact.a, ra), point_velocity(contact.b, rb));
-            let slip = length(sub(relative, scale(contact.normal, dot(relative, contact.normal)))) * DT;
+            let slip = length(sub(
+                relative,
+                scale(contact.normal, dot(relative, contact.normal)),
+            )) * DT;
             let kind = if contact.a / 17 != contact.b / 17 {
                 3
             } else if probe_joints_between(contact.a % 17, contact.b % 17) <= 2 {
@@ -3871,7 +4226,8 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
                     depth,
                     force: spent.normal / (DT * DT),
                     driven: spent.driven / (DT * DT),
-                    binding: loaded && length(spent.tangential) >= 0.999 * s.friction * spent.normal,
+                    binding: loaded
+                        && length(spent.tangential) >= 0.999 * s.friction * spent.normal,
                     slip,
                     revived: contact.revived,
                     point: contact.span == (0.0, 0.0, 0.0),
@@ -3888,7 +4244,13 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
             let depth = contact
                 .local
                 .iter()
-                .map(|&local| contact.distance - dot(contact.normal, add(s.position[i], rotate(s.orientation[i], local))))
+                .map(|&local| {
+                    contact.distance
+                        - dot(
+                            contact.normal,
+                            add(s.position[i], rotate(s.orientation[i], local)),
+                        )
+                })
                 .fold(f64::NEG_INFINITY, f64::max);
             let at = point_velocity(i, rotate(s.orientation[i], patch.local_load));
             let loaded = patch.spent.normal > 0.0;
@@ -3899,7 +4261,9 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
                     depth,
                     force: patch.spent.normal / (DT * DT),
                     driven: patch.spent.driven / (DT * DT),
-                    binding: loaded && length(patch.spent.tangential) >= 0.999 * s.friction * patch.spent.normal,
+                    binding: loaded
+                        && length(patch.spent.tangential)
+                            >= 0.999 * s.friction * patch.spent.normal,
                     slip: length(sub(at, scale(contact.normal, dot(at, contact.normal)))) * DT,
                     revived: false,
                     point: false,
@@ -3915,7 +4279,10 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
                 continue;
             }
             tally.rig_steps_awake += 1;
-            let unready = bones.clone().filter(|&i| s.still_steps[i] < window(&s, i)).count();
+            let unready = bones
+                .clone()
+                .filter(|&i| s.still_steps[i] < window(&s, i))
+                .count();
             tally.bodies_awake += 17;
             tally.bodies_unready += unready as u64;
             if unready == 0 {
@@ -3944,21 +4311,49 @@ fn probe_world(scene: ProbeScene, tally: &mut ProbeTally) {
 #[ignore = "a diagnostic that prints tables and asserts nothing; minutes unless optimised"]
 fn probe_what_a_restless_rig_is_touching() {
     for untangled in [false, true] {
-        let spawn = if untangled { "untangled" } else { "as the laws spawn it" };
+        let spawn = if untangled {
+            "untangled"
+        } else {
+            "as the laws spawn it"
+        };
         for self_collision in [true, false] {
             let mut tally = ProbeTally::default();
             for draw in 0..2 {
                 for first_pose in 0..20 {
-                    probe_world(ProbeScene { rigs: 1, pitch: 0.7, turned: true, draw, first_pose, self_collision, untangled }, &mut tally);
+                    probe_world(
+                        ProbeScene {
+                            rigs: 1,
+                            pitch: 0.7,
+                            turned: true,
+                            draw,
+                            first_pose,
+                            self_collision,
+                            untangled,
+                        },
+                        &mut tally,
+                    );
                 }
             }
-            tally.print(&format!("lone rig {spawn}, 20 landing poses x 2 draws, self-collision {self_collision}"));
+            tally.print(&format!(
+                "lone rig {spawn}, 20 landing poses x 2 draws, self-collision {self_collision}"
+            ));
         }
         for rigs in [2, 4, 8] {
             for self_collision in [true, false] {
                 let mut tally = ProbeTally::default();
                 for draw in 0..8 {
-                    probe_world(ProbeScene { rigs, pitch: 0.7, turned: true, draw, first_pose: 0, self_collision, untangled }, &mut tally);
+                    probe_world(
+                        ProbeScene {
+                            rigs,
+                            pitch: 0.7,
+                            turned: true,
+                            draw,
+                            first_pose: 0,
+                            self_collision,
+                            untangled,
+                        },
+                        &mut tally,
+                    );
                 }
                 tally.print(&format!("heap of {rigs} {spawn} at the landing poses, 8 draws, self-collision {self_collision}"));
             }

@@ -26,8 +26,14 @@ fn nusselt_mobility(fluid: &Fluid) -> f64 {
 
 #[test]
 fn review_validators_reject_nan() {
-    assert!(validate_positive(f64::NAN, "x").is_err(), "NaN is not positive");
-    assert!(validate_non_negative(f64::NAN, "x").is_err(), "NaN is not non-negative");
+    assert!(
+        validate_positive(f64::NAN, "x").is_err(),
+        "NaN is not positive"
+    );
+    assert!(
+        validate_non_negative(f64::NAN, "x").is_err(),
+        "NaN is not non-negative"
+    );
     // Unchanged behaviour on ordinary values.
     assert!(validate_positive(1e-300, "x").is_ok());
     assert!(validate_non_negative(0.0, "x").is_ok());
@@ -42,7 +48,10 @@ fn review_fluid_new_rejects_non_finite_properties() {
         (f64::INFINITY, 1e-3),
         (1000.0, f64::INFINITY),
     ] {
-        assert!(Fluid::new(rho, mu).is_err(), "Fluid::new({rho}, {mu}) was accepted");
+        assert!(
+            Fluid::new(rho, mu).is_err(),
+            "Fluid::new({rho}, {mu}) was accepted"
+        );
     }
     assert!(Fluid::new(998.0, 1e-3).is_ok());
 }
@@ -69,13 +78,19 @@ fn review_analytic_helpers_never_return_ok_nan_or_infinity() {
 
     // `Fluid`'s fields are public, so a struct literal walks around `Fluid::new`. The
     // helpers return `Result`, so they must say so rather than return `Ok(NaN)`.
-    let poisoned = Fluid { density: f64::NAN, viscosity: 1e-3 };
+    let poisoned = Fluid {
+        density: f64::NAN,
+        viscosity: 1e-3,
+    };
     assert!(calculate_drag_force(&poisoned, 1.0, 1.0, 0.5).is_err());
     assert!(calculate_buoyant_force(&poisoned, 1.0, G).is_err());
     assert!(calculate_reynolds_number(&poisoned, 1.0, 0.1).is_err());
     assert!(calculate_pressure_drop(&poisoned, 10.0, 0.05, 2.0, 0.02).is_err());
     // Zero viscosity made the Reynolds number `Ok(inf)`.
-    let inviscid = Fluid { density: 1000.0, viscosity: 0.0 };
+    let inviscid = Fluid {
+        density: 1000.0,
+        viscosity: 0.0,
+    };
     assert!(calculate_reynolds_number(&inviscid, 1.0, 0.1).is_err());
     // Buoyancy and drag do not use viscosity, and still accept an inviscid literal.
     assert!(calculate_buoyant_force(&inviscid, 1.0, G).is_ok());
@@ -104,18 +119,39 @@ fn review_drag_reynolds_and_buoyancy_vanish_continuously_at_rest() {
             calculate_buoyant_force(&water, zero, G),
         ] {
             let got = got.expect("zero is a state, not an error");
-            assert_eq!(got.to_bits(), 0.0f64.to_bits(), "exactly +0.0 for {zero:?}, got {got:?}");
+            assert_eq!(
+                got.to_bits(),
+                0.0f64.to_bits(),
+                "exactly +0.0 for {zero:?}, got {got:?}"
+            );
         }
     }
     for bad in [-1e-300, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert!(calculate_drag_force(&water, bad, 1.0, 0.47).is_err(), "drag at {bad}");
-        assert!(calculate_reynolds_number(&water, bad, 0.1).is_err(), "Re at {bad}");
-        assert!(calculate_buoyant_force(&water, bad, G).is_err(), "buoyancy at {bad}");
+        assert!(
+            calculate_drag_force(&water, bad, 1.0, 0.47).is_err(),
+            "drag at {bad}"
+        );
+        assert!(
+            calculate_reynolds_number(&water, bad, 0.1).is_err(),
+            "Re at {bad}"
+        );
+        assert!(
+            calculate_buoyant_force(&water, bad, G).is_err(),
+            "buoyancy at {bad}"
+        );
     }
     // Zero speed does not excuse the other arguments.
     assert!(calculate_drag_force(&water, 0.0, -1.0, 0.47).is_err());
     assert!(calculate_reynolds_number(&water, 0.0, f64::NAN).is_err());
-    assert!(calculate_buoyant_force(&Fluid { density: f64::NAN, viscosity: 1e-3 }, 0.0, G).is_err());
+    assert!(calculate_buoyant_force(
+        &Fluid {
+            density: f64::NAN,
+            viscosity: 1e-3
+        },
+        0.0,
+        G
+    )
+    .is_err());
 }
 
 // ============================================================================ FLD-4
@@ -136,7 +172,10 @@ fn review_glycerin_viscosity_matches_published_value_at_20c() {
             "glycerin viscosity {mu} Pa·s against {source}'s {published:.4} at 20 °C"
         );
     }
-    assert!((Fluid::glycerin().density - 1261.0).abs() < 1.0, "density unchanged");
+    assert!(
+        (Fluid::glycerin().density - 1261.0).abs() < 1.0,
+        "density unchanged"
+    );
 }
 
 // ============================================================================ FILM-1
@@ -166,7 +205,8 @@ fn review_level_film_levels_at_a_quarter_of_max_step() {
             // 1e-6 checkerboard is the seed any real film carries.
             let mode = (k * (x as f64 + 0.5) * dx).cos();
             let seed = if (x + y) % 2 == 0 { 1e-6 } else { -1e-6 };
-            grid.set_thickness(x, y, h0 * (1.0 + ripple * mode + seed)).unwrap();
+            grid.set_thickness(x, y, h0 * (1.0 + ripple * mode + seed))
+                .unwrap();
         }
     }
     let extremes = |g: &FilmGrid| {
@@ -225,7 +265,10 @@ fn review_film_max_step_is_the_smaller_of_the_wave_and_diffusion_limits() {
                     "slope {slope}, h {depth}, dx {dx}: max_step {got:e}, oracle {oracle:e}"
                 );
                 let true_diffusion = dx * dx / (4.0 * m * cos.powi(4) * depth.powi(3));
-                assert!(got <= wave.min(true_diffusion) * (1.0 + 1e-12), "never above the limit");
+                assert!(
+                    got <= wave.min(true_diffusion) * (1.0 + 1e-12),
+                    "never above the limit"
+                );
             }
         }
     }
@@ -234,7 +277,10 @@ fn review_film_max_step_is_the_smaller_of_the_wave_and_diffusion_limits() {
     let (depth, dx) = (0.004, 0.05);
     let pool = flow.max_step(depth / dx, depth, dx);
     let limit = dx * dx / (4.0 * m * depth.powi(3));
-    assert!((pool / limit - 1.0).abs() < 1e-12, "{pool:e} against {limit:e}");
+    assert!(
+        (pool / limit - 1.0).abs() < 1e-12,
+        "{pool:e} against {limit:e}"
+    );
     // Still infinite where nothing moves, so a settled grid can be detected.
     assert_eq!(flow.max_step(0.0, 0.002, 0.1), f64::INFINITY);
     assert_eq!(flow.max_step(0.1, 0.0, 0.1), f64::INFINITY);
@@ -300,7 +346,10 @@ fn review_pool_spreading_follows_huppert_one_fifth_law_with_max_step() {
         }
         samples.push((t, sigma(&grid)));
     }
-    assert_eq!(grown_peaks, 0, "a levelling flow grew {grown_peaks} interior maxima");
+    assert_eq!(
+        grown_peaks, 0,
+        "a levelling flow grew {grown_peaks} interior maxima"
+    );
     let rate = (samples[1].1.powi(5) - samples[0].1.powi(5)) / (samples[1].0 - samples[0].0);
     assert!(
         (rate / predicted_rate - 1.0).abs() < 0.1,
@@ -341,7 +390,11 @@ fn review_film_flux_on_a_steep_grade_matches_the_inclined_nusselt_film() {
             (got / exact - 1.0) * 100.0
         );
         assert_eq!(batch[i], got, "flux_batch and flux must stay the same law");
-        assert_eq!(flow.flux_on_bed(grade, grade, depth), got, "uniform film: bed = drive");
+        assert_eq!(
+            flow.flux_on_bed(grade, grade, depth),
+            got,
+            "uniform film: bed = drive"
+        );
         // Depth-averaged horizontal speed is q/H.
         assert!((flow.velocity(grade, depth) / (exact / depth) - 1.0).abs() < 1e-12);
     }
@@ -375,7 +428,13 @@ fn review_wave_speed_is_the_derivative_of_the_inclined_flux() {
     };
     for (yield_stress, flow) in [
         (0.0, FilmFlow::new(&fluid, G).unwrap()),
-        (tau_y, FilmFlow::new(&fluid, G).unwrap().with_yield_stress(tau_y).unwrap()),
+        (
+            tau_y,
+            FilmFlow::new(&fluid, G)
+                .unwrap()
+                .with_yield_stress(tau_y)
+                .unwrap(),
+        ),
     ] {
         for &grade in &[0.1, 0.4, 1.0, 2.0] {
             for &depth in &[3e-4, 1e-3, 4e-3] {
@@ -402,7 +461,10 @@ fn review_grid_face_flux_is_flux_on_bed() {
     let (upper, lower) = (0.003, 0.001);
     for flow in [
         FilmFlow::new(&fluid, G).unwrap(),
-        FilmFlow::new(&fluid, G).unwrap().with_yield_stress(0.05).unwrap(),
+        FilmFlow::new(&fluid, G)
+            .unwrap()
+            .with_yield_stress(0.05)
+            .unwrap(),
     ] {
         for (w, h) in [(2usize, 1usize), (1, 2)] {
             let mut grid = FilmGrid::new(w, h, dx).unwrap();
@@ -414,11 +476,22 @@ fn review_grid_face_flux_is_flux_on_bed() {
             let inv_dx = 1.0 / dx;
             let fall = 0.0 - (-grade * dx);
             let q = flow.flux_on_bed(fall * inv_dx, (fall + (upper - lower)) * inv_dx, upper);
-            assert!(q > 0.0 && q * dt * inv_dx < upper, "the limiter must stay out of it");
+            assert!(
+                q > 0.0 && q * dt * inv_dx < upper,
+                "the limiter must stay out of it"
+            );
             grid.step(&flow, dt);
             let scale = dt * inv_dx;
-            assert_eq!(grid.thickness_at(0, 0).unwrap(), upper + (-q) * scale, "{w}x{h}");
-            assert_eq!(grid.thickness_at(x1, y1).unwrap(), lower + q * scale, "{w}x{h}");
+            assert_eq!(
+                grid.thickness_at(0, 0).unwrap(),
+                upper + (-q) * scale,
+                "{w}x{h}"
+            );
+            assert_eq!(
+                grid.thickness_at(x1, y1).unwrap(),
+                lower + q * scale,
+                "{w}x{h}"
+            );
         }
     }
 }
@@ -434,13 +507,19 @@ fn review_grid_face_flux_is_flux_on_bed() {
 fn review_bingham_plug_factor_matches_the_integrated_velocity_profile() {
     let fluid = Fluid::blood();
     let tau_y = 0.05; // ten times blood's, so X spans the whole range cheaply
-    let flow = FilmFlow::new(&fluid, G).unwrap().with_yield_stress(tau_y).unwrap();
+    let flow = FilmFlow::new(&fluid, G)
+        .unwrap()
+        .with_yield_stress(tau_y)
+        .unwrap();
     for &grade in &[0.1f64, 0.5, 1.0, 3.0] {
         let theta = grade.atan();
         let driving = fluid.density * G * theta.sin();
         let arrest = tau_y / (driving * theta.cos());
         let got_arrest = flow.arrest_thickness(grade);
-        assert!((got_arrest / arrest - 1.0).abs() < 1e-12, "grade {grade}: {got_arrest:e} vs {arrest:e}");
+        assert!(
+            (got_arrest / arrest - 1.0).abs() < 1e-12,
+            "grade {grade}: {got_arrest:e} vs {arrest:e}"
+        );
 
         for &factor in &[0.9, 1.05, 1.2, 2.0, 20.0] {
             let depth = arrest * factor;
@@ -456,7 +535,10 @@ fn review_bingham_plug_factor_matches_the_integrated_velocity_profile() {
             }
             let got = flow.flux(grade, depth);
             if q == 0.0 {
-                assert_eq!(got, 0.0, "grade {grade}: held below the arrest depth, h = {depth:e}");
+                assert_eq!(
+                    got, 0.0,
+                    "grade {grade}: held below the arrest depth, h = {depth:e}"
+                );
             } else {
                 assert!(
                     (got / q - 1.0).abs() < 1e-6,
@@ -523,7 +605,10 @@ fn review_drag_and_buoyancy_reproduce_stokes_law() {
     assert!((drag / stokes - 1.0).abs() < 1e-12);
     let buoyancy = calculate_buoyant_force(&glycerin, volume, G).unwrap();
     let weight = rho_s * volume * G;
-    assert!(((drag + buoyancy) / weight - 1.0).abs() < 1e-12, "forces balance at v_t");
+    assert!(
+        ((drag + buoyancy) / weight - 1.0).abs() < 1e-12,
+        "forces balance at v_t"
+    );
 }
 
 /// Darcy–Weisbach with the laminar friction factor `f = 64/Re` is Hagen–Poiseuille,

@@ -3,11 +3,11 @@
 //! This module provides constraint wrappers that work with ObjectId references
 //! instead of owned objects, allowing constraints to integrate with PhysicsWorld.
 
+use super::state::ObjectId;
+use crate::constraints::{Hinge3D, RopeChain3D};
+use crate::models::PhysicalObject3D;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use super::state::ObjectId;
-use crate::constraints::{RopeChain3D, Hinge3D};
-use crate::models::PhysicalObject3D;
 
 /// Unique identifier for constraints in the physics world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -93,7 +93,13 @@ pub struct WorldSpring3D {
 
 impl WorldSpring3D {
     /// Creates a spring between two objects.
-    pub fn between(obj1: ObjectId, obj2: ObjectId, stiffness: f64, rest_length: f64, damping: f64) -> Self {
+    pub fn between(
+        obj1: ObjectId,
+        obj2: ObjectId,
+        stiffness: f64,
+        rest_length: f64,
+        damping: f64,
+    ) -> Self {
         Self {
             object1: Some(obj1),
             object2: obj2,
@@ -105,7 +111,13 @@ impl WorldSpring3D {
     }
 
     /// Creates a spring from a fixed anchor point to an object.
-    pub fn anchored(anchor: (f64, f64, f64), obj: ObjectId, stiffness: f64, rest_length: f64, damping: f64) -> Self {
+    pub fn anchored(
+        anchor: (f64, f64, f64),
+        obj: ObjectId,
+        stiffness: f64,
+        rest_length: f64,
+        damping: f64,
+    ) -> Self {
         Self {
             object1: None,
             object2: obj,
@@ -164,7 +176,10 @@ impl WorldRope3D {
 
 /// All constraint types that can be added to the physics world.
 #[derive(Debug)]
-#[allow(clippy::large_enum_variant, reason = "public enum; boxing the hinge changes its layout and adds an allocation per constraint")]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "public enum; boxing the hinge changes its layout and adds an allocation per constraint"
+)]
 pub enum WorldConstraint {
     /// Distance constraint (joint)
     Joint(WorldJoint3D),
@@ -281,12 +296,7 @@ impl WorldConstraint {
     /// outside it can push on them - which means a rope bridge carries no load
     /// from the objects resting on it and hangs in the same curve whether it is
     /// bearing weight or not.
-    pub fn apply_particle_force(
-        &mut self,
-        index: usize,
-        force: (f64, f64, f64),
-        dt: f64,
-    ) -> bool {
+    pub fn apply_particle_force(&mut self, index: usize, force: (f64, f64, f64), dt: f64) -> bool {
         match self {
             WorldConstraint::RopeChain(chain) => {
                 if index >= chain.particle_count() {
@@ -334,7 +344,9 @@ fn solve_rope_chain(chain: &mut RopeChain3D, dt: f64) {
 
     let after = chain.get_particle_positions();
     for i in 0..after.len().min(before.len()) {
-        let Some(particle) = chain.get_particle_mut(i) else { continue };
+        let Some(particle) = chain.get_particle_mut(i) else {
+            continue;
+        };
         if particle.inv_mass() <= 0.0 {
             continue;
         }
@@ -358,8 +370,17 @@ fn solve_joint(
     let (x1, y1, z1, inv_mass1) = if let Some(id1) = joint.object1 {
         if let Some(&idx) = object_ids.get(&id1) {
             let obj = &objects[idx];
-            let inv_mass = if obj.object.mass.is_infinite() { 0.0 } else { 1.0 / obj.object.mass };
-            (obj.object.position.x, obj.object.position.y, obj.object.position.z, inv_mass)
+            let inv_mass = if obj.object.mass.is_infinite() {
+                0.0
+            } else {
+                1.0 / obj.object.mass
+            };
+            (
+                obj.object.position.x,
+                obj.object.position.y,
+                obj.object.position.z,
+                inv_mass,
+            )
         } else {
             return; // Object doesn't exist
         }
@@ -375,8 +396,16 @@ fn solve_joint(
         None => return,
     };
     let obj2 = &objects[idx2];
-    let inv_mass2 = if obj2.object.mass.is_infinite() { 0.0 } else { 1.0 / obj2.object.mass };
-    let (x2, y2, z2) = (obj2.object.position.x, obj2.object.position.y, obj2.object.position.z);
+    let inv_mass2 = if obj2.object.mass.is_infinite() {
+        0.0
+    } else {
+        1.0 / obj2.object.mass
+    };
+    let (x2, y2, z2) = (
+        obj2.object.position.x,
+        obj2.object.position.y,
+        obj2.object.position.z,
+    );
 
     let total_inv_mass = inv_mass1 + inv_mass2;
     if total_inv_mass < 1e-10 {
@@ -421,7 +450,14 @@ fn solve_joint(
     }
 
     remove_relative_velocity_along(
-        joint.object1, idx2, (nx, ny, nz), inv_mass1, inv_mass2, object_ids, objects, false,
+        joint.object1,
+        idx2,
+        (nx, ny, nz),
+        inv_mass1,
+        inv_mass2,
+        object_ids,
+        objects,
+        false,
     );
 
     joint.lambda += correction / dt;
@@ -430,7 +466,10 @@ fn solve_joint(
 /// Velocity half of a distance constraint: cancel the relative velocity along
 /// `n` (only the separating part when `unilateral`), with the inverse-mass
 /// weighting of an impulse, so momentum is conserved.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 fn remove_relative_velocity_along(
     object1: Option<ObjectId>,
     idx2: usize,
@@ -478,11 +517,19 @@ fn solve_spring(
     let (x1, y1, z1, vx1, vy1, vz1, inv_mass1) = if let Some(id1) = spring.object1 {
         if let Some(&idx) = object_ids.get(&id1) {
             let obj = &objects[idx];
-            let inv_mass = if obj.object.mass.is_infinite() { 0.0 } else { 1.0 / obj.object.mass };
+            let inv_mass = if obj.object.mass.is_infinite() {
+                0.0
+            } else {
+                1.0 / obj.object.mass
+            };
             (
-                obj.object.position.x, obj.object.position.y, obj.object.position.z,
-                obj.object.velocity.x, obj.object.velocity.y, obj.object.velocity.z,
-                inv_mass
+                obj.object.position.x,
+                obj.object.position.y,
+                obj.object.position.z,
+                obj.object.velocity.x,
+                obj.object.velocity.y,
+                obj.object.velocity.z,
+                inv_mass,
             )
         } else {
             return;
@@ -499,9 +546,21 @@ fn solve_spring(
         None => return,
     };
     let obj2 = &objects[idx2];
-    let inv_mass2 = if obj2.object.mass.is_infinite() { 0.0 } else { 1.0 / obj2.object.mass };
-    let (x2, y2, z2) = (obj2.object.position.x, obj2.object.position.y, obj2.object.position.z);
-    let (vx2, vy2, vz2) = (obj2.object.velocity.x, obj2.object.velocity.y, obj2.object.velocity.z);
+    let inv_mass2 = if obj2.object.mass.is_infinite() {
+        0.0
+    } else {
+        1.0 / obj2.object.mass
+    };
+    let (x2, y2, z2) = (
+        obj2.object.position.x,
+        obj2.object.position.y,
+        obj2.object.position.z,
+    );
+    let (vx2, vy2, vz2) = (
+        obj2.object.velocity.x,
+        obj2.object.velocity.y,
+        obj2.object.velocity.z,
+    );
 
     let total_inv_mass = inv_mass1 + inv_mass2;
     if total_inv_mass < 1e-10 {
@@ -568,8 +627,17 @@ fn solve_rope(
     let (x1, y1, z1, inv_mass1) = if let Some(id1) = rope.object1 {
         if let Some(&idx) = object_ids.get(&id1) {
             let obj = &objects[idx];
-            let inv_mass = if obj.object.mass.is_infinite() { 0.0 } else { 1.0 / obj.object.mass };
-            (obj.object.position.x, obj.object.position.y, obj.object.position.z, inv_mass)
+            let inv_mass = if obj.object.mass.is_infinite() {
+                0.0
+            } else {
+                1.0 / obj.object.mass
+            };
+            (
+                obj.object.position.x,
+                obj.object.position.y,
+                obj.object.position.z,
+                inv_mass,
+            )
         } else {
             return;
         }
@@ -585,8 +653,16 @@ fn solve_rope(
         None => return,
     };
     let obj2 = &objects[idx2];
-    let inv_mass2 = if obj2.object.mass.is_infinite() { 0.0 } else { 1.0 / obj2.object.mass };
-    let (x2, y2, z2) = (obj2.object.position.x, obj2.object.position.y, obj2.object.position.z);
+    let inv_mass2 = if obj2.object.mass.is_infinite() {
+        0.0
+    } else {
+        1.0 / obj2.object.mass
+    };
+    let (x2, y2, z2) = (
+        obj2.object.position.x,
+        obj2.object.position.y,
+        obj2.object.position.z,
+    );
 
     // Calculate current distance
     let dx = x2 - x1;
@@ -636,7 +712,14 @@ fn solve_rope(
     }
 
     remove_relative_velocity_along(
-        rope.object1, idx2, (nx, ny, nz), inv_mass1, inv_mass2, object_ids, objects, true,
+        rope.object1,
+        idx2,
+        (nx, ny, nz),
+        inv_mass1,
+        inv_mass2,
+        object_ids,
+        objects,
+        true,
     );
 
     rope.lambda += correction / dt;

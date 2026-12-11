@@ -3,9 +3,9 @@
 //! This module provides contact constraints that resolve penetrations and
 //! apply impulses based on collision detection results.
 
+use super::solver::{Constraint2D, Constraint3D};
 use crate::models::{ObjectIn2D, ObjectIn3D};
 use crate::utils::PhysicsError;
-use super::solver::{Constraint2D, Constraint3D};
 
 /// A 2D contact point describing a collision.
 #[derive(Debug, Clone)]
@@ -148,8 +148,8 @@ impl Contact2D {
     pub fn is_separating(&self) -> bool {
         let rel_vx = self.object2.velocity.x - self.object1.velocity.x;
         let rel_vy = self.object2.velocity.y - self.object1.velocity.y;
-        let normal_velocity = rel_vx * self.contact_point.normal.0
-            + rel_vy * self.contact_point.normal.1;
+        let normal_velocity =
+            rel_vx * self.contact_point.normal.0 + rel_vy * self.contact_point.normal.1;
         normal_velocity > 0.0
     }
 
@@ -199,7 +199,9 @@ impl Contact2D {
         // Biasing the full penetration as well launched resting bodies (e = 0).
         let slop = 0.01; // Allow some penetration to prevent jitter
         let max_correction = 0.1;
-        let position_correction = (self.contact_point.penetration - slop).max(0.0).min(max_correction);
+        let position_correction = (self.contact_point.penetration - slop)
+            .max(0.0)
+            .min(max_correction);
         let remaining = (self.contact_point.penetration - slop - position_correction).max(0.0);
         let bias = self.baumgarte * remaining / dt;
 
@@ -461,7 +463,9 @@ impl Contact3D {
         // only what it cannot remove this call may be fed to the velocity bias.
         let slop = 0.01;
         let max_correction = 0.1;
-        let position_correction = (self.contact_point.penetration - slop).max(0.0).min(max_correction);
+        let position_correction = (self.contact_point.penetration - slop)
+            .max(0.0)
+            .min(max_correction);
         let remaining = (self.contact_point.penetration - slop - position_correction).max(0.0);
         let bias = self.baumgarte * remaining / dt;
 
@@ -503,7 +507,9 @@ impl Contact3D {
             let tangent_vx = rel_vx - vn_now * nx;
             let tangent_vy = rel_vy - vn_now * ny;
             let tangent_vz = rel_vz - vn_now * nz;
-            let tangent_speed = (tangent_vx * tangent_vx + tangent_vy * tangent_vy + tangent_vz * tangent_vz).sqrt();
+            let tangent_speed =
+                (tangent_vx * tangent_vx + tangent_vy * tangent_vy + tangent_vz * tangent_vz)
+                    .sqrt();
 
             if tangent_speed > 1e-10 {
                 let tx = tangent_vx / tangent_speed;
@@ -670,7 +676,10 @@ mod tests {
         // After solving, objects should have had their velocities changed
         // They should no longer be approaching as fast
         let rel_velocity = constraint.object2.velocity.x - constraint.object1.velocity.x;
-        assert!(rel_velocity > -2.0, "Relative velocity should change after collision");
+        assert!(
+            rel_velocity > -2.0,
+            "Relative velocity should change after collision"
+        );
     }
 
     #[test]
@@ -702,18 +711,34 @@ mod tests {
     fn make_3d_object(mass: f64, x: f64, y: f64, z: f64) -> ObjectIn3D {
         ObjectIn3D {
             mass,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             position: Axis3D { x, y, z },
             forces: Vec::new(),
             material: None,
         }
     }
 
-    fn make_3d_object_with_velocity(mass: f64, pos: (f64, f64, f64), vel: (f64, f64, f64)) -> ObjectIn3D {
+    fn make_3d_object_with_velocity(
+        mass: f64,
+        pos: (f64, f64, f64),
+        vel: (f64, f64, f64),
+    ) -> ObjectIn3D {
         ObjectIn3D {
             mass,
-            velocity: Velocity3D { x: vel.0, y: vel.1, z: vel.2 },
-            position: Axis3D { x: pos.0, y: pos.1, z: pos.2 },
+            velocity: Velocity3D {
+                x: vel.0,
+                y: vel.1,
+                z: vel.2,
+            },
+            position: Axis3D {
+                x: pos.0,
+                y: pos.1,
+                z: pos.2,
+            },
             forces: Vec::new(),
             material: None,
         }
@@ -767,7 +792,10 @@ mod tests {
 
         // After solving, collision response should have been applied
         let rel_velocity = constraint.object2.velocity.x - constraint.object1.velocity.x;
-        assert!(rel_velocity > -2.0, "Relative velocity should change after collision");
+        assert!(
+            rel_velocity > -2.0,
+            "Relative velocity should change after collision"
+        );
     }
 
     #[test]

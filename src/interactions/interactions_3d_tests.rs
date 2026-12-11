@@ -1,19 +1,10 @@
 use crate::assert_float_eq;
-use crate::models::{ObjectIn3D};
 use crate::interactions::{
-    elastic_collision_3d,
-    gravitational_force_3d,
-    apply_force_3d,
-    cross_product,
-    dot_product,
-    vector_magnitude,
-    normalize_vector,
-    rotate_around_x,
-    rotate_around_y,
-    rotate_around_z,
-    spheres_colliding,
-    sphere_collision_normal
+    apply_force_3d, cross_product, dot_product, elastic_collision_3d, gravitational_force_3d,
+    normalize_vector, rotate_around_x, rotate_around_y, rotate_around_z, sphere_collision_normal,
+    spheres_colliding, vector_magnitude,
 };
+use crate::models::ObjectIn3D;
 use crate::utils::{PhysicsConstants, DEFAULT_PHYSICS_CONSTANTS};
 use std::f64::consts::PI;
 
@@ -30,8 +21,14 @@ fn test_elastic_collision_3d() {
     let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, normal, 0.001, 0.0, 0.0);
 
     assert!(result.is_ok());
-    assert!((obj1.velocity.x - (-1.0)).abs() < 0.01, "Object 1 should have velocity close to -1.0");
-    assert!((obj2.velocity.x - 2.0).abs() < 0.01, "Object 2 should have velocity close to 2.0");
+    assert!(
+        (obj1.velocity.x - (-1.0)).abs() < 0.01,
+        "Object 1 should have velocity close to -1.0"
+    );
+    assert!(
+        (obj2.velocity.x - 2.0).abs() < 0.01,
+        "Object 2 should have velocity close to 2.0"
+    );
 }
 
 #[test]
@@ -43,7 +40,11 @@ fn test_elastic_collision_3d_angle() {
     let mut obj2 = ObjectIn3D::new(2.0, -1.0, 0.0, 0.0, (1.0, 1.0, 0.0));
 
     // Collision at 45 degrees (along x=y direction)
-    let normal = (std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2, 0.0);  // Normalized (1,1,0)
+    let normal = (
+        std::f64::consts::FRAC_1_SQRT_2,
+        std::f64::consts::FRAC_1_SQRT_2,
+        0.0,
+    ); // Normalized (1,1,0)
     let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, normal, 0.001, 0.0, 0.0);
 
     assert!(result.is_ok());
@@ -54,8 +55,14 @@ fn test_elastic_collision_3d_angle() {
     let momentum_after_x = 1.0 * obj1.velocity.x + 2.0 * obj2.velocity.x;
     let momentum_after_y = 1.0 * obj1.velocity.y + 2.0 * obj2.velocity.y;
 
-    assert!((momentum_before_x - momentum_after_x).abs() < 0.001, "x-momentum should be conserved");
-    assert!((momentum_before_y - momentum_after_y).abs() < 0.05, "y-momentum should be conserved");
+    assert!(
+        (momentum_before_x - momentum_after_x).abs() < 0.001,
+        "x-momentum should be conserved"
+    );
+    assert!(
+        (momentum_before_y - momentum_after_y).abs() < 0.05,
+        "y-momentum should be conserved"
+    );
 }
 
 #[test]
@@ -66,27 +73,81 @@ fn test_elastic_collision_3d_invalid_inputs() {
 
     // Test with negative mass
     let mut obj_neg_mass = ObjectIn3D::new(-1.0, 1.0, 0.0, 0.0, (0.0, 0.0, 0.0));
-    let result = elastic_collision_3d(&constants, &mut obj_neg_mass, &mut obj2, (1.0, 0.0, 0.0), 0.1, 0.5, 1.0);
+    let result = elastic_collision_3d(
+        &constants,
+        &mut obj_neg_mass,
+        &mut obj2,
+        (1.0, 0.0, 0.0),
+        0.1,
+        0.5,
+        1.0,
+    );
     assert!(result.is_err(), "Should fail with negative mass");
 
     // Test with zero duration
-    let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, (1.0, 0.0, 0.0), 0.0, 0.5, 1.0);
+    let result = elastic_collision_3d(
+        &constants,
+        &mut obj1,
+        &mut obj2,
+        (1.0, 0.0, 0.0),
+        0.0,
+        0.5,
+        1.0,
+    );
     assert!(result.is_err(), "Should fail with zero duration");
 
     // Test with negative duration
-    let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, (1.0, 0.0, 0.0), -1.0, 0.5, 1.0);
+    let result = elastic_collision_3d(
+        &constants,
+        &mut obj1,
+        &mut obj2,
+        (1.0, 0.0, 0.0),
+        -1.0,
+        0.5,
+        1.0,
+    );
     assert!(result.is_err(), "Should fail with negative duration");
 
     // Test with negative drag coefficient
-    let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, (1.0, 0.0, 0.0), 0.1, -0.5, 1.0);
-    assert!(result.is_err(), "Should fail with negative drag coefficient");
+    let result = elastic_collision_3d(
+        &constants,
+        &mut obj1,
+        &mut obj2,
+        (1.0, 0.0, 0.0),
+        0.1,
+        -0.5,
+        1.0,
+    );
+    assert!(
+        result.is_err(),
+        "Should fail with negative drag coefficient"
+    );
 
     // Test with negative cross-sectional area
-    let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, (1.0, 0.0, 0.0), 0.1, 0.5, -1.0);
-    assert!(result.is_err(), "Should fail with negative cross-sectional area");
+    let result = elastic_collision_3d(
+        &constants,
+        &mut obj1,
+        &mut obj2,
+        (1.0, 0.0, 0.0),
+        0.1,
+        0.5,
+        -1.0,
+    );
+    assert!(
+        result.is_err(),
+        "Should fail with negative cross-sectional area"
+    );
 
     // Test with zero normal vector
-    let result = elastic_collision_3d(&constants, &mut obj1, &mut obj2, (0.0, 0.0, 0.0), 0.1, 0.5, 1.0);
+    let result = elastic_collision_3d(
+        &constants,
+        &mut obj1,
+        &mut obj2,
+        (0.0, 0.0, 0.0),
+        0.1,
+        0.5,
+        1.0,
+    );
     assert!(result.is_err(), "Should fail with zero normal vector");
 }
 
@@ -104,7 +165,10 @@ fn test_gravitational_force_3d() {
     let expected_magnitude = 6.67430e-11 * 5.972e24 * 7.342e22 / (3.844e8 * 3.844e8);
 
     // Force should be along x-axis (from Earth to Moon)
-    assert!((force.0 - expected_magnitude).abs() / expected_magnitude < 0.01, "Force magnitude should match expected value");
+    assert!(
+        (force.0 - expected_magnitude).abs() / expected_magnitude < 0.01,
+        "Force magnitude should match expected value"
+    );
     assert!(force.1.abs() < 1e-10, "y-component should be close to zero");
     assert!(force.2.abs() < 1e-10, "z-component should be close to zero");
 
@@ -112,7 +176,10 @@ fn test_gravitational_force_3d() {
     let obj1 = ObjectIn3D::new(1.0, 0.0, 0.0, 0.0, (0.0, 0.0, 0.0));
     let obj2 = ObjectIn3D::new(1.0, 0.0, 0.0, 0.0, (0.0, 0.0, 0.0));
     let result = gravitational_force_3d(&constants, &obj1, &obj2);
-    assert!(result.is_err(), "Should fail when objects are at the same position");
+    assert!(
+        result.is_err(),
+        "Should fail when objects are at the same position"
+    );
 }
 
 #[test]
@@ -129,21 +196,51 @@ fn test_apply_force_3d() {
 
     // Calculate expected velocity changes: a = F/m, v = a*t
     let expected_vx = 10.0 / 2.0 * 2.0; // 10 N / 2 kg * 2 s = 10 m/s
-    let expected_vy = 5.0 / 2.0 * 2.0;  // 5 N / 2 kg * 2 s = 5 m/s
+    let expected_vy = 5.0 / 2.0 * 2.0; // 5 N / 2 kg * 2 s = 5 m/s
     let expected_vz = 0.0;
 
     // Calculate expected position changes: x = v0*t + 0.5*a*t^2
     let expected_x = 0.0 + 0.5 * (10.0 / 2.0) * 4.0; // 0 + 0.5 * 5 * 4 = 10
-    let expected_y = 0.0 + 0.5 * (5.0 / 2.0) * 4.0 - constants.gravity;  // 0 + 0.5 * 2.5 * 4 = 5
+    let expected_y = 0.0 + 0.5 * (5.0 / 2.0) * 4.0 - constants.gravity; // 0 + 0.5 * 2.5 * 4 = 5
     let expected_z = 0.0;
 
-    assert_float_eq(obj.velocity.x, expected_vx, 1e-6, Some("x velocity incorrect"));
-    assert_float_eq(obj.velocity.y, expected_vy, 1e-6, Some("y velocity incorrect"));
-    assert_float_eq(obj.velocity.z, expected_vz, 1e-6, Some("z velocity incorrect"));
+    assert_float_eq(
+        obj.velocity.x,
+        expected_vx,
+        1e-6,
+        Some("x velocity incorrect"),
+    );
+    assert_float_eq(
+        obj.velocity.y,
+        expected_vy,
+        1e-6,
+        Some("y velocity incorrect"),
+    );
+    assert_float_eq(
+        obj.velocity.z,
+        expected_vz,
+        1e-6,
+        Some("z velocity incorrect"),
+    );
 
-    assert_float_eq(obj.position.x, expected_x, 1e-6, Some("x position incorrect"));
-    assert_float_eq(obj.position.y, expected_y, 1e-6, Some("y position incorrect"));
-    assert_float_eq(obj.position.z, expected_z, 1e-6, Some("z position incorrect"));
+    assert_float_eq(
+        obj.position.x,
+        expected_x,
+        1e-6,
+        Some("x position incorrect"),
+    );
+    assert_float_eq(
+        obj.position.y,
+        expected_y,
+        1e-6,
+        Some("y position incorrect"),
+    );
+    assert_float_eq(
+        obj.position.z,
+        expected_z,
+        1e-6,
+        Some("z position incorrect"),
+    );
 
     // Test negative time
     let mut obj2 = ObjectIn3D::new(1.0, 0.0, 0.0, 0.0, (0.0, 0.0, 0.0));
@@ -191,7 +288,10 @@ fn test_dot_product() {
     let v1 = (2.0, 0.0, 0.0);
     let v2 = (3.0, 0.0, 0.0);
     let result = dot_product(v1, v2);
-    assert_eq!(result, 6.0, "Dot product of parallel vectors should be product of magnitudes");
+    assert_eq!(
+        result, 6.0,
+        "Dot product of parallel vectors should be product of magnitudes"
+    );
 
     // Test arbitrary vectors
     let v1 = (1.0, 2.0, 3.0);
@@ -230,7 +330,7 @@ fn test_normalize_vector() {
     assert!((result.2 - 0.0).abs() < 1e-10);
 
     // Test arbitrary vector
-    let v = (3.0, 4.0, 0.0);  // magnitude = 5
+    let v = (3.0, 4.0, 0.0); // magnitude = 5
     let result = normalize_vector(v).unwrap();
     assert!((result.0 - 0.6).abs() < 1e-10);
     assert!((result.1 - 0.8).abs() < 1e-10);
@@ -245,7 +345,10 @@ fn test_normalize_vector() {
     let v = (123.45, -67.89, 42.0);
     let result = normalize_vector(v).unwrap();
     let magnitude = (result.0 * result.0 + result.1 * result.1 + result.2 * result.2).sqrt();
-    assert!((magnitude - 1.0).abs() < 1e-10, "Result should be a unit vector");
+    assert!(
+        (magnitude - 1.0).abs() < 1e-10,
+        "Result should be a unit vector"
+    );
 }
 
 #[test]
@@ -286,15 +389,24 @@ fn test_spheres_colliding() {
     let radius1 = 2.0;
     let center2 = (3.0, 0.0, 0.0);
     let radius2 = 2.0;
-    assert!(spheres_colliding(center1, radius1, center2, radius2), "Spheres should be colliding");
+    assert!(
+        spheres_colliding(center1, radius1, center2, radius2),
+        "Spheres should be colliding"
+    );
 
     // Test spheres that are just touching
     let center2 = (4.0, 0.0, 0.0);
-    assert!(spheres_colliding(center1, radius1, center2, radius2), "Spheres should be just touching");
+    assert!(
+        spheres_colliding(center1, radius1, center2, radius2),
+        "Spheres should be just touching"
+    );
 
     // Test spheres that are not colliding
     let center2 = (5.0, 0.0, 0.0);
-    assert!(!spheres_colliding(center1, radius1, center2, radius2), "Spheres should not be colliding");
+    assert!(
+        !spheres_colliding(center1, radius1, center2, radius2),
+        "Spheres should not be colliding"
+    );
 
     // Test in 3D space
     let center1 = (0.0, 0.0, 0.0);
@@ -304,7 +416,10 @@ fn test_spheres_colliding() {
     // Distance between centers = sqrt(12) ≈ 3.46
     // Sum of radii = 4
     // Since 3.46 < 4, spheres should be colliding
-    assert!(spheres_colliding(center1, radius1, center2, radius2), "3D spheres should be colliding");
+    assert!(
+        spheres_colliding(center1, radius1, center2, radius2),
+        "3D spheres should be colliding"
+    );
 }
 
 #[test]

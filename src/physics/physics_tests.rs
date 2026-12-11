@@ -1,12 +1,18 @@
-use std::f64::consts::PI;
-use std::cell::RefCell;
-use log::{Record, Level, Metadata, LevelFilter};
 use crate::physics::*;
-use crate::utils::{DEFAULT_PHYSICS_CONSTANTS, PhysicsConstants};
+use crate::utils::{PhysicsConstants, DEFAULT_PHYSICS_CONSTANTS};
+use log::{Level, LevelFilter, Metadata, Record};
+use std::cell::RefCell;
+use std::f64::consts::PI;
 
 // Helper function to assert floating point equality (didn't want to pass a `None` message to assert_float_eq)
 fn assert_float_eq(a: f64, b: f64, epsilon: f64) {
-    assert!((a - b).abs() < epsilon, "Expected {} to be approximately equal to {} (epsilon: {})", a, b, epsilon);
+    assert!(
+        (a - b).abs() < epsilon,
+        "Expected {} to be approximately equal to {} (epsilon: {})",
+        a,
+        b,
+        epsilon
+    );
 }
 
 thread_local! {
@@ -46,7 +52,8 @@ fn get_log_messages() -> Vec<String> {
 
 #[test]
 fn test_create_constants() {
-    let custom_constants = create_constants(Some(9.8), Some(1.2), Some(340.0), Some(101000.0), None);
+    let custom_constants =
+        create_constants(Some(9.8), Some(1.2), Some(340.0), Some(101000.0), None);
     assert_float_eq(custom_constants.gravity, 9.8, 1e-6);
     assert_float_eq(custom_constants.air_density, 1.2, 1e-6);
     assert_float_eq(custom_constants.speed_of_sound, 340.0, 1e-6);
@@ -54,8 +61,16 @@ fn test_create_constants() {
 
     let partial_constants = create_constants(Some(9.8), None, None, Some(101000.0), None);
     assert_float_eq(partial_constants.gravity, 9.8, 1e-6);
-    assert_float_eq(partial_constants.air_density, PhysicsConstants::default().air_density, 1e-6);
-    assert_float_eq(partial_constants.speed_of_sound, PhysicsConstants::default().speed_of_sound, 1e-6);
+    assert_float_eq(
+        partial_constants.air_density,
+        PhysicsConstants::default().air_density,
+        1e-6,
+    );
+    assert_float_eq(
+        partial_constants.speed_of_sound,
+        PhysicsConstants::default().speed_of_sound,
+        1e-6,
+    );
     assert_float_eq(partial_constants.atmospheric_pressure, 101000.0, 1e-6);
 }
 
@@ -64,8 +79,15 @@ fn test_terminal_velocity() {
     let mass = 70.0; // kg
     let drag_coefficient = 0.7;
     let cross_sectional_area = 0.5; // m^2
-    let terminal_velocity = calculate_terminal_velocity(&DEFAULT_PHYSICS_CONSTANTS, mass, drag_coefficient, cross_sectional_area);
-    let expected = ((2.0 * mass * DEFAULT_PHYSICS_CONSTANTS.gravity) / (DEFAULT_PHYSICS_CONSTANTS.air_density * drag_coefficient * cross_sectional_area)).sqrt();
+    let terminal_velocity = calculate_terminal_velocity(
+        &DEFAULT_PHYSICS_CONSTANTS,
+        mass,
+        drag_coefficient,
+        cross_sectional_area,
+    );
+    let expected = ((2.0 * mass * DEFAULT_PHYSICS_CONSTANTS.gravity)
+        / (DEFAULT_PHYSICS_CONSTANTS.air_density * drag_coefficient * cross_sectional_area))
+        .sqrt();
     assert_float_eq(terminal_velocity, expected, 1e-6);
 }
 
@@ -88,9 +110,15 @@ fn test_terminal_velocity_invalid_inputs() {
 
     // Check log messages
     let messages = get_log_messages();
-    assert!(messages.iter().any(|m| m.contains("Using absolute value of mass")));
-    assert!(messages.iter().any(|m| m.contains("Using absolute value of drag coefficient")));
-    assert!(messages.iter().any(|m| m.contains("Using absolute value of cross-sectional area")));
+    assert!(messages
+        .iter()
+        .any(|m| m.contains("Using absolute value of mass")));
+    assert!(messages
+        .iter()
+        .any(|m| m.contains("Using absolute value of drag coefficient")));
+    assert!(messages
+        .iter()
+        .any(|m| m.contains("Using absolute value of cross-sectional area")));
 }
 
 #[test]
@@ -98,8 +126,18 @@ fn test_air_resistance() {
     let velocity = 10.0; // m/s
     let drag_coefficient = 0.7;
     let cross_sectional_area = 0.5; // m^2
-    let air_resistance = calculate_air_resistance(&DEFAULT_PHYSICS_CONSTANTS, velocity, drag_coefficient, cross_sectional_area);
-    let expected = 0.5 * DEFAULT_PHYSICS_CONSTANTS.air_density * velocity * velocity * drag_coefficient * cross_sectional_area;
+    let air_resistance = calculate_air_resistance(
+        &DEFAULT_PHYSICS_CONSTANTS,
+        velocity,
+        drag_coefficient,
+        cross_sectional_area,
+    );
+    let expected = 0.5
+        * DEFAULT_PHYSICS_CONSTANTS.air_density
+        * velocity
+        * velocity
+        * drag_coefficient
+        * cross_sectional_area;
     assert_float_eq(air_resistance, expected, 1e-6);
 }
 
@@ -118,8 +156,12 @@ fn test_air_resistance_invalid_inputs() {
 
     // Check log messages
     let messages = get_log_messages();
-    assert!(messages.iter().any(|m| m.contains("Using absolute value of drag coefficient")));
-    assert!(messages.iter().any(|m| m.contains("Using absolute value of cross-sectional area")));
+    assert!(messages
+        .iter()
+        .any(|m| m.contains("Using absolute value of drag coefficient")));
+    assert!(messages
+        .iter()
+        .any(|m| m.contains("Using absolute value of cross-sectional area")));
 }
 
 #[test]
@@ -216,7 +258,11 @@ fn test_impulse_invalid_inputs() {
 fn test_coefficient_of_restitution() {
     let velocity_before = -5.0; // m/s
     let velocity_after = 3.0; // m/s
-    let cor = calculate_coefficient_of_restitution(&DEFAULT_PHYSICS_CONSTANTS, velocity_before, velocity_after);
+    let cor = calculate_coefficient_of_restitution(
+        &DEFAULT_PHYSICS_CONSTANTS,
+        velocity_before,
+        velocity_after,
+    );
     assert_float_eq(cor, 0.6, 1e-6);
 }
 
@@ -301,7 +347,8 @@ fn test_torque_invalid_inputs() {
 fn test_angular_velocity() {
     let linear_velocity = 10.0; // m/s
     let radius = 2.0; // m
-    let angular_velocity = calculate_angular_velocity(&DEFAULT_PHYSICS_CONSTANTS, linear_velocity, radius);
+    let angular_velocity =
+        calculate_angular_velocity(&DEFAULT_PHYSICS_CONSTANTS, linear_velocity, radius);
     assert_float_eq(angular_velocity, 5.0, 1e-6);
 }
 

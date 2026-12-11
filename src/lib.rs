@@ -137,21 +137,21 @@
     reason = "`!(x > 0.0)` is the crate's NaN-rejecting guard: it is true for NaN, where `x <= 0.0` is not"
 )]
 
-pub mod utils;
-pub mod apis;
-pub mod physics;
-pub mod interactions;
-pub mod forces;
-pub mod constraints;
-pub mod articulated;
-pub mod rotational_dynamics;
-pub mod fluid_dynamics;
-pub mod thermodynamics;
-pub mod materials;
 pub mod acoustics;
+pub mod apis;
+pub mod articulated;
 pub mod atmosphere;
+pub mod constraints;
+pub mod fluid_dynamics;
+pub mod forces;
+pub mod interactions;
+pub mod materials;
 pub mod models;
 pub mod particles;
+pub mod physics;
+pub mod rotational_dynamics;
+pub mod thermodynamics;
+pub mod utils;
 pub mod world;
 
 #[cfg(feature = "gpu")]
@@ -167,28 +167,19 @@ pub mod gpu;
 /// This re-exports the most commonly used types and functions from the library.
 pub mod prelude {
     // Core types
+    pub use crate::utils::vector3::{cross_product, dot_product, magnitude, normalize, Vec3};
     pub use crate::utils::{PhysicsConstants, PhysicsError, DEFAULT_PHYSICS_CONSTANTS};
-    pub use crate::utils::vector3::{Vec3, cross_product, dot_product, magnitude, normalize};
 
     // Physics calculations
     pub use crate::physics::{
+        calculate_acceleration, calculate_force, calculate_kinetic_energy, calculate_momentum,
+        calculate_potential_energy, calculate_power, calculate_velocity, calculate_work,
         create_constants,
-        calculate_force,
-        calculate_acceleration,
-        calculate_velocity,
-        calculate_kinetic_energy,
-        calculate_potential_energy,
-        calculate_momentum,
-        calculate_work,
-        calculate_power,
     };
 
     // Collision detection - use the gjk_collision_3d module directly
     pub use crate::interactions::gjk_collision_3d::{
-        gjk_collision_detection,
-        gjk_collision_detection_ex,
-        epa_contact_points,
-        ContactInfo,
+        epa_contact_points, gjk_collision_detection, gjk_collision_detection_ex, ContactInfo,
         GjkResult,
     };
 
@@ -206,50 +197,40 @@ pub mod prelude {
     // submodules are — only the legacy submodule sits behind the same-named feature.
     // Gating the re-export and not the module (or the reverse) is the parity bug this
     // crate's feature matrix is most exposed to.
-    pub use crate::rotational_dynamics::{InertiaTensor, RigidBodyRotation, inertia_3d};
+    pub use crate::rotational_dynamics::{inertia_3d, InertiaTensor, RigidBodyRotation};
 
     // Materials
-    pub use crate::materials::{Material, calculate_collision_response, calculate_stress};
+    pub use crate::materials::{calculate_collision_response, calculate_stress, Material};
 
     // Constraints
-    pub use crate::constraints::{Joint, Spring, ConstraintSolver, IterativeConstraintSolver};
+    pub use crate::constraints::{ConstraintSolver, IterativeConstraintSolver, Joint, Spring};
 
     // Thermodynamics (when enabled)
     #[cfg(feature = "thermodynamics")]
     pub use crate::thermodynamics::{
-        ThermalGrid,
-        ThermalGrid3D,
-        ThermalBoundaryCondition,
-        GridSide,
-        Substance,
-        celsius_to_kelvin,
-        kelvin_to_celsius,
-        carnot_efficiency,
+        carnot_efficiency, celsius_to_kelvin, kelvin_to_celsius, GridSide, Substance,
+        ThermalBoundaryCondition, ThermalGrid, ThermalGrid3D,
     };
 
     // Fluid dynamics (when enabled)
     #[cfg(feature = "fluid_dynamics")]
     pub use crate::fluid_dynamics::{
-        Fluid,
-        calculate_reynolds_number,
-        calculate_drag_force,
+        blood_apparent_viscosity,
         calculate_buoyant_force,
+        calculate_drag_force,
+        calculate_reynolds_number,
+        puddle_depth,
         // Thin-film surface flow. Gated identically to `mod thin_film` in
         // `fluid_dynamics/mod.rs`; the two gates must stay the same string or this
         // re-export names something that does not exist in a single-flag build.
         FilmFlow,
         FilmGrid,
-        blood_apparent_viscosity,
-        puddle_depth,
+        Fluid,
     };
 
     // Fluid simulation (when enabled)
     #[cfg(feature = "fluid_simulation")]
-    pub use crate::fluid_dynamics::{
-        FluidGrid,
-        FluidGrid3D,
-        BoundaryType,
-    };
+    pub use crate::fluid_dynamics::{BoundaryType, FluidGrid, FluidGrid3D};
 }
 
 /// ### General helper function
@@ -264,8 +245,20 @@ pub mod prelude {
 ///
 pub fn assert_float_eq(a: f64, b: f64, epsilon: f64, optional_message: Option<&str>) {
     match optional_message {
-        Some(message) => assert!((a - b).abs() < epsilon, "a: {:?},\nb: {:?},\nepsilon: {:?},\n message: {:?}", a, b, epsilon, message),
-        None => assert!((a - b).abs() < epsilon, "Expected {} to be approximately equal to {} (epsilon: {})", a, b, epsilon),
+        Some(message) => assert!(
+            (a - b).abs() < epsilon,
+            "a: {:?},\nb: {:?},\nepsilon: {:?},\n message: {:?}",
+            a,
+            b,
+            epsilon,
+            message
+        ),
+        None => assert!(
+            (a - b).abs() < epsilon,
+            "Expected {} to be approximately equal to {} (epsilon: {})",
+            a,
+            b,
+            epsilon
+        ),
     }
 }
-

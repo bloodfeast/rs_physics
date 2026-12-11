@@ -18,9 +18,7 @@
 //! every cell is affordable at all, or whether the caller has to track which tiles are
 //! wet. The answer decides an API, so it is worth a number rather than an opinion.
 
-use criterion::{
-    black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput,
-};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use rs_physics::fluid_dynamics::{FilmFlow, FilmGrid, Fluid, BLOOD_YIELD_STRESS};
 
 const G: f64 = 9.81;
@@ -33,7 +31,11 @@ fn faces(count: usize) -> (Vec<f64>, Vec<f64>) {
         .map(|i| {
             let t = i as f64 * 0.000_431;
             let slope = 0.25 * (t * 7.0).sin();
-            let depth = if i % 5 == 0 { 0.0 } else { 0.0005 + 0.004 * (t.sin() * t.sin()) };
+            let depth = if i % 5 == 0 {
+                0.0
+            } else {
+                0.0005 + 0.004 * (t.sin() * t.sin())
+            };
             (slope, depth)
         })
         .unzip()

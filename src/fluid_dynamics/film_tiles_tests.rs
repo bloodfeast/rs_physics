@@ -40,7 +40,13 @@ struct Field {
 
 impl Field {
     fn new(width: usize, height: usize) -> Field {
-        Field { width, depth: vec![0; width * height], held: vec![0; width * height], porous: false, drunk: 0 }
+        Field {
+            width,
+            depth: vec![0; width * height],
+            held: vec![0; width * height],
+            porous: false,
+            drunk: 0,
+        }
     }
     fn total(&self) -> i64 {
         self.depth.iter().map(|&d| d as i64).sum()
@@ -58,7 +64,9 @@ impl FilmField for Field {
         (self.depth[cell] >> 16) as u8
     }
     fn row_wet(&self, y: usize, x0: usize, x1: usize) -> bool {
-        self.depth[y * self.width + x0..y * self.width + x1].iter().any(|&d| d >> 16 != 0)
+        self.depth[y * self.width + x0..y * self.width + x1]
+            .iter()
+            .any(|&d| d >> 16 != 0)
     }
     fn snapshot_row(&self, y: usize, x0: usize, x1: usize, surface: &mut [i16], wet: &mut [bool]) {
         for (i, x) in (x0..x1).enumerate() {
@@ -102,7 +110,14 @@ fn slope(width: usize, height: usize, units: i8) -> (Vec<i8>, Vec<i8>) {
     (vec![units; width * height], vec![0; width * height])
 }
 
-fn run(film: &mut TileFilm, field: &mut Field, law: &TileFilmLaw, fx: &[i8], fz: &[i8], n: usize) -> bool {
+fn run(
+    film: &mut TileFilm,
+    field: &mut Field,
+    law: &TileFilmLaw,
+    fx: &[i8],
+    fz: &[i8],
+    n: usize,
+) -> bool {
     let mut any = false;
     for i in 0..n {
         any |= film.step(field, law, fx, fz, i % 40 == 39).moved;
@@ -139,8 +154,14 @@ fn without_a_porous_bed_the_flow_conserves_liquid_exactly() {
     let after = field.total();
     // Each texel's arrival truncates to a whole sub-unit; that rounding is the only loss.
     let lost = before - after;
-    assert!(lost >= 0 && (lost as f64) < before as f64 * 1e-3, "lost {lost} of {before}");
-    assert!(field.depth.iter().filter(|&&d| d > 0).count() > 4, "the liquid never moved");
+    assert!(
+        lost >= 0 && (lost as f64) < before as f64 * 1e-3,
+        "lost {lost} of {before}"
+    );
+    assert!(
+        field.depth.iter().filter(|&&d| d > 0).count() > 4,
+        "the liquid never moved"
+    );
 }
 
 #[test]
@@ -162,7 +183,10 @@ fn liquid_runs_downhill_along_the_fall() {
             }
         }
     }
-    assert!(east > 10 * west.max(1), "downhill {east} against uphill {west}");
+    assert!(
+        east > 10 * west.max(1),
+        "downhill {east} against uphill {west}"
+    );
 }
 
 #[test]
@@ -203,8 +227,14 @@ fn a_running_film_soaks_into_the_bed_and_the_books_balance() {
     }
     assert!(soaks > 0 && field.drunk > 0, "the bed drank nothing");
     let lost = before - field.total() - field.drunk;
-    assert!(lost >= 0 && (lost as f64) < before as f64 * 1e-3, "unaccounted {lost}");
-    assert!(field.held.iter().filter(|&&s| s > 0).count() > 3, "the trail left no stain");
+    assert!(
+        lost >= 0 && (lost as f64) < before as f64 * 1e-3,
+        "unaccounted {lost}"
+    );
+    assert!(
+        field.held.iter().filter(|&&s| s > 0).count() > 3,
+        "the trail left no stain"
+    );
 }
 
 #[test]
@@ -254,7 +284,11 @@ fn outflow_stops_at_the_yield_and_never_passes_the_courant_cap() {
     let full = 255 * law.subunits;
     assert_eq!(law.outflow(0.0, full), None);
     let steep = law.outflow(1.0e6, full).unwrap();
-    assert!((steep - law.courant).abs() < 1e-9, "{steep} vs {}", law.courant);
+    assert!(
+        (steep - law.courant).abs() < 1e-9,
+        "{steep} vs {}",
+        law.courant
+    );
     let gentle = law.outflow(50.0, full).unwrap();
     assert!(gentle > 0.0 && gentle < law.courant);
     // The cube: a thinner film on the same slope moves a much smaller share.

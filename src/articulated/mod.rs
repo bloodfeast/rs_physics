@@ -2305,7 +2305,13 @@ impl Body {
     /// cylinder's, as `n` grows, and is less than it for any finite `n` because the corners
     /// are the only part of a circle a polygon keeps. The transverse axes are that halved
     /// plus the rod term `h^2 / 3`, exactly as a cylinder's are.
-    pub fn prism(mass: f64, radius: f64, length: f64, facets: u32, position: (f64, f64, f64)) -> Body {
+    pub fn prism(
+        mass: f64,
+        radius: f64,
+        length: f64,
+        facets: u32,
+        position: (f64, f64, f64),
+    ) -> Body {
         let mut body = Body::capsule(mass, radius, length, position);
         if facets < 3 {
             return body;
@@ -2316,7 +2322,13 @@ impl Body {
         // About the long axis, then the two transverse axes.
         let spin = radius * radius * (1.0 + 2.0 * across * across) / 6.0;
         let over = half * half / 3.0 + 0.5 * spin;
-        let inv = |i: f64| if mass > 0.0 && i > 0.0 { 1.0 / (mass * i) } else { 0.0 };
+        let inv = |i: f64| {
+            if mass > 0.0 && i > 0.0 {
+                1.0 / (mass * i)
+            } else {
+                0.0
+            }
+        };
         body.inv_inertia = (inv(over), inv(spin), inv(over));
         body
     }
@@ -2802,15 +2814,26 @@ pub(super) enum Charge {
 /// costing a barrier for no work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
-    Joints { colour: u32, upto: u32 },
-    Contacts { colour: u32, upto: u32, half: Half },
+    Joints {
+        colour: u32,
+        upto: u32,
+    },
+    Contacts {
+        colour: u32,
+        upto: u32,
+        half: Half,
+    },
     /// The contacts colouring could not place. Run by one lane, because each reads the
     /// positions the one before it wrote.
-    Overflow { half: Half },
+    Overflow {
+        half: Half,
+    },
     /// The joints colouring could not place. Empty unless a body carries more than
     /// sixty-four joints; see [`Skeleton::add_joint`].
     JointOverflow,
-    Ground { half: Half },
+    Ground {
+        half: Half,
+    },
 }
 
 /// **Which half of a contact a stage is running.**
@@ -4027,8 +4050,7 @@ impl Skeleton {
                 Joint::Hinge { axis_a, axis_b, .. } => (axis_a, axis_b),
                 Joint::Ball { axis_a, axis_b, .. } => (axis_a, axis_b),
             };
-            let (Some(unit_a), Some(unit_b)) = (normalized(*axis_a), normalized(*axis_b))
-            else {
+            let (Some(unit_a), Some(unit_b)) = (normalized(*axis_a), normalized(*axis_b)) else {
                 return false;
             };
             *axis_a = unit_a;
@@ -4387,11 +4409,28 @@ impl Skeleton {
                     .map(|at| held_axis[at].2)
                     .unwrap_or(0);
                 prism::prism_contact(
-                    a, b, position, orientation, radius, half_length, facets, alive, held,
+                    a,
+                    b,
+                    position,
+                    orientation,
+                    radius,
+                    half_length,
+                    facets,
+                    alive,
+                    held,
                     decisive,
                 )
             } else {
-                capsule_contact(a, b, position, orientation, radius, half_length, alive, patch)
+                capsule_contact(
+                    a,
+                    b,
+                    position,
+                    orientation,
+                    radius,
+                    half_length,
+                    alive,
+                    patch,
+                )
             }
             .into_iter()
             .flatten()
@@ -4821,7 +4860,13 @@ impl Skeleton {
         // One body's slots, as the zipped sweep below hands them over, and a block of
         // bodies' slices with the awake words that cover them.
         type PredictBody<'a> = (
-            (((&'a mut (f64, f64, f64), &'a mut (f64, f64, f64)), &'a mut Quaternion), &'a f64),
+            (
+                (
+                    (&'a mut (f64, f64, f64), &'a mut (f64, f64, f64)),
+                    &'a mut Quaternion,
+                ),
+                &'a f64,
+            ),
             &'a (f64, f64, f64),
         );
         type PredictBlock<'a> = (
@@ -4858,7 +4903,8 @@ impl Skeleton {
                     .for_each(predict);
                 return;
             }
-            let mut run = |i: usize| predict(((((&mut p[i], &mut v[i]), &mut q[i]), &inv_m[i]), &w[i]));
+            let mut run =
+                |i: usize| predict(((((&mut p[i], &mut v[i]), &mut q[i]), &inv_m[i]), &w[i]));
             for (nth, &word) in words.iter().enumerate() {
                 let base = nth * 64;
                 if word == u64::MAX {
@@ -5028,7 +5074,10 @@ impl Skeleton {
         // One body's slots and a block's slices, as for the predict.
         type ReadBackBody<'a> = (
             (
-                ((&'a mut (f64, f64, f64), &'a mut (f64, f64, f64)), &'a (f64, f64, f64)),
+                (
+                    (&'a mut (f64, f64, f64), &'a mut (f64, f64, f64)),
+                    &'a (f64, f64, f64),
+                ),
                 &'a (f64, f64, f64),
             ),
             (&'a Quaternion, &'a Quaternion),
@@ -5038,7 +5087,10 @@ impl Skeleton {
                 (&'a mut [(f64, f64, f64)], &'a mut [(f64, f64, f64)]),
                 &'a [(f64, f64, f64)],
             ),
-            ((&'a [(f64, f64, f64)], (&'a [Quaternion], &'a [Quaternion])), &'a [u64]),
+            (
+                (&'a [(f64, f64, f64)], (&'a [Quaternion], &'a [Quaternion])),
+                &'a [u64],
+            ),
         );
         let read_back = |((((v, w), p), prev_p), (q, prev_q)): ReadBackBody<'_>| {
             *v = scale(sub(*p, *prev_p), inv_dt);
@@ -5575,7 +5627,10 @@ impl Skeleton {
             // This body's own plane. Against a height field the anchor has to be tested
             // against the surface the contact was actually solved against, or a body on a
             // slope is asked whether it is still touching some other body's ground.
-            let (normal, distance) = (self.ground_contacts[k].normal, self.ground_contacts[k].distance);
+            let (normal, distance) = (
+                self.ground_contacts[k].normal,
+                self.ground_contacts[k].distance,
+            );
             let spent = self.ground_impulse[k].spent;
             let budget = self.friction * spent.normal;
             // **A patch on the cone is slipping, and "on" is to within the arithmetic.**
@@ -5728,7 +5783,8 @@ impl Skeleton {
             return;
         }
         let reach = self.anchor_reach;
-        let flat = |v: (f64, f64, f64), normal: (f64, f64, f64)| sub(v, scale(normal, dot(v, normal)));
+        let flat =
+            |v: (f64, f64, f64), normal: (f64, f64, f64)| sub(v, scale(normal, dot(v, normal)));
 
         // Rolling against the ground, a body at a time.
         let mut rolling = std::mem::take(&mut self.ground_sticking);
@@ -5744,10 +5800,17 @@ impl Skeleton {
             // And the twist, on its own budget; see `contacts::untwist`. A patch that turned
             // on the spot at its limit has slipped, and remembers nothing.
             let half_length = 0.5 * length(sub(contact.local[1], contact.local[0]));
-            let twist_budget = crate::forces::friction::twist_friction_limit(self.friction, spent.normal, half_length);
+            let twist_budget = crate::forces::friction::twist_friction_limit(
+                self.friction,
+                spent.normal,
+                half_length,
+            );
             // The lever that budget acts at: the mean of a uniform load along the patch.
             let half = 0.5 * half_length;
-            if self.ground_rolling.get(i) && twist_budget > 0.0 && self.ground_impulse[k].twist.abs() >= twist_budget * (1.0 - SATURATED) {
+            if self.ground_rolling.get(i)
+                && twist_budget > 0.0
+                && self.ground_impulse[k].twist.abs() >= twist_budget * (1.0 - SATURATED)
+            {
                 continue;
             }
             let mut memory = if self.ground_rolling.get(i) {
@@ -5778,11 +5841,15 @@ impl Skeleton {
             }
             let twisted = dot(turned, contact.normal);
             let most = if half > 0.0 {
-                (twist_budget * dot(contact.normal, world_inv_inertia.apply(contact.normal))).min(reach / half)
+                (twist_budget * dot(contact.normal, world_inv_inertia.apply(contact.normal)))
+                    .min(reach / half)
             } else {
                 0.0
             };
-            excess = add(excess, scale(contact.normal, twisted - twisted.clamp(-most, most)));
+            excess = add(
+                excess,
+                scale(contact.normal, twisted - twisted.clamp(-most, most)),
+            );
             if let Some(axis) = normalized(excess) {
                 let turn = Quaternion::from_axis_angle(axis, length(excess));
                 memory.orientation = renormalized(turn.multiply(&memory.orientation));
@@ -5812,7 +5879,9 @@ impl Skeleton {
             world_inv_inertia: SymMat3::of(orientation[i], self.inv_inertia[i]),
         };
         let at = |i: usize, local: (f64, f64, f64)| add(position[i], rotate(orientation[i], local));
-        let was = |i: usize, local: (f64, f64, f64)| add(prev_position[i], rotate(prev_orientation[i], local));
+        let was = |i: usize, local: (f64, f64, f64)| {
+            add(prev_position[i], rotate(prev_orientation[i], local))
+        };
         let mut k = 0;
         while k < contacts.len() {
             let first = contacts[k];
@@ -5872,7 +5941,9 @@ impl Skeleton {
                     sub(was(a, first.local_a), was(b, first.local_b)),
                 ),
                 hold: 0.0,
-                turn: prev_orientation[b].conjugate().multiply(&prev_orientation[a]),
+                turn: prev_orientation[b]
+                    .conjugate()
+                    .multiply(&prev_orientation[a]),
                 turn_hold: 0.0,
             };
             let (pa, pb) = (pose(a), pose(b));
@@ -5922,8 +5993,8 @@ impl Skeleton {
                 if let Some(axis) = normalized(owed) {
                     let turn = dot(axis, pa.world_inv_inertia.apply(axis))
                         + dot(axis, pb.world_inv_inertia.apply(axis));
-                    let most = (memory.turn_hold * turn)
-                        .min(reach / self.radius[a].min(self.radius[b]));
+                    let most =
+                        (memory.turn_hold * turn).min(reach / self.radius[a].min(self.radius[b]));
                     let size = length(owed);
                     if size > most {
                         // Turn where `a` is held towards where it is, in the world, and
@@ -6669,7 +6740,10 @@ impl Skeleton {
 /// Every body named by `set` must be owned by the calling lane for the duration: within a
 /// colour that is the colouring plus [`crew::Lane::span`], and for the overflow it is the
 /// single lane that runs it. See [`Skeleton::solve_pass`] for the argument in full.
-#[allow(clippy::too_many_arguments, reason = "the lane's view of the solver's per-body slices; a struct would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the lane's view of the solver's per-body slices; a struct would only be built to be taken apart"
+)]
 #[inline]
 unsafe fn solve_some_contacts(
     set: &[usize],
@@ -6701,13 +6775,14 @@ unsafe fn solve_some_contacts(
                 corrections
             }
             Half::Friction => {
-                let (corrections, totals) =
-                    {
+                let (corrections, totals) = {
                     let memory = memory_of
                         .get(k)
                         .filter(|&&at| at != u32::MAX)
                         .map(|&at| pair_memory[at as usize]);
-                    solve_contact_friction(contact, &first, &second, friction, rolling, spent, memory)
+                    solve_contact_friction(
+                        contact, &first, &second, friction, rolling, spent, memory,
+                    )
                 };
                 impulse.set(k, totals);
                 corrections
@@ -6765,12 +6840,7 @@ unsafe fn solve_some_contacts(
 /// left the pile permanently awake. Across the axis the far end travels the body's whole
 /// reach; along it, the surface only goes round at the radius.
 #[inline]
-fn swept(
-    turned: (f64, f64, f64),
-    orientation: Quaternion,
-    radius: f64,
-    half_length: f64,
-) -> f64 {
+fn swept(turned: (f64, f64, f64), orientation: Quaternion, radius: f64, half_length: f64) -> f64 {
     let axis = rotate(orientation, (0.0, 1.0, 0.0));
     let along = dot(turned, axis);
     let across = length(sub(turned, scale(axis, along)));
@@ -6825,7 +6895,13 @@ fn solve_joint(joint: Joint, first: &Pose, second: &Pose) -> [Correction; 2] {
         if total > 1e-12 {
             let impulse = scale(n, c / total);
             accumulate(&mut out[0], first, ra, impulse, Charge::Moving);
-            accumulate(&mut out[1], second, rb, scale(impulse, -1.0), Charge::Moving);
+            accumulate(
+                &mut out[1],
+                second,
+                rb,
+                scale(impulse, -1.0),
+                Charge::Moving,
+            );
         }
     }
 
@@ -6878,13 +6954,7 @@ fn solve_joint(joint: Joint, first: &Pose, second: &Pose) -> [Correction; 2] {
                     // Exactly opposed, and outside any cone short of a half turn. There is
                     // no cross product to turn about and any perpendicular will do, for the
                     // same reason an inverted hinge is turned back about one.
-                    share_turn(
-                        &mut out,
-                        first,
-                        second,
-                        perpendicular(world_a),
-                        excess,
-                    );
+                    share_turn(&mut out, first, second, perpendicular(world_a), excess);
                 }
             }
         }
@@ -6938,17 +7008,17 @@ fn solve_joint(joint: Joint, first: &Pose, second: &Pose) -> [Correction; 2] {
         } else if along < 0.0 {
             // `perpendicular` already hands back a unit vector, and a zero axis cannot
             // reach here because it has no negative dot product to report.
-            share_turn(&mut out, first, second, perpendicular(world_a), std::f64::consts::PI);
+            share_turn(
+                &mut out,
+                first,
+                second,
+                perpendicular(world_a),
+                std::f64::consts::PI,
+            );
         }
 
         if let Some(axis) = normalized(world_a) {
-            let angle = hinge_angle(
-                first.orientation,
-                second.orientation,
-                axis,
-                axis_a,
-                axis_b,
-            );
+            let angle = hinge_angle(first.orientation, second.orientation, axis, axis_a, axis_b);
             let excess = if angle < min {
                 angle - min
             } else if angle > max {
@@ -7167,7 +7237,10 @@ fn turn_by(into: &mut Correction, body: &Pose, impulse: (f64, f64, f64)) {
 /// relative`, the energy the pair loses is `mu |relative|^2 f (f/2 - 1)` with
 /// `mu = 1/total`, which is negative for every `f` below two whatever the two tensors are.
 /// That is why this shape and not the other one.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 fn damp_joint(
     joint: Joint,
     first: &Pose,
@@ -7221,13 +7294,7 @@ fn damp_joint(
     out
 }
 
-fn share_turn(
-    out: &mut [Correction; 2],
-    a: &Pose,
-    b: &Pose,
-    axis: (f64, f64, f64),
-    angle: f64,
-) {
+fn share_turn(out: &mut [Correction; 2], a: &Pose, b: &Pose, axis: (f64, f64, f64), angle: f64) {
     share_turn_charged(out, a, b, axis, angle, Charge::Moving);
 }
 
@@ -7314,7 +7381,10 @@ fn turned_since(now: Quaternion, before: Quaternion) -> (f64, f64, f64) {
 /// own roll and on the same cone, so it gets only the budget the step's roll left. It is
 /// charged [`Charge::Free`], between two bodies and against the ground alike: see
 /// [`contacts::PairMemory`] and [`contacts::RollMemory`].
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 fn resist_rolling(
     out: &mut [Correction; 2],
     a: &Gathered,
@@ -7327,10 +7397,21 @@ fn resist_rolling(
 ) -> (f64, f64, f64) {
     let mut relative = turned_since(a.now.orientation, a.prev_orientation);
     if let Some(b) = b {
-        relative = sub(relative, turned_since(b.now.orientation, b.prev_orientation));
+        relative = sub(
+            relative,
+            turned_since(b.now.orientation, b.prev_orientation),
+        );
     }
     let rolled = sub(relative, scale(normal, dot(relative, normal)));
-    let spent = roll_back(out, a, b, rolled, arm * normal_impulse, spent, Charge::Moving);
+    let spent = roll_back(
+        out,
+        a,
+        b,
+        rolled,
+        arm * normal_impulse,
+        spent,
+        Charge::Moving,
+    );
     if owed == (0.0, 0.0, 0.0) {
         return spent;
     }
@@ -7387,7 +7468,9 @@ fn roll_back(
         None => 0.0,
     };
     let into = |slot: &mut Correction, turn: Quaternion| match charge {
-        Charge::Moving | Charge::Still => slot.rotation = renormalized(turn.multiply(&slot.rotation)),
+        Charge::Moving | Charge::Still => {
+            slot.rotation = renormalized(turn.multiply(&slot.rotation))
+        }
         Charge::Free => slot.free_rotation = renormalized(turn.multiply(&slot.free_rotation)),
     };
     if ia > 0.0 {
@@ -7412,11 +7495,7 @@ fn perpendicular(axis: (f64, f64, f64)) -> (f64, f64, f64) {
 
 /// Carry a vector given about `from` over to the frame where the hinge axis is `to`, so
 /// both bodies measure their angle from the same reference.
-fn rotate_into(
-    v: (f64, f64, f64),
-    from: (f64, f64, f64),
-    to: (f64, f64, f64),
-) -> (f64, f64, f64) {
+fn rotate_into(v: (f64, f64, f64), from: (f64, f64, f64), to: (f64, f64, f64)) -> (f64, f64, f64) {
     let (Some(f), Some(t)) = (normalized(from), normalized(to)) else {
         return v;
     };

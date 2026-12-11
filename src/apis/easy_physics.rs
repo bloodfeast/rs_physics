@@ -1,9 +1,9 @@
 // src/apis/easy_physics.rs
 
-use crate::utils::PhysicsConstants;
-use crate::interactions::{elastic_collision, gravitational_force, apply_force};
-use rayon::prelude::*;
+use crate::interactions::{apply_force, elastic_collision, gravitational_force};
 use crate::models::Object;
+use crate::utils::PhysicsConstants;
+use rayon::prelude::*;
 
 /// A simplified interface for physics simulations.
 ///
@@ -21,7 +21,6 @@ impl Default for EasyPhysics {
 }
 
 impl EasyPhysics {
-
     /// Creates a new `EasyPhysics` instance with default physical constants.
     ///
     /// This constructor initializes an `EasyPhysics` object using the default values
@@ -89,7 +88,13 @@ impl EasyPhysics {
     ///
     /// This method allows you to simulate physics in different environments,
     /// such as other planets or hypothetical scenarios.
-    pub fn with_custom_constants(gravity: f64, air_density: f64, speed_of_sound: f64, atmospheric_pressure: f64, ground_level: f64) -> Self {
+    pub fn with_custom_constants(
+        gravity: f64,
+        air_density: f64,
+        speed_of_sound: f64,
+        atmospheric_pressure: f64,
+        ground_level: f64,
+    ) -> Self {
         Self {
             constants: PhysicsConstants::new(
                 Some(gravity),
@@ -140,7 +145,12 @@ impl EasyPhysics {
     ///   negative (moving in the negative direction), or zero (stationary).
     /// - The position can be any real number, representing the object's
     ///   location on a one-dimensional axis.
-    pub fn create_object(&self, mass: f64, velocity: f64, position: f64) -> Result<Object, &'static str> {
+    pub fn create_object(
+        &self,
+        mass: f64,
+        velocity: f64,
+        position: f64,
+    ) -> Result<Object, &'static str> {
         Object::new(mass, velocity, position)
     }
 
@@ -172,9 +182,17 @@ impl EasyPhysics {
         angle: f64,
         duration: f64,
         drag_coefficient: f64,
-        cross_sectional_area: f64
+        cross_sectional_area: f64,
     ) -> Result<(), &'static str> {
-        elastic_collision(&self.constants, obj1, obj2, angle, duration, drag_coefficient, cross_sectional_area)
+        elastic_collision(
+            &self.constants,
+            obj1,
+            obj2,
+            angle,
+            duration,
+            drag_coefficient,
+            cross_sectional_area,
+        )
     }
 
     pub fn simulate_multiple_collisions(
@@ -183,10 +201,18 @@ impl EasyPhysics {
         angle: f64,
         duration: f64,
         drag_coefficient: f64,
-        cross_sectional_area: f64
+        cross_sectional_area: f64,
     ) {
         object_pairs.par_iter_mut().for_each(|(obj1, obj2)| {
-            let _ = elastic_collision(constants, obj1, obj2, angle, duration, drag_coefficient, cross_sectional_area);
+            let _ = elastic_collision(
+                constants,
+                obj1,
+                obj2,
+                angle,
+                duration,
+                drag_coefficient,
+                cross_sectional_area,
+            );
         });
     }
 
@@ -222,7 +248,11 @@ impl EasyPhysics {
     /// The gravitational force is always attractive and acts along the line joining the centers of the two objects.
     /// The force is calculated using the formula: F = G * (m1 * m2) / r^2, where G is the gravitational constant,
     /// m1 and m2 are the masses of the objects, and r is the distance between their centers.
-    pub fn calculate_gravity_force(&self, obj1: &Object, obj2: &Object) -> Result<f64, &'static str> {
+    pub fn calculate_gravity_force(
+        &self,
+        obj1: &Object,
+        obj2: &Object,
+    ) -> Result<f64, &'static str> {
         gravitational_force(&self.constants, obj1, obj2)
     }
 
@@ -259,7 +289,12 @@ impl EasyPhysics {
     /// This method uses the equation F = ma to calculate the acceleration, and then updates
     /// the velocity and position using the equations of motion for constant acceleration.
     /// It assumes that the force is constant over the given time interval.
-    pub fn apply_force_to_object(&self, obj: &mut Object, force: f64, time: f64) -> Result<(), &'static str> {
+    pub fn apply_force_to_object(
+        &self,
+        obj: &mut Object,
+        force: f64,
+        time: f64,
+    ) -> Result<(), &'static str> {
         apply_force(&self.constants, obj, force, time)
     }
 

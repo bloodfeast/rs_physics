@@ -18,12 +18,11 @@
 
 use bevy::prelude::*;
 use bevy_visual_tests::{
-    spawn_orbit_camera, spawn_info_text, particle_material,
-    OrbitCameraPlugin, SimulationInfoText,
+    particle_material, spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText,
 };
-use rs_physics::models::ObjectIn3D;
-use rs_physics::constraints::{Joint3D, Spring3D, Rope3D, Hinge3D, RopeChain3D};
+use rs_physics::constraints::{Hinge3D, Joint3D, Rope3D, RopeChain3D, Spring3D};
 use rs_physics::materials::Material;
+use rs_physics::models::ObjectIn3D;
 
 const DT: f32 = 0.016; // 60 FPS timestep
 const SOLVER_ITERATIONS: usize = 20; // Increased for better convergence
@@ -42,13 +41,16 @@ fn main() {
         .add_plugins(OrbitCameraPlugin)
         .init_resource::<SimulationState>()
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            simulation_step,
-            sync_visuals,
-            draw_constraint_lines,
-            update_info_text,
-            handle_input,
-        ))
+        .add_systems(
+            Update,
+            (
+                simulation_step,
+                sync_visuals,
+                draw_constraint_lines,
+                update_info_text,
+                handle_input,
+            ),
+        )
         .run();
 }
 
@@ -159,7 +161,11 @@ fn setup(
     setup_pendulum_scenario(&mut sim_state);
 
     // Spawn camera
-    spawn_orbit_camera(&mut commands, Vec3::new(0.0, 5.0, 20.0), Vec3::new(0.0, 0.0, 0.0));
+    spawn_orbit_camera(
+        &mut commands,
+        Vec3::new(0.0, 5.0, 20.0),
+        Vec3::new(0.0, 0.0, 0.0),
+    );
 
     // Spawn lighting
     commands.spawn((
@@ -226,10 +232,11 @@ fn setup_pendulum_scenario(sim_state: &mut SimulationState) {
     let spring = Spring3D::new(
         anchor,
         bob,
-        500.0,  // Very high stiffness
+        500.0, // Very high stiffness
         rest_length,
-        10.0,   // Damping
-    ).unwrap();
+        10.0, // Damping
+    )
+    .unwrap();
     sim_state.springs.push(spring);
 }
 
@@ -328,8 +335,8 @@ fn setup_rope_scenario(sim_state: &mut SimulationState) {
 
     let anchor_pos = (0.0, 8.0, 0.0);
     let num_segments = 10;
-    let segment_length = 0.6;  // Each segment is 0.6 units (total rope = 6.0)
-    let particle_mass = 0.3;   // Very light particles for more dynamic motion
+    let segment_length = 0.6; // Each segment is 0.6 units (total rope = 6.0)
+    let particle_mass = 0.3; // Very light particles for more dynamic motion
 
     // Create points tightly bunched in a small ball near the anchor
     let mut points: Vec<(f64, f64, f64)> = Vec::with_capacity(num_segments + 1);
@@ -359,9 +366,9 @@ fn setup_rope_scenario(sim_state: &mut SimulationState) {
         let angle = (i as f64) * 1.8;
         let intensity = 4.0 + (i as f64) * 0.5; // Stronger for particles further down the chain
         rope_chain.particles[i].velocity = Velocity3D {
-            x: intensity * angle.cos(),  // Strong outward velocity
-            y: -3.0,                      // Strong downward
-            z: intensity * angle.sin(),  // Strong outward velocity
+            x: intensity * angle.cos(), // Strong outward velocity
+            y: -3.0,                    // Strong downward
+            z: intensity * angle.sin(), // Strong outward velocity
         };
     }
 
@@ -372,7 +379,11 @@ fn setup_rope_scenario(sim_state: &mut SimulationState) {
             particle.velocity.x,
             particle.velocity.y,
             particle.velocity.z,
-            (particle.position.x, particle.position.y, particle.position.z),
+            (
+                particle.position.x,
+                particle.position.y,
+                particle.position.z,
+            ),
         );
         sim_state.objects.push(obj);
         sim_state.anchored.push(i == 0); // First particle is anchored
@@ -400,15 +411,15 @@ fn setup_hinge_scenario(sim_state: &mut SimulationState) {
     // Door starts horizontal (lying flat in X-Z plane)
     // The door extends in the +Z direction from the hinge
     // Position represents center of mass of the door panel
-    let door_offset = 1.5_f64;  // Distance from hinge to door center
+    let door_offset = 1.5_f64; // Distance from hinge to door center
 
     // Door starts perfectly horizontal: at hinge Y level, offset in +Z
     let door_x = hinge_pos.0;
-    let door_y = hinge_pos.1;  // Same Y level as hinge
-    let door_z = hinge_pos.2 + door_offset;  // Offset in +Z direction
+    let door_y = hinge_pos.1; // Same Y level as hinge
+    let door_z = hinge_pos.2 + door_offset; // Offset in +Z direction
 
     let frame = ObjectIn3D::new(f64::INFINITY, 0.0, 0.0, 0.0, hinge_pos);
-    let door = ObjectIn3D::new(5.0, 0.0, 0.0, 0.0, (door_x, door_y, door_z));  // Heavier door for better physics
+    let door = ObjectIn3D::new(5.0, 0.0, 0.0, 0.0, (door_x, door_y, door_z)); // Heavier door for better physics
 
     sim_state.objects.push(frame.clone());
     sim_state.objects.push(door.clone());
@@ -425,12 +436,13 @@ fn setup_hinge_scenario(sim_state: &mut SimulationState) {
     let hinge = Hinge3D::new(
         frame,
         door,
-        hinge_pos,        // Anchor point at hinge edge
-        (1.0, 0.0, 0.0),  // X axis rotation - door swings in Y-Z plane
-    ).unwrap()
-        .with_limits(-0.05, std::f64::consts::FRAC_PI_2 - 0.1)  // Nearly closed to ~80 degrees open
-        .with_material(&steel)       // Steel restitution (0.85) for realistic bounce
-        .with_angular_damping(1.2); // Small friction in hinge, 1/s (was 2% per 60 Hz call)
+        hinge_pos,       // Anchor point at hinge edge
+        (1.0, 0.0, 0.0), // X axis rotation - door swings in Y-Z plane
+    )
+    .unwrap()
+    .with_limits(-0.05, std::f64::consts::FRAC_PI_2 - 0.1) // Nearly closed to ~80 degrees open
+    .with_material(&steel) // Steel restitution (0.85) for realistic bounce
+    .with_angular_damping(1.2); // Small friction in hinge, 1/s (was 2% per 60 Hz call)
 
     sim_state.hinges.push(hinge);
 }
@@ -441,18 +453,32 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
     }
 
     let dt = DT as f64;
-    let gravity = if sim_state.gravity_enabled { -9.81 } else { 0.0 };
+    let gravity = if sim_state.gravity_enabled {
+        -9.81
+    } else {
+        0.0
+    };
     let num_objects = sim_state.objects.len();
     let log_this_frame = sim_state.step_count % 120 == 0; // Log every 2 seconds
 
     if log_this_frame {
-        println!("\n=== Step {} ({:?}) ===", sim_state.step_count, sim_state.scenario);
+        println!(
+            "\n=== Step {} ({:?}) ===",
+            sim_state.step_count, sim_state.scenario
+        );
         println!("Before gravity/integration:");
         for (i, obj) in sim_state.objects.iter().enumerate() {
-            println!("  obj[{}]: pos=({:.2}, {:.2}, {:.2}) vel=({:.2}, {:.2}, {:.2}) anchored={}",
-                i, obj.position.x, obj.position.y, obj.position.z,
-                obj.velocity.x, obj.velocity.y, obj.velocity.z,
-                sim_state.anchored[i]);
+            println!(
+                "  obj[{}]: pos=({:.2}, {:.2}, {:.2}) vel=({:.2}, {:.2}, {:.2}) anchored={}",
+                i,
+                obj.position.x,
+                obj.position.y,
+                obj.position.z,
+                obj.velocity.x,
+                obj.velocity.y,
+                obj.velocity.z,
+                sim_state.anchored[i]
+            );
         }
     }
 
@@ -553,8 +579,10 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
             // Use fewer iterations for more stretchy/bouncy behavior
             const ROPE_ITERATIONS: usize = 6; // Lower than SOLVER_ITERATIONS for more dynamic rope
             let particle_data: Vec<_> = if let Some(rope_chain) = &mut sim_state.rope_chain {
-                let _ = rope_chain.step(dt, gravity, ROPE_ITERATIONS, None);  // No damping for dynamic motion
-                rope_chain.particles.iter()
+                let _ = rope_chain.step(dt, gravity, ROPE_ITERATIONS, None); // No damping for dynamic motion
+                rope_chain
+                    .particles
+                    .iter()
                     .map(|p| (p.position.clone(), p.velocity.clone()))
                     .collect()
             } else {
@@ -581,15 +609,25 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
     }
 
     // Hinge now handles gravity internally via angular dynamics
-    let use_external_gravity = !matches!(sim_state.scenario, Scenario::Pendulum | Scenario::SoftBody | Scenario::Rope | Scenario::Hinge);
+    let use_external_gravity = !matches!(
+        sim_state.scenario,
+        Scenario::Pendulum | Scenario::SoftBody | Scenario::Rope | Scenario::Hinge
+    );
 
     if log_this_frame {
         println!("After gravity+integration, before constraints:");
         for (i, obj) in sim_state.objects.iter().enumerate() {
             if !sim_state.anchored[i] {
-                println!("  obj[{}]: pos=({:.2}, {:.2}, {:.2}) vel=({:.2}, {:.2}, {:.2})",
-                    i, obj.position.x, obj.position.y, obj.position.z,
-                    obj.velocity.x, obj.velocity.y, obj.velocity.z);
+                println!(
+                    "  obj[{}]: pos=({:.2}, {:.2}, {:.2}) vel=({:.2}, {:.2}, {:.2})",
+                    i,
+                    obj.position.x,
+                    obj.position.y,
+                    obj.position.z,
+                    obj.velocity.x,
+                    obj.velocity.y,
+                    obj.velocity.z
+                );
             }
         }
     }
@@ -602,10 +640,17 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
     if log_this_frame && !sim_state.joints.is_empty() {
         println!("Constraints before solve:");
         for (i, joint) in sim_state.joints.iter().enumerate() {
-            println!("  joint[{}]: obj1=({:.2},{:.2},{:.2}) obj2=({:.2},{:.2},{:.2}) dist={:.2}",
-                i, joint.object1.position.x, joint.object1.position.y, joint.object1.position.z,
-                joint.object2.position.x, joint.object2.position.y, joint.object2.position.z,
-                joint.constraint_distance);
+            println!(
+                "  joint[{}]: obj1=({:.2},{:.2},{:.2}) obj2=({:.2},{:.2},{:.2}) dist={:.2}",
+                i,
+                joint.object1.position.x,
+                joint.object1.position.y,
+                joint.object1.position.z,
+                joint.object2.position.x,
+                joint.object2.position.y,
+                joint.object2.position.z,
+                joint.constraint_distance
+            );
         }
     }
 
@@ -636,9 +681,16 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
     if log_this_frame && !sim_state.joints.is_empty() {
         println!("Constraints after solve:");
         for (i, joint) in sim_state.joints.iter().enumerate() {
-            println!("  joint[{}]: obj1=({:.2},{:.2},{:.2}) obj2=({:.2},{:.2},{:.2})",
-                i, joint.object1.position.x, joint.object1.position.y, joint.object1.position.z,
-                joint.object2.position.x, joint.object2.position.y, joint.object2.position.z);
+            println!(
+                "  joint[{}]: obj1=({:.2},{:.2},{:.2}) obj2=({:.2},{:.2},{:.2})",
+                i,
+                joint.object1.position.x,
+                joint.object1.position.y,
+                joint.object1.position.z,
+                joint.object2.position.x,
+                joint.object2.position.y,
+                joint.object2.position.z
+            );
         }
     }
 
@@ -648,9 +700,16 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
     if log_this_frame {
         println!("After constraints copied back:");
         for (i, obj) in sim_state.objects.iter().enumerate() {
-            println!("  obj[{}]: pos=({:.2}, {:.2}, {:.2}) vel=({:.2}, {:.2}, {:.2})",
-                i, obj.position.x, obj.position.y, obj.position.z,
-                obj.velocity.x, obj.velocity.y, obj.velocity.z);
+            println!(
+                "  obj[{}]: pos=({:.2}, {:.2}, {:.2}) vel=({:.2}, {:.2}, {:.2})",
+                i,
+                obj.position.x,
+                obj.position.y,
+                obj.position.z,
+                obj.velocity.x,
+                obj.velocity.y,
+                obj.velocity.z
+            );
         }
     }
 
@@ -902,10 +961,7 @@ fn sync_visuals(
     }
 }
 
-fn draw_constraint_lines(
-    sim_state: Res<SimulationState>,
-    mut gizmos: Gizmos,
-) {
+fn draw_constraint_lines(sim_state: Res<SimulationState>, mut gizmos: Gizmos) {
     let joint_color = Color::srgb(0.9, 0.9, 0.2);
     let spring_color = Color::srgb(0.2, 0.9, 0.3);
     let rope_color = Color::srgb(0.9, 0.5, 0.2);
@@ -1012,8 +1068,16 @@ fn draw_constraint_lines(
             hinge.axis.1 as f32,
             hinge.axis.2 as f32,
         );
-        gizmos.line(anchor - axis * 0.5, anchor + axis * 0.5, Color::srgb(0.9, 0.2, 0.9));
-        gizmos.sphere(Isometry3d::from_translation(anchor), 0.15, Color::srgb(0.9, 0.2, 0.9));
+        gizmos.line(
+            anchor - axis * 0.5,
+            anchor + axis * 0.5,
+            Color::srgb(0.9, 0.2, 0.9),
+        );
+        gizmos.sphere(
+            Isometry3d::from_translation(anchor),
+            0.15,
+            Color::srgb(0.9, 0.2, 0.9),
+        );
     }
 }
 
@@ -1022,8 +1086,16 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
-        let gravity = if sim_state.gravity_enabled { "ON" } else { "OFF" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
+        let gravity = if sim_state.gravity_enabled {
+            "ON"
+        } else {
+            "OFF"
+        };
         let sim_time = sim_state.step_count as f32 * DT;
 
         let constraint_count = sim_state.joints.len()

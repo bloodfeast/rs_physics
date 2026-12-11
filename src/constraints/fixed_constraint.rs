@@ -3,9 +3,9 @@
 //! This module provides fixed constraints that maintain a constant offset
 //! between two objects, effectively "welding" them together.
 
+use super::solver::{Constraint2D, Constraint3D};
 use crate::models::{ObjectIn2D, ObjectIn3D};
 use crate::utils::PhysicsError;
-use super::solver::{Constraint2D, Constraint3D};
 
 /// A fixed (weld) constraint between two 2D objects.
 ///
@@ -160,7 +160,8 @@ impl Fixed2D {
 
         // Position correction (mass-weighted)
         let max_correction = 0.1;
-        let position_correction = error_magnitude.clamp(-max_correction * 2.0, max_correction * 2.0);
+        let position_correction =
+            error_magnitude.clamp(-max_correction * 2.0, max_correction * 2.0);
 
         self.object1.position.x += position_correction * (inv_mass1 / total_inv_mass) * nx;
         self.object1.position.y += position_correction * (inv_mass1 / total_inv_mass) * ny;
@@ -368,7 +369,8 @@ impl Fixed3D {
 
         // Position correction (mass-weighted)
         let max_correction = 0.1;
-        let position_correction = error_magnitude.clamp(-max_correction * 2.0, max_correction * 2.0);
+        let position_correction =
+            error_magnitude.clamp(-max_correction * 2.0, max_correction * 2.0);
 
         self.object1.position.x += position_correction * (inv_mass1 / total_inv_mass) * nx;
         self.object1.position.y += position_correction * (inv_mass1 / total_inv_mass) * ny;
@@ -526,7 +528,11 @@ mod tests {
         use crate::models::{Axis3D, Velocity3D};
         ObjectIn3D {
             mass,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             position: Axis3D { x, y, z },
             forces: Vec::new(),
             material: None,

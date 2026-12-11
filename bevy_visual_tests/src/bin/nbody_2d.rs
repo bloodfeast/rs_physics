@@ -12,9 +12,9 @@
 //! - Escape: Exit
 
 use bevy::prelude::*;
-use bevy_visual_tests::{spawn_info_text, particle_material, SimulationInfoText};
-use rs_physics::gpu::{GpuContext, GpuNBodySimulation, NBodyParticle};
+use bevy_visual_tests::{particle_material, spawn_info_text, SimulationInfoText};
 use rand::Rng;
+use rs_physics::gpu::{GpuContext, GpuNBodySimulation, NBodyParticle};
 
 const DT: f32 = 0.002;
 const G: f32 = 10.0;
@@ -32,13 +32,16 @@ fn main() {
         }))
         .init_resource::<SimulationState>()
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            simulation_step,
-            sync_particles,
-            update_info_text,
-            handle_input,
-            camera_controls,
-        ))
+        .add_systems(
+            Update,
+            (
+                simulation_step,
+                sync_particles,
+                update_info_text,
+                handle_input,
+                camera_controls,
+            ),
+        )
         .run();
 }
 
@@ -160,13 +163,7 @@ fn load_preset(
 
     // Create GPU simulation
     if let Some(gpu) = &sim_state.gpu {
-        sim_state.simulation = Some(GpuNBodySimulation::new(
-            gpu,
-            &particles,
-            DT,
-            G,
-            SOFTENING,
-        ));
+        sim_state.simulation = Some(GpuNBodySimulation::new(gpu, &particles, DT, G, SOFTENING));
     }
 
     // Create mesh for particles
@@ -257,11 +254,11 @@ fn create_solar_system() -> Vec<NBodyParticle> {
 
     // Planets at different distances
     let planet_data = [
-        (10.0, 5.0),   // Inner planet
-        (20.0, 3.0),   //
-        (35.0, 8.0),   //
-        (50.0, 2.0),   //
-        (70.0, 15.0),  // Gas giant
+        (10.0, 5.0),  // Inner planet
+        (20.0, 3.0),  //
+        (35.0, 8.0),  //
+        (50.0, 2.0),  //
+        (70.0, 15.0), // Gas giant
     ];
 
     for (distance, mass) in planet_data {
@@ -368,7 +365,11 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f32 * DT;
 
         **text = format!(

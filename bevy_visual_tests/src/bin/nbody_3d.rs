@@ -13,11 +13,10 @@
 
 use bevy::prelude::*;
 use bevy_visual_tests::{
-    spawn_orbit_camera, spawn_info_text, particle_material,
-    OrbitCameraPlugin, SimulationInfoText,
+    particle_material, spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText,
 };
-use rs_physics::gpu::{GpuContext, GpuNBody3DSimulation, NBody3DParticle};
 use rand::Rng;
+use rs_physics::gpu::{GpuContext, GpuNBody3DSimulation, NBody3DParticle};
 
 const NUM_PARTICLES: usize = 20000;
 const BOX_SIZE: f32 = 100.0;
@@ -38,12 +37,15 @@ fn main() {
         .add_plugins(OrbitCameraPlugin)
         .init_resource::<SimulationState>()
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            simulation_step,
-            sync_particles,
-            update_info_text,
-            handle_input,
-        ))
+        .add_systems(
+            Update,
+            (
+                simulation_step,
+                sync_particles,
+                update_info_text,
+                handle_input,
+            ),
+        )
         .run();
 }
 
@@ -101,12 +103,7 @@ fn setup(
 
     // Create GPU simulation
     let simulation = GpuNBody3DSimulation::new(
-        &gpu,
-        &particles,
-        DT,
-        G,
-        SOFTENING,
-        None, // No periodic boundaries for visualization
+        &gpu, &particles, DT, G, SOFTENING, None, // No periodic boundaries for visualization
     );
 
     sim_state.gpu = Some(gpu);
@@ -257,7 +254,11 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f32 * DT;
 
         **text = format!(
@@ -271,11 +272,7 @@ fn update_info_text(
              A/D: Rotate | W/S: Tilt\n\
              Q/E: Zoom | Space: Pause\n\
              R: Reset | Esc: Exit",
-            status,
-            NUM_PARTICLES,
-            sim_state.step_count,
-            sim_time,
-            sim_state.steps_per_frame,
+            status, NUM_PARTICLES, sim_state.step_count, sim_time, sim_state.steps_per_frame,
         );
     }
 }
@@ -294,12 +291,7 @@ fn handle_input(
         if let Some(gpu) = &sim_state.gpu {
             let particles = create_initial_particles();
             sim_state.simulation = Some(GpuNBody3DSimulation::new(
-                gpu,
-                &particles,
-                DT,
-                G,
-                SOFTENING,
-                None,
+                gpu, &particles, DT, G, SOFTENING, None,
             ));
             sim_state.step_count = 0;
         }

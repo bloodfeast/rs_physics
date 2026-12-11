@@ -432,7 +432,9 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
             lanes[lane] += ca[lane] * cb[lane];
         }
     }
-    ((lanes[0] + lanes[1]) + (lanes[2] + lanes[3])) + ((lanes[4] + lanes[5]) + (lanes[6] + lanes[7])) + tail
+    ((lanes[0] + lanes[1]) + (lanes[2] + lanes[3]))
+        + ((lanes[4] + lanes[5]) + (lanes[6] + lanes[7]))
+        + tail
 }
 
 /// Solves `A·p = b` by preconditioned conjugate gradient, starting from the `p`
@@ -614,7 +616,11 @@ mod tests {
     fn test_solver_config_sor_out_of_range_is_rejected_not_panicking() {
         for bad in [2.0, 0.0, -0.5, 2.5, f64::NAN, f64::INFINITY] {
             let config = SolverConfig::sor(6, bad);
-            assert_eq!(config.validate(), Err(PhysicsError::InvalidCoefficient), "relaxation {bad}");
+            assert_eq!(
+                config.validate(),
+                Err(PhysicsError::InvalidCoefficient),
+                "relaxation {bad}"
+            );
         }
     }
 
@@ -624,7 +630,10 @@ mod tests {
             let config = SolverConfig::default().with_pressure_tolerance(bad, 100);
             assert!(config.validate().is_err(), "tolerance {bad}");
         }
-        assert!(SolverConfig::default().with_pressure_tolerance(1e-10, 0).validate().is_ok());
+        assert!(SolverConfig::default()
+            .with_pressure_tolerance(1e-10, 0)
+            .validate()
+            .is_ok());
     }
 
     #[test]
@@ -649,18 +658,34 @@ mod tests {
 
     #[test]
     fn test_boundary_type_from_legacy() {
-        assert_eq!(BoundaryType::from_legacy_int(0), Some(BoundaryType::Density));
-        assert_eq!(BoundaryType::from_legacy_int(1), Some(BoundaryType::VelocityX));
-        assert_eq!(BoundaryType::from_legacy_int(2), Some(BoundaryType::VelocityY));
-        assert_eq!(BoundaryType::from_legacy_int(3), Some(BoundaryType::VelocityZ));
+        assert_eq!(
+            BoundaryType::from_legacy_int(0),
+            Some(BoundaryType::Density)
+        );
+        assert_eq!(
+            BoundaryType::from_legacy_int(1),
+            Some(BoundaryType::VelocityX)
+        );
+        assert_eq!(
+            BoundaryType::from_legacy_int(2),
+            Some(BoundaryType::VelocityY)
+        );
+        assert_eq!(
+            BoundaryType::from_legacy_int(3),
+            Some(BoundaryType::VelocityZ)
+        );
         assert_eq!(BoundaryType::from_legacy_int(4), None);
         assert_eq!(BoundaryType::from_legacy_int(-1), None);
     }
 
     #[test]
     fn test_boundary_type_roundtrip() {
-        for b in [BoundaryType::Density, BoundaryType::VelocityX,
-                  BoundaryType::VelocityY, BoundaryType::VelocityZ] {
+        for b in [
+            BoundaryType::Density,
+            BoundaryType::VelocityX,
+            BoundaryType::VelocityY,
+            BoundaryType::VelocityZ,
+        ] {
             assert_eq!(BoundaryType::from_legacy_int(b.to_legacy_int()), Some(b));
         }
     }
@@ -689,7 +714,13 @@ mod tests {
         };
         // A known solution, then its right-hand side.
         let exact: Vec<f64> = (0..len)
-            .map(|i| if i == 0 || i == len - 1 { 0.0 } else { (0.3 * i as f64).cos() })
+            .map(|i| {
+                if i == 0 || i == len - 1 {
+                    0.0
+                } else {
+                    (0.3 * i as f64).cos()
+                }
+            })
             .collect();
         let mut b = vec![0.0; len];
         apply(&exact, &mut b);
@@ -700,8 +731,17 @@ mod tests {
         assert!(iterations <= n, "{iterations} iterations");
         let shift = (1..=n).map(|i| exact[i] - p[i]).sum::<f64>() / n as f64;
         for i in 1..=n {
-            assert!((p[i] + shift - exact[i]).abs() < 1e-9, "cell {i}: {} vs {}", p[i] + shift, exact[i]);
+            assert!(
+                (p[i] + shift - exact[i]).abs() < 1e-9,
+                "cell {i}: {} vs {}",
+                p[i] + shift,
+                exact[i]
+            );
         }
-        assert_eq!((p[0], p[len - 1]), (0.0, 0.0), "the ring must stay untouched");
+        assert_eq!(
+            (p[0], p[len - 1]),
+            (0.0, 0.0),
+            "the ring must stay untouched"
+        );
     }
 }

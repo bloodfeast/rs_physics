@@ -97,12 +97,8 @@ fn debris(count: usize) -> Vec<RigidBodyRotation> {
                 0.05 + 0.03 * t,
             );
             let mut body = RigidBodyRotation::new(tensor).expect("box tensors are realizable");
-            body.set_angular_velocity_body((
-                4.0 + 3.0 * t,
-                0.7 - 1.4 * t,
-                11.0 - 6.0 * t,
-            ))
-            .expect("finite");
+            body.set_angular_velocity_body((4.0 + 3.0 * t, 0.7 - 1.4 * t, 11.0 - 6.0 * t))
+                .expect("finite");
             body
         })
         .collect()
@@ -132,8 +128,16 @@ fn omega_only_step(
         }
     };
     let k1 = deriv(w);
-    let k2 = deriv((w.0 + 0.5 * h * k1.0, w.1 + 0.5 * h * k1.1, w.2 + 0.5 * h * k1.2));
-    let k3 = deriv((w.0 + 0.5 * h * k2.0, w.1 + 0.5 * h * k2.1, w.2 + 0.5 * h * k2.2));
+    let k2 = deriv((
+        w.0 + 0.5 * h * k1.0,
+        w.1 + 0.5 * h * k1.1,
+        w.2 + 0.5 * h * k1.2,
+    ));
+    let k3 = deriv((
+        w.0 + 0.5 * h * k2.0,
+        w.1 + 0.5 * h * k2.1,
+        w.2 + 0.5 * h * k2.2,
+    ));
     let k4 = deriv((w.0 + h * k3.0, w.1 + h * k3.1, w.2 + h * k3.2));
     let s = h / 6.0;
     (
@@ -151,9 +155,7 @@ fn bench_batch(c: &mut Criterion) {
 
     group.bench_function("step_many/520", |b| {
         let mut bodies = seed.clone();
-        b.iter(|| {
-            RigidBodyRotation::step_many(black_box(&mut bodies), black_box(DT)).unwrap()
-        });
+        b.iter(|| RigidBodyRotation::step_many(black_box(&mut bodies), black_box(DT)).unwrap());
     });
 
     group.bench_function("step_loop/520", |b| {

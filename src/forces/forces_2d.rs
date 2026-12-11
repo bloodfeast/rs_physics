@@ -1,8 +1,8 @@
-use log::warn;
-use rayon::prelude::*;
 use crate::forces::Force;
 use crate::models::ObjectIn2D;
 use crate::utils::PhysicsConstants;
+use log::warn;
+use rayon::prelude::*;
 
 pub struct PhysicsSystem2D {
     objects: Vec<ObjectIn2D>,
@@ -122,7 +122,10 @@ impl PhysicsSystem2D {
     /// system.update(0.1);
     /// assert_eq!(system.get_object(0).unwrap().position.x, 0.5);
     /// ```
-    #[allow(clippy::assign_op_pattern, reason = "`*=` would swap the operands of the restitution multiply")]
+    #[allow(
+        clippy::assign_op_pattern,
+        reason = "`*=` would swap the operands of the restitution multiply"
+    )]
     pub fn update(&mut self, time_step: f64) {
         self.objects.par_iter_mut().for_each(|object| {
             // Sum forces as vectors.
@@ -158,8 +161,8 @@ impl PhysicsSystem2D {
                 if object.velocity.y < -0.1 {
                     // Define restitution and friction values.
                     let restitution = 0.0; // 0 = fully inelastic (no bounce)
-                    let friction = 0.1;    // adjust friction to reduce horizontal momentum on landing
-                    // Apply restitution to vertical velocity.
+                    let friction = 0.1; // adjust friction to reduce horizontal momentum on landing
+                                        // Apply restitution to vertical velocity.
                     object.velocity.y = -restitution * object.velocity.y;
                     // Reduce horizontal velocity by friction.
                     object.velocity.x *= 1.0 - friction;
@@ -172,7 +175,9 @@ impl PhysicsSystem2D {
             // No need to recompose velocity and direction as we now use velocity components directly
 
             // Optionally clear forces after applying them, or let them persist for a duration.
-            object.forces.retain(|f| matches!(f, Force::Gravity(_)) || matches!(f, Force::Drag { .. }));
+            object
+                .forces
+                .retain(|f| matches!(f, Force::Gravity(_)) || matches!(f, Force::Drag { .. }));
         });
     }
 
@@ -184,13 +189,11 @@ impl PhysicsSystem2D {
     /// system.apply_gravity();
     /// ```
     pub fn apply_gravity(&mut self) {
-        self.objects
-            .par_iter_mut()
-            .for_each(|object| {
-                let force = Force::Gravity(self.constants.gravity);
-                object.forces.retain(|f| !matches!(f, Force::Gravity(_)));
-                object.add_force(force);
-            });
+        self.objects.par_iter_mut().for_each(|object| {
+            let force = Force::Gravity(self.constants.gravity);
+            object.forces.retain(|f| !matches!(f, Force::Gravity(_)));
+            object.add_force(force);
+        });
     }
 
     /// Applies drag to all objects in the system.
@@ -204,13 +207,14 @@ impl PhysicsSystem2D {
     /// system.apply_drag(0.45, 1.0);
     /// ```
     pub fn apply_drag(&mut self, drag_coefficient: f64, cross_sectional_area: f64) {
-        self.objects
-            .par_iter_mut()
-            .for_each(|object| {
-                let force = Force::Drag { coefficient: drag_coefficient, area: cross_sectional_area };
-                object.forces.retain(|f| !matches!(f, Force::Drag { .. }));
-                object.add_force(force);
-            });
+        self.objects.par_iter_mut().for_each(|object| {
+            let force = Force::Drag {
+                coefficient: drag_coefficient,
+                area: cross_sectional_area,
+            };
+            object.forces.retain(|f| !matches!(f, Force::Drag { .. }));
+            object.add_force(force);
+        });
     }
 
     /// Applies spring force to all objects in the system.
@@ -224,13 +228,14 @@ impl PhysicsSystem2D {
     /// system.apply_spring_force(1.0, 0.1);
     /// ```
     pub fn apply_spring_force(&mut self, spring_constant: f64, displacement: f64) {
-        self.objects
-            .par_iter_mut()
-            .for_each(|object| {
-                let force = Force::Spring { k: spring_constant, x: displacement };
-                object.forces.retain(|f| !matches!(f, Force::Spring { .. }));
-                object.add_force(force);
-            });
+        self.objects.par_iter_mut().for_each(|object| {
+            let force = Force::Spring {
+                k: spring_constant,
+                x: displacement,
+            };
+            object.forces.retain(|f| !matches!(f, Force::Spring { .. }));
+            object.add_force(force);
+        });
     }
 
     /// Clears all forces from all objects in the system.

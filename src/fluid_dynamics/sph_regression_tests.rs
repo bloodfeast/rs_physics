@@ -42,7 +42,11 @@ fn cached_neighbours(f: &SphFluid, i: usize) -> Vec<usize> {
     let k = f.slot_of[i] as usize;
     let (c, local) = (k / SPH_CHUNK, k % SPH_CHUNK);
     let list = &f.lists[c];
-    let begin = if local == 0 { 0 } else { list.end[local - 1] as usize };
+    let begin = if local == 0 {
+        0
+    } else {
+        list.end[local - 1] as usize
+    };
     let end = list.end[local] as usize;
     list.index[begin..end]
         .iter()
@@ -415,7 +419,11 @@ fn step_ignores_non_finite_dt_and_gravity() {
             f.step(dt, g, flat);
         }));
         assert!(r.is_ok(), "dt = {dt}, g = {g}: step panicked");
-        assert_eq!(f.position(0), before, "dt = {dt}, g = {g}: step was not a no-op");
+        assert_eq!(
+            f.position(0),
+            before,
+            "dt = {dt}, g = {g}: step was not a no-op"
+        );
     }
 }
 

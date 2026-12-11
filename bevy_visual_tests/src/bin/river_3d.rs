@@ -138,7 +138,15 @@ fn main() {
         .add_systems(Startup, setup)
         .add_systems(
             Update,
-            (controls, step_river, sync_water, sync_terrain, float_logs, orbit_camera, update_hud)
+            (
+                controls,
+                step_river,
+                sync_water,
+                sync_terrain,
+                float_logs,
+                orbit_camera,
+                update_hud,
+            )
                 .chain(),
         )
         .run();
@@ -152,7 +160,11 @@ fn setup(
 ) {
     let river = &sim.river;
     let terrain = meshes.add(grid_mesh(river, |k| river.beds()[k] as f32, terrain_colour));
-    let water = meshes.add(grid_mesh(river, |k| water_height(river, k), |_, _| [0.2, 0.4, 0.6, 0.8]));
+    let water = meshes.add(grid_mesh(
+        river,
+        |k| water_height(river, k),
+        |_, _| [0.2, 0.4, 0.6, 0.8],
+    ));
 
     commands.spawn((
         Mesh3d(terrain.clone()),
@@ -187,7 +199,11 @@ fn setup(
             Mesh3d(log_mesh.clone()),
             MeshMaterial3d(log_material.clone()),
             Transform::default(),
-            Log { x: -1.0 - 9.0 * n as f64, z: channel_z(0.0), spin: 0.0 },
+            Log {
+                x: -1.0 - 9.0 * n as f64,
+                z: channel_z(0.0),
+                spin: 0.0,
+            },
         ));
     }
 
@@ -202,11 +218,18 @@ fn setup(
     commands.spawn((
         Camera3d::default(),
         Transform::default(),
-        OrbitCamera { yaw: -0.6, pitch: 0.75, distance: 170.0 },
+        OrbitCamera {
+            yaw: -0.6,
+            pitch: 0.75,
+            distance: 170.0,
+        },
     ));
     commands.spawn((
         Text::new(""),
-        TextFont { font_size: 18.0, ..default() },
+        TextFont {
+            font_size: 18.0,
+            ..default()
+        },
         TextColor(Color::WHITE),
         Node {
             position_type: PositionType::Absolute,
@@ -237,7 +260,11 @@ fn terrain_colour(river: &ShallowWater, k: usize) -> [f32; 4] {
     let grass = [0.28, 0.46, 0.20];
     let dry = [0.62, 0.58, 0.38];
     let mix = |a: [f32; 3], c: [f32; 3], s: f32| [0, 1, 2].map(|i| a[i] + (c[i] - a[i]) * s);
-    let c = if t < 0.3 { mix(mud, grass, t / 0.3) } else { mix(grass, dry, (t - 0.3) / 0.7) };
+    let c = if t < 0.3 {
+        mix(mud, grass, t / 0.3)
+    } else {
+        mix(grass, dry, (t - 0.3) / 0.7)
+    };
     [c[0], c[1], c[2], 1.0]
 }
 
@@ -280,11 +307,14 @@ fn grid_mesh(
             indices.extend_from_slice(&[k, below, right, right, below, below + 1]);
         }
     }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
-        .with_inserted_indices(Indices::U32(indices))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 fn grid_normals(positions: &[[f32; 3]], nx: usize, nz: usize) -> Vec<[f32; 3]> {
@@ -376,9 +406,12 @@ fn step_river(time: Res<Time>, mut sim: ResMut<Sim>) {
 }
 
 fn sync_water(sim: Res<Sim>, handles: Res<MeshHandles>, mut meshes: ResMut<Assets<Mesh>>) {
-    let Some(mesh) = meshes.get_mut(&handles.water) else { return };
+    let Some(mesh) = meshes.get_mut(&handles.water) else {
+        return;
+    };
     let river = &sim.river;
-    let Some(VertexAttributeValues::Float32x3(positions)) = mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    let Some(VertexAttributeValues::Float32x3(positions)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
     else {
         return;
     };
@@ -386,7 +419,9 @@ fn sync_water(sim: Res<Sim>, handles: Res<MeshHandles>, mut meshes: ResMut<Asset
         p[1] = water_height(river, k);
     }
     let normals = grid_normals(positions, river.nx(), river.nz());
-    let colours: Vec<[f32; 4]> = (0..river.nx() * river.nz()).map(|k| water_colour(river, k)).collect();
+    let colours: Vec<[f32; 4]> = (0..river.nx() * river.nz())
+        .map(|k| water_colour(river, k))
+        .collect();
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
 }
@@ -463,7 +498,11 @@ fn orbit_camera(
         if keys.pressed(KeyCode::KeyE) {
             orbit.distance = (orbit.distance + 60.0 * dt).min(320.0);
         }
-        let target = Vec3::new(NX as f32 * DX as f32 / 2.0, 0.0, NZ as f32 * DX as f32 / 2.0);
+        let target = Vec3::new(
+            NX as f32 * DX as f32 / 2.0,
+            0.0,
+            NZ as f32 * DX as f32 / 2.0,
+        );
         let offset = Vec3::new(
             orbit.yaw.cos() * orbit.pitch.cos(),
             orbit.pitch.sin(),
@@ -474,7 +513,9 @@ fn orbit_camera(
 }
 
 fn update_hud(sim: Res<Sim>, mut hud: Query<&mut Text, With<Hud>>) {
-    let Ok(mut text) = hud.get_single_mut() else { return };
+    let Ok(mut text) = hud.get_single_mut() else {
+        return;
+    };
     let river = &sim.river;
     let wet = river.depths().iter().filter(|&&h| h > WET).count();
     text.0 = format!(
@@ -492,7 +533,11 @@ fn update_hud(sim: Res<Sim>, mut hud: Query<&mut Text, With<Hud>>) {
         100.0 * wet as f64 / (river.nx() * river.nz()) as f64,
         sim.last_ms,
         sim.last_substeps,
-        if sim.flood_left > 0.0 { format!("   FLOOD {:.0} s", sim.flood_left) } else { String::new() },
+        if sim.flood_left > 0.0 {
+            format!("   FLOOD {:.0} s", sim.flood_left)
+        } else {
+            String::new()
+        },
         if sim.paused { "   PAUSED" } else { "" },
     );
 }

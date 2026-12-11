@@ -3,8 +3,8 @@
 //! This module provides backwards-compatible 1D rotational dynamics.
 //! For new code, consider using `AngularState2D` and `InertiaScalar` directly.
 
-use crate::utils::PhysicsError;
 use super::inertia::{InertiaScalar, Shape2D};
+use crate::utils::PhysicsError;
 
 /// Shape types for moment of inertia calculations
 ///
@@ -140,7 +140,11 @@ pub fn calculate_rotational_kinetic_energy(obj: &RotationalObject) -> f64 {
 /// let mut obj = RotationalObject::new(2.0, 0.5).unwrap();
 /// apply_torque(&mut obj, 10.0, 2.0).unwrap();
 /// ```
-pub fn apply_torque(obj: &mut RotationalObject, torque: f64, time: f64) -> Result<(), PhysicsError> {
+pub fn apply_torque(
+    obj: &mut RotationalObject,
+    torque: f64,
+    time: f64,
+) -> Result<(), PhysicsError> {
     if time <= 0.0 {
         return Err(PhysicsError::InvalidTime);
     }
@@ -172,7 +176,11 @@ pub fn apply_torque(obj: &mut RotationalObject, torque: f64, time: f64) -> Resul
 ///
 /// let moment = calculate_moment_of_inertia(&ObjectShape::SolidSphere, 1.0, 0.5).unwrap();
 /// ```
-pub fn calculate_moment_of_inertia(shape: &ObjectShape, mass: f64, dimension: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_moment_of_inertia(
+    shape: &ObjectShape,
+    mass: f64,
+    dimension: f64,
+) -> Result<f64, PhysicsError> {
     if mass <= 0.0 {
         return Err(PhysicsError::InvalidMass);
     }
@@ -185,19 +193,19 @@ pub fn calculate_moment_of_inertia(shape: &ObjectShape, mass: f64, dimension: f6
         ObjectShape::SolidSphere => {
             // I = (2/5) * m * r² for solid sphere
             0.4 * mass * dimension * dimension
-        },
+        }
         ObjectShape::HollowSphere => {
             // I = (2/3) * m * r² for hollow sphere
             (2.0 / 3.0) * mass * dimension * dimension
-        },
+        }
         ObjectShape::SolidCylinder => {
             // I = (1/2) * m * r² for solid cylinder (about axis)
             Shape2D::Disk(dimension).moment_of_inertia(mass).value()
-        },
+        }
         ObjectShape::Rod => {
             // I = (1/12) * m * L² for rod about center
             Shape2D::Rod(dimension).moment_of_inertia(mass).value()
-        },
+        }
     };
 
     Ok(result)

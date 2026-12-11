@@ -620,7 +620,9 @@ mod tests {
 
     #[test]
     fn test_solver_2d_warm_starting() {
-        let mut solver = UnifiedSolver2D::new(10, 0.001).unwrap().with_warm_starting(true);
+        let mut solver = UnifiedSolver2D::new(10, 0.001)
+            .unwrap()
+            .with_warm_starting(true);
         solver.add_constraint(Box::new(TestConstraint2D::new(1.0)));
 
         // First solve
@@ -633,7 +635,9 @@ mod tests {
 
     #[test]
     fn test_solver_2d_warm_start_cache_reset() {
-        let mut solver = UnifiedSolver2D::new(10, 0.001).unwrap().with_warm_starting(true);
+        let mut solver = UnifiedSolver2D::new(10, 0.001)
+            .unwrap()
+            .with_warm_starting(true);
         solver.add_constraint(Box::new(TestConstraint2D::new(1.0)));
         solver.solve(0.016).unwrap();
 
@@ -754,7 +758,9 @@ mod tests {
 
     #[test]
     fn test_solver_3d_warm_starting() {
-        let mut solver = UnifiedSolver3D::new(10, 0.001).unwrap().with_warm_starting(true);
+        let mut solver = UnifiedSolver3D::new(10, 0.001)
+            .unwrap()
+            .with_warm_starting(true);
         solver.add_constraint(Box::new(TestConstraint3D::new(1.0)));
 
         // First solve
@@ -767,7 +773,9 @@ mod tests {
 
     #[test]
     fn test_solver_3d_warm_start_cache_reset() {
-        let mut solver = UnifiedSolver3D::new(10, 0.001).unwrap().with_warm_starting(true);
+        let mut solver = UnifiedSolver3D::new(10, 0.001)
+            .unwrap()
+            .with_warm_starting(true);
         solver.add_constraint(Box::new(TestConstraint3D::new(1.0)));
         solver.solve(0.016).unwrap();
 

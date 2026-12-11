@@ -180,7 +180,11 @@ impl Air {
                 "air pressure must be finite and above 0 Pa, got {pressure_pa}"
             )));
         }
-        Ok(Air { temperature: temperature_k, humidity, pressure: pressure_pa })
+        Ok(Air {
+            temperature: temperature_k,
+            humidity,
+            pressure: pressure_pa,
+        })
     }
 
     /// A state of the air with the temperature given in **degrees Celsius**.
@@ -249,7 +253,11 @@ impl Air {
 
     /// 20 °C, half humidity, sea level. The acoustics reference condition.
     pub const fn standard() -> Air {
-        Air { temperature: REFERENCE_TEMPERATURE, humidity: 0.5, pressure: STANDARD_PRESSURE }
+        Air {
+            temperature: REFERENCE_TEMPERATURE,
+            humidity: 0.5,
+            pressure: STANDARD_PRESSURE,
+        }
     }
 
     /// The ICAO standard atmosphere at sea level: 15 °C, dry, 101 325 Pa.
@@ -258,7 +266,11 @@ impl Air {
     /// table quotes and that this crate used to carry as a literal in three places. It
     /// is now computed, so it can be checked against the standard rather than trusted.
     pub const fn sea_level() -> Air {
-        Air { temperature: SEA_LEVEL_TEMPERATURE, humidity: 0.0, pressure: STANDARD_PRESSURE }
+        Air {
+            temperature: SEA_LEVEL_TEMPERATURE,
+            humidity: 0.0,
+            pressure: STANDARD_PRESSURE,
+        }
     }
 
     /// A cold, dry day: −3 °C at 40% humidity.
@@ -266,7 +278,11 @@ impl Air {
     /// Carries high frequencies noticeably further than [`Air::standard`], and is about
     /// 9% denser — so the same shell flies shorter and the same shot is heard further.
     pub const fn winter() -> Air {
-        Air { temperature: 270.0, humidity: 0.4, pressure: STANDARD_PRESSURE }
+        Air {
+            temperature: 270.0,
+            humidity: 0.4,
+            pressure: STANDARD_PRESSURE,
+        }
     }
 
     /// Temperature in kelvin.
@@ -359,8 +375,7 @@ impl Air {
     /// outside anything this crate is for.
     #[inline]
     pub fn density(&self) -> f64 {
-        let dry = self.pressure * MOLAR_MASS_DRY_AIR
-            / (MOLAR_GAS_CONSTANT * self.temperature);
+        let dry = self.pressure * MOLAR_MASS_DRY_AIR / (MOLAR_GAS_CONSTANT * self.temperature);
         dry * (1.0 - HUMIDITY_DENSITY_COEFFICIENT * self.water_vapour_mole_fraction())
     }
 
@@ -380,7 +395,8 @@ impl Air {
     #[inline]
     pub fn dynamic_viscosity(&self) -> f64 {
         let t = self.temperature;
-        SUTHERLAND_MU0 * ((SUTHERLAND_T0 + SUTHERLAND_S) / (t + SUTHERLAND_S))
+        SUTHERLAND_MU0
+            * ((SUTHERLAND_T0 + SUTHERLAND_S) / (t + SUTHERLAND_S))
             * (t / SUTHERLAND_T0).powf(1.5)
     }
 
@@ -477,7 +493,10 @@ mod tests {
         );
         // And by a small amount: about 1% at 20 C, not 10%.
         let drop = 1.0 - damp.density() / dry.density();
-        assert!((0.005..0.02).contains(&drop), "humidity moved density by {drop:.4}");
+        assert!(
+            (0.005..0.02).contains(&drop),
+            "humidity moved density by {drop:.4}"
+        );
     }
 
     /// Ideal gas: halving absolute temperature at fixed pressure doubles density.
@@ -486,15 +505,23 @@ mod tests {
         let dry = Air::new(600.0, 0.0, STANDARD_PRESSURE).unwrap();
         let colder = dry.with_temperature(300.0).unwrap();
         let ratio = colder.density() / dry.density();
-        assert!((ratio - 2.0).abs() < 1e-9, "halving T gave a density ratio of {ratio}");
+        assert!(
+            (ratio - 2.0).abs() < 1e-9,
+            "halving T gave a density ratio of {ratio}"
+        );
     }
 
     /// And linear in pressure.
     #[test]
     fn density_is_linear_in_pressure() {
-        let low = Air::sea_level().with_pressure(STANDARD_PRESSURE / 2.0).unwrap();
+        let low = Air::sea_level()
+            .with_pressure(STANDARD_PRESSURE / 2.0)
+            .unwrap();
         let ratio = Air::sea_level().density() / low.density();
-        assert!((ratio - 2.0).abs() < 1e-9, "halving p gave a density ratio of {ratio}");
+        assert!(
+            (ratio - 2.0).abs() < 1e-9,
+            "halving p gave a density ratio of {ratio}"
+        );
     }
 
     /// Published: 1.81e-5 Pa·s at 20 °C, and 1.789e-5 at the ISA reference. The first is
@@ -542,11 +569,17 @@ mod tests {
     #[test]
     fn saturation_vapour_pressure_matches_the_steam_tables() {
         let at_20c = Air::standard().saturation_vapour_pressure();
-        assert!((at_20c - 2339.0).abs() < 15.0, "20 C: {at_20c:.0} Pa against 2339");
+        assert!(
+            (at_20c - 2339.0).abs() < 15.0,
+            "20 C: {at_20c:.0} Pa against 2339"
+        );
         let at_0c = Air::new(273.15, 0.0, STANDARD_PRESSURE)
             .unwrap()
             .saturation_vapour_pressure();
-        assert!((at_0c - 611.0).abs() < 10.0, "0 C: {at_0c:.0} Pa against 611");
+        assert!(
+            (at_0c - 611.0).abs() < 10.0,
+            "0 C: {at_0c:.0} Pa against 611"
+        );
     }
 
     /// Published: 0.0243 W/(m·K) at 0 °C and 0.0262 at 25 °C. The second is the literal
@@ -554,10 +587,20 @@ mod tests {
     /// is what says deriving it is not a regression.
     #[test]
     fn thermal_conductivity_matches_the_textbook() {
-        let at_0c = Air::new(273.15, 0.0, STANDARD_PRESSURE).unwrap().thermal_conductivity();
-        assert!((at_0c - 0.0243).abs() < 0.0005, "0 C: {at_0c:.4} W/(m K) against 0.0243");
-        let at_25c = Air::new(298.15, 0.0, STANDARD_PRESSURE).unwrap().thermal_conductivity();
-        assert!((at_25c - 0.0262).abs() < 0.0005, "25 C: {at_25c:.4} W/(m K) against 0.0262");
+        let at_0c = Air::new(273.15, 0.0, STANDARD_PRESSURE)
+            .unwrap()
+            .thermal_conductivity();
+        assert!(
+            (at_0c - 0.0243).abs() < 0.0005,
+            "0 C: {at_0c:.4} W/(m K) against 0.0243"
+        );
+        let at_25c = Air::new(298.15, 0.0, STANDARD_PRESSURE)
+            .unwrap()
+            .thermal_conductivity();
+        assert!(
+            (at_25c - 0.0262).abs() < 0.0005,
+            "25 C: {at_25c:.4} W/(m K) against 0.0262"
+        );
     }
 
     /// **This is the test that keeps the airs from diverging again.**
@@ -607,7 +650,11 @@ mod tests {
     #[cfg(feature = "fluid_dynamics")]
     fn the_isa_reference_reproduces_the_constant_that_was_removed() {
         let isa = crate::fluid_dynamics::Fluid::from_air(&Air::sea_level());
-        assert!((isa.density - 1.225).abs() < 0.001, "density {:.4}", isa.density);
+        assert!(
+            (isa.density - 1.225).abs() < 0.001,
+            "density {:.4}",
+            isa.density
+        );
         assert!(
             (isa.viscosity - 1.7894e-5).abs() < 1e-7,
             "viscosity {:.5e} against the ISA 1.7894e-5",
@@ -620,14 +667,35 @@ mod tests {
     /// every derived quantity.
     #[test]
     fn impossible_air_is_rejected_at_construction() {
-        assert!(Air::new(0.0, 0.5, STANDARD_PRESSURE).is_err(), "0 K accepted");
-        assert!(Air::new(-10.0, 0.5, STANDARD_PRESSURE).is_err(), "negative K accepted");
-        assert!(Air::new(f64::NAN, 0.5, STANDARD_PRESSURE).is_err(), "NaN K accepted");
-        assert!(Air::new(293.15, 50.0, STANDARD_PRESSURE).is_err(), "humidity in % accepted");
-        assert!(Air::new(293.15, -0.1, STANDARD_PRESSURE).is_err(), "negative RH accepted");
-        assert!(Air::new(293.15, f64::NAN, STANDARD_PRESSURE).is_err(), "NaN RH accepted");
+        assert!(
+            Air::new(0.0, 0.5, STANDARD_PRESSURE).is_err(),
+            "0 K accepted"
+        );
+        assert!(
+            Air::new(-10.0, 0.5, STANDARD_PRESSURE).is_err(),
+            "negative K accepted"
+        );
+        assert!(
+            Air::new(f64::NAN, 0.5, STANDARD_PRESSURE).is_err(),
+            "NaN K accepted"
+        );
+        assert!(
+            Air::new(293.15, 50.0, STANDARD_PRESSURE).is_err(),
+            "humidity in % accepted"
+        );
+        assert!(
+            Air::new(293.15, -0.1, STANDARD_PRESSURE).is_err(),
+            "negative RH accepted"
+        );
+        assert!(
+            Air::new(293.15, f64::NAN, STANDARD_PRESSURE).is_err(),
+            "NaN RH accepted"
+        );
         assert!(Air::new(293.15, 0.5, 0.0).is_err(), "vacuum accepted");
-        assert!(Air::new(293.15, 0.5, f64::INFINITY).is_err(), "infinite pressure accepted");
+        assert!(
+            Air::new(293.15, 0.5, f64::INFINITY).is_err(),
+            "infinite pressure accepted"
+        );
     }
 
     /// The Celsius constructor round-trips, and refuses temperatures below absolute zero
@@ -643,9 +711,18 @@ mod tests {
             );
             assert!((air.temperature() - (c + 273.15)).abs() < 1e-9);
         }
-        assert!(Air::from_celsius(-273.15, 0.5, STANDARD_PRESSURE).is_err(), "0 K accepted");
-        assert!(Air::from_celsius(-300.0, 0.5, STANDARD_PRESSURE).is_err(), "below 0 K accepted");
-        assert!(Air::from_celsius(f64::NAN, 0.5, STANDARD_PRESSURE).is_err(), "NaN accepted");
+        assert!(
+            Air::from_celsius(-273.15, 0.5, STANDARD_PRESSURE).is_err(),
+            "0 K accepted"
+        );
+        assert!(
+            Air::from_celsius(-300.0, 0.5, STANDARD_PRESSURE).is_err(),
+            "below 0 K accepted"
+        );
+        assert!(
+            Air::from_celsius(f64::NAN, 0.5, STANDARD_PRESSURE).is_err(),
+            "NaN accepted"
+        );
     }
 
     /// **The consumer's shipped bug, as a test.** A temperate year written in Celsius and
@@ -674,9 +751,15 @@ mod tests {
                 for &p in &[1.0, 1_000.0, STANDARD_PRESSURE, 1e7] {
                     let air = Air::new(t, rh, p).unwrap();
                     assert!(air.density().is_finite(), "density at {t}K {rh} {p}Pa");
-                    assert!(air.density() > 0.0, "non-positive density at {t}K {rh} {p}Pa");
+                    assert!(
+                        air.density() > 0.0,
+                        "non-positive density at {t}K {rh} {p}Pa"
+                    );
                     assert!(air.dynamic_viscosity().is_finite(), "viscosity at {t}K");
-                    assert!(air.kinematic_viscosity().is_finite(), "nu at {t}K {rh} {p}Pa");
+                    assert!(
+                        air.kinematic_viscosity().is_finite(),
+                        "nu at {t}K {rh} {p}Pa"
+                    );
                     assert!(air.speed_of_sound().is_finite(), "c at {t}K");
                     assert!(
                         air.absorption_db_per_m(4_000.0).is_finite(),

@@ -188,7 +188,10 @@ pub use solver::*;
 
 // Analytical fluid dynamics (drag, buoyancy, Reynolds number, etc.)
 #[cfg(feature = "fluid_dynamics")]
-#[allow(clippy::module_inception, reason = "renaming it would move the paths dependents import from")]
+#[allow(
+    clippy::module_inception,
+    reason = "renaming it would move the paths dependents import from"
+)]
 mod fluid_dynamics;
 #[cfg(feature = "fluid_dynamics")]
 pub use fluid_dynamics::*;
@@ -265,19 +268,19 @@ pub use plume_field::*;
 
 #[cfg(test)]
 #[cfg(feature = "fluid_dynamics")]
+mod analytic_regression_tests;
+#[cfg(test)]
+#[cfg(feature = "fluid_dynamics")]
 mod fluid_dynamics_tests;
 #[cfg(test)]
 #[cfg(feature = "fluid_simulation")]
 mod fluid_simulation_tests;
 #[cfg(test)]
-#[cfg(feature = "fluid_dynamics")]
-mod analytic_regression_tests;
-#[cfg(test)]
 #[cfg(feature = "fluid_simulation")]
 mod grid_regression_tests;
 #[cfg(test)]
-#[cfg(feature = "fluid_simulation")]
-mod turbulence_tests;
-#[cfg(test)]
 #[cfg(all(feature = "fluid_simulation", feature = "particles"))]
 mod plume_field_tests;
+#[cfg(test)]
+#[cfg(feature = "fluid_simulation")]
+mod turbulence_tests;

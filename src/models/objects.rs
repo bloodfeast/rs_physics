@@ -1,8 +1,11 @@
 use crate::forces::Force;
-use crate::models::{Axis2D, Axis3D, Velocity2D, Velocity3D, ObjectIn2D, ObjectIn3D, ToObjectIn2D, ToObjectIn3D, Shape2DCollider};
+use crate::models::{
+    Axis2D, Axis3D, ObjectIn2D, ObjectIn3D, Shape2DCollider, ToObjectIn2D, ToObjectIn3D,
+    Velocity2D, Velocity3D,
+};
 use crate::rotational_dynamics::AngularState2D;
 
-pub trait FromCoordinates <T> {
+pub trait FromCoordinates<T> {
     /// Creates a new instance of the struct from the given coordinates.
     /// # Arguments
     /// * `position` - The coordinates to create the struct from.
@@ -20,7 +23,7 @@ pub trait FromCoordinates <T> {
     fn from_coord(position: T) -> Self;
 }
 
-pub trait ToCoordinates <T> {
+pub trait ToCoordinates<T> {
     /// Converts the struct to a tuple of coordinates.
     /// # Returns
     /// A tuple of coordinates.
@@ -92,8 +95,14 @@ impl ToObjectIn2D for Object {
     fn to_2d(&self) -> ObjectIn2D {
         ObjectIn2D {
             mass: self.mass,
-            velocity: Velocity2D { x: self.velocity, y: 0.0 },
-            position: Axis2D { x: self.position, y: 0.0 },
+            velocity: Velocity2D {
+                x: self.velocity,
+                y: 0.0,
+            },
+            position: Axis2D {
+                x: self.position,
+                y: 0.0,
+            },
             forces: self.forces.to_owned(),
             angular: AngularState2D::default(),
             shape: Shape2DCollider::default(),
@@ -127,8 +136,16 @@ impl ToObjectIn3D for Object {
     fn to_3d(&self) -> ObjectIn3D {
         ObjectIn3D {
             mass: self.mass,
-            velocity: Velocity3D { x: self.velocity, y: 0.0, z: 0.0 },
-            position: Axis3D { x: self.position, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: self.velocity,
+                y: 0.0,
+                z: 0.0,
+            },
+            position: Axis3D {
+                x: self.position,
+                y: 0.0,
+                z: 0.0,
+            },
             forces: self.forces.to_owned(),
             material: None,
         }

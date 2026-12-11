@@ -69,7 +69,9 @@ pub fn reflection_coefficient(material: &Material) -> f64 {
     if z.is_infinite() {
         return 1.0;
     }
-    ((z - AIR_IMPEDANCE) / (z + AIR_IMPEDANCE)).abs().clamp(0.0, 1.0)
+    ((z - AIR_IMPEDANCE) / (z + AIR_IMPEDANCE))
+        .abs()
+        .clamp(0.0, 1.0)
 }
 
 /// Fraction of *energy* absorbed by a surface, 0 to 1.
@@ -156,7 +158,11 @@ pub fn barrier_insertion_db(path_difference_m: f64, wavelength_m: f64) -> f64 {
         // 0 Hz: `N = 2 x path / wavelength` is 0 for any finite path, and the grazing
         // value is where both branches meet, so that is the limit; the division below
         // would give 0 or NaN instead.
-        return if path_difference_m.is_finite() { BARRIER_GRAZING_DB } else { 0.0 };
+        return if path_difference_m.is_finite() {
+            BARRIER_GRAZING_DB
+        } else {
+            0.0
+        };
     }
     let n = 2.0 * path_difference_m / wavelength_m;
     if n == 0.0 {
@@ -387,7 +393,6 @@ mod tests {
     use super::*;
     use crate::acoustics::Air;
 
-
     /// **Foliage is a filter, not a fader.** ISO 9613-2's dense-foliage figures run six
     /// to one across the spectrum, which is why a treeline takes the crack out of a
     /// distant shot and leaves the thump — the same character as a ridge, from a
@@ -448,7 +453,10 @@ mod tests {
     #[test]
     fn a_loss_in_decibels_is_a_gain_below_one() {
         assert!((gain_from_db_loss(0.0) - 1.0).abs() < 1e-12);
-        assert!((gain_from_db_loss(6.0206) - 0.5).abs() < 1e-4, "6 dB should halve it");
+        assert!(
+            (gain_from_db_loss(6.0206) - 0.5).abs() < 1e-4,
+            "6 dB should halve it"
+        );
         assert!((gain_from_db_loss(20.0) - 0.1).abs() < 1e-9);
         // A negative loss is a gain, and this is a loss function: it does not amplify.
         assert_eq!(gain_from_db_loss(-10.0), 1.0);
@@ -504,7 +512,12 @@ mod tests {
     /// Absorbed plus reflected is all of it.
     #[test]
     fn energy_is_conserved_at_a_boundary() {
-        for m in [Material::concrete(), Material::wood(), Material::rubber(), Material::ice()] {
+        for m in [
+            Material::concrete(),
+            Material::wood(),
+            Material::rubber(),
+            Material::ice(),
+        ] {
             let r = reflection_coefficient(&m);
             let a = absorption_coefficient(&m);
             assert!(
@@ -541,7 +554,10 @@ mod tests {
         let lambda = wavelength(1_000.0, c);
         // A clear line of sight, by more than the lit zone, costs nothing. (Grazing costs
         // 5 dB since the law became signed; see `the_barrier_law_is_continuous_at_grazing`.)
-        assert_eq!(barrier_insertion_db(-lit_zone_limit() * lambda, lambda), 0.0);
+        assert_eq!(
+            barrier_insertion_db(-lit_zone_limit() * lambda, lambda),
+            0.0
+        );
         assert_eq!(barrier_insertion_db(-10.0, lambda), 0.0);
         assert!(barrier_insertion_db(500.0, wavelength(16_000.0, c)) <= BARRIER_CAP_DB);
     }
@@ -556,16 +572,29 @@ mod tests {
         let at = |n: f64| barrier_insertion_db(n * lambda / 2.0, lambda);
         assert_eq!(at(0.0), BARRIER_GRAZING_DB);
         for eps in [1e-3, 1e-6, 1e-9] {
-            assert!((at(eps) - BARRIER_GRAZING_DB).abs() < 20.0 * eps.sqrt(), "shadow side at {eps}");
-            assert!((at(-eps) - BARRIER_GRAZING_DB).abs() < 20.0 * eps.sqrt(), "lit side at {eps}");
+            assert!(
+                (at(eps) - BARRIER_GRAZING_DB).abs() < 20.0 * eps.sqrt(),
+                "shadow side at {eps}"
+            );
+            assert!(
+                (at(-eps) - BARRIER_GRAZING_DB).abs() < 20.0 * eps.sqrt(),
+                "lit side at {eps}"
+            );
         }
-        assert!(at(-n0).abs() < 1e-9, "the lit zone does not end at -N0: {}", at(-n0));
+        assert!(
+            at(-n0).abs() < 1e-9,
+            "the lit zone does not end at -N0: {}",
+            at(-n0)
+        );
         assert_eq!(at(-n0 * 1.001), 0.0);
         let mut last = 0.0;
         for k in 0..=4000 {
             let n = -0.3 + k as f64 * 0.001;
             let db = at(n);
-            assert!(db >= last - 1e-12, "not monotone at N = {n}: {db} after {last}");
+            assert!(
+                db >= last - 1e-12,
+                "not monotone at N = {n}: {db} after {last}"
+            );
             last = db;
         }
     }

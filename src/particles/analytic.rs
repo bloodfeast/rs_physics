@@ -230,10 +230,17 @@ impl Launch {
     pub fn position(&self, t: f32) -> [f32; 3] {
         let e1 = decay_integral(self.drag, t);
         let e2 = decay_integral2(self.drag, t);
-        let (w, wt) = if self.drag > 0.0 { (self.wind, t) } else { ([0.0; 3], 0.0) };
+        let (w, wt) = if self.drag > 0.0 {
+            (self.wind, t)
+        } else {
+            ([0.0; 3], 0.0)
+        };
         let mut out = [0.0; 3];
         for i in 0..3 {
-            out[i] = self.origin[i] + w[i] * wt + (self.velocity[i] - w[i]) * e1 + self.acceleration[i] * e2;
+            out[i] = self.origin[i]
+                + w[i] * wt
+                + (self.velocity[i] - w[i]) * e1
+                + self.acceleration[i] * e2;
         }
         out
     }
@@ -321,7 +328,13 @@ pub struct Landing {
 /// assert!((hit.position[1] - (0.1 * hit.position[0] + 0.1)).abs() < 1e-4);
 /// assert!(hit.normal[0] < 0.0 && hit.normal[1] > 0.99);
 /// ```
-pub fn land(launch: &Launch, clearance: f32, t_max: f32, steps: u32, height: impl Fn(f32, f32) -> f32) -> Option<Landing> {
+pub fn land(
+    launch: &Launch,
+    clearance: f32,
+    t_max: f32,
+    steps: u32,
+    height: impl Fn(f32, f32) -> f32,
+) -> Option<Landing> {
     let gap = |t: f32| {
         let p = launch.position(t);
         p[1] - clearance - height(p[0], p[2])
@@ -607,8 +620,14 @@ mod tests {
                     term *= -x / (n as f64 + 3.0);
                 }
                 exact2 *= t as f64 * t as f64;
-                assert!((decay_integral(k, t) as f64 - exact).abs() <= 1e-6 * exact.max(1e-3), "e1 k {k} t {t}");
-                assert!((decay_integral2(k, t) as f64 - exact2).abs() <= 1e-4 * exact2.max(1e-6), "e2 k {k} t {t}");
+                assert!(
+                    (decay_integral(k, t) as f64 - exact).abs() <= 1e-6 * exact.max(1e-3),
+                    "e1 k {k} t {t}"
+                );
+                assert!(
+                    (decay_integral2(k, t) as f64 - exact2).abs() <= 1e-4 * exact2.max(1e-6),
+                    "e2 k {k} t {t}"
+                );
             }
         }
     }

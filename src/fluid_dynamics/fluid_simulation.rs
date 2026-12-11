@@ -1,11 +1,14 @@
 // src/fluid_simulation.rs
 
-use crate::utils::PhysicsError;
-use super::validation::{validate_dimensions_2d, validate_finite, validate_non_negative, validate_positive, validate_position_2d};
 use super::solver::{
-    pcg_solve, AdvectionScheme, BoundaryType, PcgWorkspace, PressureSolver, SolverConfig, SolverType,
-    VorticityConfinement,
+    pcg_solve, AdvectionScheme, BoundaryType, PcgWorkspace, PressureSolver, SolverConfig,
+    SolverType, VorticityConfinement,
 };
+use super::validation::{
+    validate_dimensions_2d, validate_finite, validate_non_negative, validate_position_2d,
+    validate_positive,
+};
+use crate::utils::PhysicsError;
 use std::vec::Vec;
 
 /// MIC(0) parameters from Bridson, *Fluid Simulation for Computer Graphics* (2nd ed.),
@@ -176,7 +179,14 @@ impl FluidGrid {
         viscosity: f64,
         dt: f64,
     ) -> Result<Self, PhysicsError> {
-        Self::with_solver(width, height, diffusion, viscosity, dt, SolverConfig::default())
+        Self::with_solver(
+            width,
+            height,
+            diffusion,
+            viscosity,
+            dt,
+            SolverConfig::default(),
+        )
     }
 
     /// Creates a new fluid simulation grid with custom solver configuration.
@@ -326,7 +336,13 @@ impl FluidGrid {
     /// fluid.add_velocity(55, 45, -1.0, 1.0).unwrap();
     /// fluid.add_velocity(55, 55, -1.0, -1.0).unwrap();
     /// ```
-    pub fn add_velocity(&mut self, x: usize, y: usize, amount_x: f64, amount_y: f64) -> Result<(), PhysicsError> {
+    pub fn add_velocity(
+        &mut self,
+        x: usize,
+        y: usize,
+        amount_x: f64,
+        amount_y: f64,
+    ) -> Result<(), PhysicsError> {
         self.validate_fluid_cell(x, y)?;
         if !amount_x.is_finite() || !amount_y.is_finite() {
             return Err(PhysicsError::InvalidVelocity);
@@ -396,32 +412,80 @@ impl FluidGrid {
         // Diffuse velocity
         {
             let a = self.dt * self.viscosity * inv_h_sq;
-            self.lin_solve(BoundaryType::VelocityX, &mut ws.velocity_x0, &velocity_x, a, 1.0 + 4.0 * a, &mut ws.solve.jacobi);
-            self.lin_solve(BoundaryType::VelocityY, &mut ws.velocity_y0, &velocity_y, a, 1.0 + 4.0 * a, &mut ws.solve.jacobi);
+            self.lin_solve(
+                BoundaryType::VelocityX,
+                &mut ws.velocity_x0,
+                &velocity_x,
+                a,
+                1.0 + 4.0 * a,
+                &mut ws.solve.jacobi,
+            );
+            self.lin_solve(
+                BoundaryType::VelocityY,
+                &mut ws.velocity_y0,
+                &velocity_y,
+                a,
+                1.0 + 4.0 * a,
+                &mut ws.solve.jacobi,
+            );
         }
 
         // Project velocity
-        let mut pressure_iterations =
-            self.project(&mut ws.velocity_x0, &mut ws.velocity_y0, &mut pressure, &mut ws.solve);
+        let mut pressure_iterations = self.project(
+            &mut ws.velocity_x0,
+            &mut ws.velocity_y0,
+            &mut pressure,
+            &mut ws.solve,
+        );
 
         // Advect velocity, into the buffers the old velocity held
         match self.solver_config.advection {
             AdvectionScheme::SemiLagrangian => {
-                self.advect(BoundaryType::VelocityX, &mut velocity_x, &ws.velocity_x0, &ws.velocity_x0, &ws.velocity_y0);
-                self.advect(BoundaryType::VelocityY, &mut velocity_y, &ws.velocity_y0, &ws.velocity_x0, &ws.velocity_y0);
+                self.advect(
+                    BoundaryType::VelocityX,
+                    &mut velocity_x,
+                    &ws.velocity_x0,
+                    &ws.velocity_x0,
+                    &ws.velocity_y0,
+                );
+                self.advect(
+                    BoundaryType::VelocityY,
+                    &mut velocity_y,
+                    &ws.velocity_y0,
+                    &ws.velocity_x0,
+                    &ws.velocity_y0,
+                );
             }
             AdvectionScheme::MacCormack => {
-                let Workspace { velocity_x0, velocity_y0, back, low, high, .. } = &mut ws;
+                let Workspace {
+                    velocity_x0,
+                    velocity_y0,
+                    back,
+                    low,
+                    high,
+                    ..
+                } = &mut ws;
                 for (bt, out, source) in [
                     (BoundaryType::VelocityX, &mut velocity_x, &*velocity_x0),
                     (BoundaryType::VelocityY, &mut velocity_y, &*velocity_y0),
                 ] {
-                    self.advect_maccormack(bt, out, source, velocity_x0, velocity_y0, back, low, high);
+                    self.advect_maccormack(
+                        bt,
+                        out,
+                        source,
+                        velocity_x0,
+                        velocity_y0,
+                        back,
+                        low,
+                        high,
+                    );
                 }
             }
         }
 
-        if self.solver_config.vorticity_confinement == VorticityConfinement::MatchNumericalDissipation {
+        if self.solver_config.vorticity_confinement
+            == VorticityConfinement::MatchNumericalDissipation
+        {
             self.confine_vorticity(
                 &mut velocity_x,
                 &mut velocity_y,
@@ -433,23 +497,55 @@ impl FluidGrid {
         }
 
         // Project again
-        pressure_iterations +=
-            self.project(&mut velocity_x, &mut velocity_y, &mut pressure_after_advection, &mut ws.solve);
+        pressure_iterations += self.project(
+            &mut velocity_x,
+            &mut velocity_y,
+            &mut pressure_after_advection,
+            &mut ws.solve,
+        );
 
         // Diffuse density
         {
             let a = self.dt * self.diffusion * inv_h_sq;
-            self.lin_solve(BoundaryType::Density, &mut ws.density0, &density, a, 1.0 + 4.0 * a, &mut ws.solve.jacobi);
+            self.lin_solve(
+                BoundaryType::Density,
+                &mut ws.density0,
+                &density,
+                a,
+                1.0 + 4.0 * a,
+                &mut ws.solve.jacobi,
+            );
         }
 
         // Advect density
         match self.solver_config.advection {
             AdvectionScheme::SemiLagrangian => {
-                self.advect(BoundaryType::Density, &mut density, &ws.density0, &velocity_x, &velocity_y);
+                self.advect(
+                    BoundaryType::Density,
+                    &mut density,
+                    &ws.density0,
+                    &velocity_x,
+                    &velocity_y,
+                );
             }
             AdvectionScheme::MacCormack => {
-                let Workspace { density0, back, low, high, .. } = &mut ws;
-                self.advect_maccormack(BoundaryType::Density, &mut density, density0, &velocity_x, &velocity_y, back, low, high);
+                let Workspace {
+                    density0,
+                    back,
+                    low,
+                    high,
+                    ..
+                } = &mut ws;
+                self.advect_maccormack(
+                    BoundaryType::Density,
+                    &mut density,
+                    density0,
+                    &velocity_x,
+                    &velocity_y,
+                    back,
+                    low,
+                    high,
+                );
             }
         }
 
@@ -562,7 +658,13 @@ impl FluidGrid {
     ///
     /// # Returns
     /// The iterations the pressure solve ran.
-    fn project(&self, velocity_x: &mut [f64], velocity_y: &mut [f64], pressure: &mut [f64], ws: &mut SolveScratch) -> usize {
+    fn project(
+        &self,
+        velocity_x: &mut [f64],
+        velocity_y: &mut [f64],
+        pressure: &mut [f64],
+        ws: &mut SolveScratch,
+    ) -> usize {
         match self.solver_config.pressure_solver {
             PressureSolver::Relaxation => {
                 // Exactly the pre-conjugate-gradient projection: sweeps from zero. The
@@ -615,28 +717,36 @@ impl FluidGrid {
 
     /// Writes `-h/2 · (central-difference divergence)` into the fluid cells of `div`.
     fn divergence(&self, velocity_x: &[f64], velocity_y: &[f64], div: &mut [f64]) {
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 let idx = self.get_index(i, j);
-                div[idx] = -0.5 * (
-                    velocity_x[self.get_index(i+1, j)] -
-                        velocity_x[self.get_index(i-1, j)] +
-                        velocity_y[self.get_index(i, j+1)] -
-                        velocity_y[self.get_index(i, j-1)]
-                ) / self.width as f64;
+                div[idx] = -0.5
+                    * (velocity_x[self.get_index(i + 1, j)] - velocity_x[self.get_index(i - 1, j)]
+                        + velocity_y[self.get_index(i, j + 1)]
+                        - velocity_y[self.get_index(i, j - 1)])
+                    / self.width as f64;
             }
         }
     }
 
-    fn subtract_pressure_gradient(&self, velocity_x: &mut [f64], velocity_y: &mut [f64], p: &[f64]) {
+    fn subtract_pressure_gradient(
+        &self,
+        velocity_x: &mut [f64],
+        velocity_y: &mut [f64],
+        p: &[f64],
+    ) {
         // Both components divide by the same `h = 1 / width` the divergence
         // multiplied by; scaling y by `height` instead left a non-square grid's
         // projection off by `height / width`.
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 let idx = self.get_index(i, j);
-                velocity_x[idx] -= 0.5 * (p[self.get_index(i+1, j)] - p[self.get_index(i-1, j)]) * self.width as f64;
-                velocity_y[idx] -= 0.5 * (p[self.get_index(i, j+1)] - p[self.get_index(i, j-1)]) * self.width as f64;
+                velocity_x[idx] -= 0.5
+                    * (p[self.get_index(i + 1, j)] - p[self.get_index(i - 1, j)])
+                    * self.width as f64;
+                velocity_y[idx] -= 0.5
+                    * (p[self.get_index(i, j + 1)] - p[self.get_index(i, j - 1)])
+                    * self.width as f64;
             }
         }
 
@@ -645,8 +755,8 @@ impl FluidGrid {
     }
 
     fn for_each_fluid_cell(&self, mut f: impl FnMut(usize)) {
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 f(self.get_index(i, j));
             }
         }
@@ -664,13 +774,13 @@ impl FluidGrid {
     /// boundary, so both pressure solvers aim at the same answer.
     fn apply_pressure_matrix(&self, x: &[f64], out: &mut [f64]) {
         let (w, h) = (self.width, self.height);
-        for i in 1..w-1 {
+        for i in 1..w - 1 {
             let column = self.get_index(i, 0);
             // At a wall column the missing neighbour is the cell itself: read the
             // column's own values, decided once per column rather than per cell.
             let left = if i > 1 { column - h } else { column };
             let right = if i < w - 2 { column + h } else { column };
-            for j in 1..h-1 {
+            for j in 1..h - 1 {
                 let idx = column + j;
                 let c = x[idx];
                 let down = if j > 1 { x[idx - 1] } else { c };
@@ -689,10 +799,13 @@ impl FluidGrid {
     fn build_preconditioner(&mut self) {
         let (w, h) = (self.width, self.height);
         let mut inv = std::mem::take(&mut self.precon);
-        for i in 1..w-1 {
-            for j in 1..h-1 {
+        for i in 1..w - 1 {
+            for j in 1..h - 1 {
                 let idx = self.get_index(i, j);
-                let diag = [i > 1, i < w - 2, j > 1, j < h - 2].iter().filter(|&&n| n).count() as f64;
+                let diag = [i > 1, i < w - 2, j > 1, j < h - 2]
+                    .iter()
+                    .filter(|&&n| n)
+                    .count() as f64;
                 let mut e = diag;
                 if i > 1 {
                     // The (i-1, j) row: its link to (i, j), and to (i-1, j+1).
@@ -728,8 +841,8 @@ impl FluidGrid {
     fn apply_preconditioner(&self, r: &[f64], z: &mut [f64]) {
         let (w, h) = (self.width, self.height);
         let inv = &self.precon;
-        for i in 1..w-1 {
-            for j in 1..h-1 {
+        for i in 1..w - 1 {
+            for j in 1..h - 1 {
                 let idx = self.get_index(i, j);
                 let mut t = r[idx];
                 if i > 1 {
@@ -741,8 +854,8 @@ impl FluidGrid {
                 z[idx] = inv[idx] * t;
             }
         }
-        for i in (1..w-1).rev() {
-            for j in (1..h-1).rev() {
+        for i in (1..w - 1).rev() {
+            for j in (1..h - 1).rev() {
                 let idx = self.get_index(i, j);
                 let mut t = z[idx];
                 if i < w - 2 {
@@ -780,50 +893,42 @@ impl FluidGrid {
         let flip_left_right = boundary_type.flips_at_wall(BoundaryType::VelocityX, wall);
 
         // Top and bottom boundaries
-        for i in 1..self.width-1 {
+        for i in 1..self.width - 1 {
             x[self.get_index(i, 0)] = if flip_top_bottom {
                 -x[self.get_index(i, 1)]
             } else {
                 x[self.get_index(i, 1)]
             };
-            x[self.get_index(i, self.height-1)] = if flip_top_bottom {
-                -x[self.get_index(i, self.height-2)]
+            x[self.get_index(i, self.height - 1)] = if flip_top_bottom {
+                -x[self.get_index(i, self.height - 2)]
             } else {
-                x[self.get_index(i, self.height-2)]
+                x[self.get_index(i, self.height - 2)]
             };
         }
 
         // Left and right boundaries
-        for j in 1..self.height-1 {
+        for j in 1..self.height - 1 {
             x[self.get_index(0, j)] = if flip_left_right {
                 -x[self.get_index(1, j)]
             } else {
                 x[self.get_index(1, j)]
             };
-            x[self.get_index(self.width-1, j)] = if flip_left_right {
-                -x[self.get_index(self.width-2, j)]
+            x[self.get_index(self.width - 1, j)] = if flip_left_right {
+                -x[self.get_index(self.width - 2, j)]
             } else {
-                x[self.get_index(self.width-2, j)]
+                x[self.get_index(self.width - 2, j)]
             };
         }
 
         // Corner interpolation
-        x[self.get_index(0, 0)] = 0.5 * (
-            x[self.get_index(1, 0)] +
-                x[self.get_index(0, 1)]
-        );
-        x[self.get_index(0, self.height-1)] = 0.5 * (
-            x[self.get_index(1, self.height-1)] +
-                x[self.get_index(0, self.height-2)]
-        );
-        x[self.get_index(self.width-1, 0)] = 0.5 * (
-            x[self.get_index(self.width-2, 0)] +
-                x[self.get_index(self.width-1, 1)]
-        );
-        x[self.get_index(self.width-1, self.height-1)] = 0.5 * (
-            x[self.get_index(self.width-2, self.height-1)] +
-                x[self.get_index(self.width-1, self.height-2)]
-        );
+        x[self.get_index(0, 0)] = 0.5 * (x[self.get_index(1, 0)] + x[self.get_index(0, 1)]);
+        x[self.get_index(0, self.height - 1)] =
+            0.5 * (x[self.get_index(1, self.height - 1)] + x[self.get_index(0, self.height - 2)]);
+        x[self.get_index(self.width - 1, 0)] =
+            0.5 * (x[self.get_index(self.width - 2, 0)] + x[self.get_index(self.width - 1, 1)]);
+        x[self.get_index(self.width - 1, self.height - 1)] = 0.5
+            * (x[self.get_index(self.width - 2, self.height - 1)]
+                + x[self.get_index(self.width - 1, self.height - 2)]);
     }
 
     /// Solves a linear system by relaxation: Gauss-Seidel, SOR or Jacobi, per
@@ -843,15 +948,28 @@ impl FluidGrid {
     /// The number of iterations is controlled by `solver_config.iterations`. Gauss-Seidel
     /// uses each new value as soon as it is computed; SOR moves each Gauss-Seidel update
     /// `relaxation` times as far; Jacobi computes a whole sweep from the previous one.
-    fn lin_solve(&self, boundary_type: BoundaryType, x: &mut Vec<f64>, x0: &[f64], a: f64, c: f64, scratch: &mut Vec<f64>) {
+    fn lin_solve(
+        &self,
+        boundary_type: BoundaryType,
+        x: &mut Vec<f64>,
+        x0: &[f64],
+        a: f64,
+        c: f64,
+        scratch: &mut Vec<f64>,
+    ) {
         // With no coupling every Gauss-Seidel or Jacobi sweep computes `x0 / c` (the
         // neighbours are multiplied by zero), so the sweeps are skipped and the answer
         // written once: the same values, except that `-0 + 0 * neighbours` was `+0`
         // and is now `-0`. An inviscid grid's two diffusion solves were about a
         // quarter of its step. SOR is left alone: its update mixes in the old `x`.
-        if a == 0.0 && matches!(self.solver_config.solver_type, SolverType::GaussSeidel | SolverType::Jacobi) {
-            for i in 1..self.width-1 {
-                for j in 1..self.height-1 {
+        if a == 0.0
+            && matches!(
+                self.solver_config.solver_type,
+                SolverType::GaussSeidel | SolverType::Jacobi
+            )
+        {
+            for i in 1..self.width - 1 {
+                for j in 1..self.height - 1 {
                     let idx = self.get_index(i, j);
                     x[idx] = x0[idx] / c;
                 }
@@ -862,15 +980,15 @@ impl FluidGrid {
         match self.solver_config.solver_type {
             SolverType::GaussSeidel => {
                 for _ in 0..self.solver_config.iterations {
-                    for i in 1..self.width-1 {
-                        for j in 1..self.height-1 {
+                    for i in 1..self.width - 1 {
+                        for j in 1..self.height - 1 {
                             let idx = self.get_index(i, j);
-                            x[idx] = (x0[idx] + a * (
-                                x[self.get_index(i+1, j)] +
-                                    x[self.get_index(i-1, j)] +
-                                    x[self.get_index(i, j+1)] +
-                                    x[self.get_index(i, j-1)]
-                            )) / c;
+                            x[idx] = (x0[idx]
+                                + a * (x[self.get_index(i + 1, j)]
+                                    + x[self.get_index(i - 1, j)]
+                                    + x[self.get_index(i, j + 1)]
+                                    + x[self.get_index(i, j - 1)]))
+                                / c;
                         }
                     }
                     self.set_boundaries(boundary_type, x);
@@ -879,15 +997,15 @@ impl FluidGrid {
             SolverType::SOR => {
                 let omega = self.solver_config.relaxation;
                 for _ in 0..self.solver_config.iterations {
-                    for i in 1..self.width-1 {
-                        for j in 1..self.height-1 {
+                    for i in 1..self.width - 1 {
+                        for j in 1..self.height - 1 {
                             let idx = self.get_index(i, j);
-                            let gauss_seidel = (x0[idx] + a * (
-                                x[self.get_index(i+1, j)] +
-                                    x[self.get_index(i-1, j)] +
-                                    x[self.get_index(i, j+1)] +
-                                    x[self.get_index(i, j-1)]
-                            )) / c;
+                            let gauss_seidel = (x0[idx]
+                                + a * (x[self.get_index(i + 1, j)]
+                                    + x[self.get_index(i - 1, j)]
+                                    + x[self.get_index(i, j + 1)]
+                                    + x[self.get_index(i, j - 1)]))
+                                / c;
                             x[idx] = (1.0 - omega) * x[idx] + omega * gauss_seidel;
                         }
                     }
@@ -900,15 +1018,15 @@ impl FluidGrid {
                     scratch.resize(x.len(), 0.0);
                 }
                 for _ in 0..self.solver_config.iterations {
-                    for i in 1..self.width-1 {
-                        for j in 1..self.height-1 {
+                    for i in 1..self.width - 1 {
+                        for j in 1..self.height - 1 {
                             let idx = self.get_index(i, j);
-                            scratch[idx] = (x0[idx] + a * (
-                                x[self.get_index(i+1, j)] +
-                                    x[self.get_index(i-1, j)] +
-                                    x[self.get_index(i, j+1)] +
-                                    x[self.get_index(i, j-1)]
-                            )) / c;
+                            scratch[idx] = (x0[idx]
+                                + a * (x[self.get_index(i + 1, j)]
+                                    + x[self.get_index(i - 1, j)]
+                                    + x[self.get_index(i, j + 1)]
+                                    + x[self.get_index(i, j - 1)]))
+                                / c;
                         }
                     }
                     // The new sweep becomes `x`. Its ring is stale, and
@@ -935,11 +1053,18 @@ impl FluidGrid {
     /// 2. Interpolates the source field at the traced positions
     /// 3. Uses bilinear interpolation for smooth results
     /// 4. Ensures particles stay within the grid bounds
-    fn advect(&self, boundary_type: BoundaryType, d: &mut [f64], d0: &[f64], velocity_x: &[f64], velocity_y: &[f64]) {
+    fn advect(
+        &self,
+        boundary_type: BoundaryType,
+        d: &mut [f64],
+        d0: &[f64],
+        velocity_x: &[f64],
+        velocity_y: &[f64],
+    ) {
         let dt0 = self.dt * self.width as f64;
 
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 let mut x = i as f64 - dt0 * velocity_x[self.get_index(i, j)];
                 let mut y = j as f64 - dt0 * velocity_y[self.get_index(i, j)];
 
@@ -957,8 +1082,8 @@ impl FluidGrid {
                 let t0 = 1.0 - t1;
 
                 let idx = self.get_index(i, j);
-                d[idx] = s0 * (t0 * d0[self.get_index(i0, j0)] + t1 * d0[self.get_index(i0, j1)]) +
-                    s1 * (t0 * d0[self.get_index(i1, j0)] + t1 * d0[self.get_index(i1, j1)]);
+                d[idx] = s0 * (t0 * d0[self.get_index(i0, j0)] + t1 * d0[self.get_index(i0, j1)])
+                    + s1 * (t0 * d0[self.get_index(i1, j0)] + t1 * d0[self.get_index(i1, j1)]);
             }
         }
 
@@ -972,7 +1097,10 @@ impl FluidGrid {
     ///
     /// The arithmetic of the `sign = -1` pass is [`FluidGrid::advect`]'s, operation
     /// for operation, so MacCormack's forward value is the first-order value exactly.
-    #[allow(clippy::too_many_arguments, reason = "kept: stale, the fn takes fewer than 8 arguments so the lint does not fire; dropping it is outside an attribute-only pass")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "kept: stale, the fn takes fewer than 8 arguments so the lint does not fire; dropping it is outside an attribute-only pass"
+    )]
     fn trace_pass(
         &self,
         d: &mut [f64],
@@ -983,11 +1111,13 @@ impl FluidGrid {
         mut bounds: Option<(&mut [f64], &mut [f64])>,
     ) {
         let dt0 = self.dt * self.width as f64;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 let idx = self.get_index(i, j);
-                let x = (i as f64 + sign * dt0 * velocity_x[idx]).clamp(0.5, self.width as f64 - 1.5);
-                let y = (j as f64 + sign * dt0 * velocity_y[idx]).clamp(0.5, self.height as f64 - 1.5);
+                let x =
+                    (i as f64 + sign * dt0 * velocity_x[idx]).clamp(0.5, self.width as f64 - 1.5);
+                let y =
+                    (j as f64 + sign * dt0 * velocity_y[idx]).clamp(0.5, self.height as f64 - 1.5);
 
                 let i0 = x.floor() as usize;
                 let i1 = i0 + 1;
@@ -1014,7 +1144,10 @@ impl FluidGrid {
     /// forward pass, a reverse pass from its result, half the round trip's error
     /// added back, and each cell clamped to the range of the cells its forward pass
     /// read. `back`, `low` and `high` are scratch.
-    #[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+    )]
     fn advect_maccormack(
         &self,
         boundary_type: BoundaryType,
@@ -1034,7 +1167,7 @@ impl FluidGrid {
         // The reverse pass interpolates the forward result, ring included.
         self.set_boundaries(boundary_type, d);
         self.trace_pass(back, d, velocity_x, velocity_y, 1.0, None);
-        for i in 1..self.width-1 {
+        for i in 1..self.width - 1 {
             let column = self.get_index(i, 0);
             for idx in column + 1..column + self.height - 1 {
                 let corrected = d[idx] + 0.5 * (d0[idx] - back[idx]);
@@ -1072,12 +1205,14 @@ impl FluidGrid {
         let width = w as f64;
         let h = 1.0 / width;
         let inv_2h = 0.5 * width;
-        for i in 1..w-1 {
-            for j in 1..hgt-1 {
+        for i in 1..w - 1 {
+            for j in 1..hgt - 1 {
                 let idx = self.get_index(i, j);
                 omega[idx] = ((velocity_y[idx + hgt] - velocity_y[idx - hgt])
-                    - (velocity_x[idx + 1] - velocity_x[idx - 1])) * inv_2h;
-                after += 0.5 * (velocity_x[idx] * velocity_x[idx] + velocity_y[idx] * velocity_y[idx]);
+                    - (velocity_x[idx + 1] - velocity_x[idx - 1]))
+                    * inv_2h;
+                after +=
+                    0.5 * (velocity_x[idx] * velocity_x[idx] + velocity_y[idx] * velocity_y[idx]);
             }
         }
         // A wall's ghost copies its neighbour, so |omega| has no gradient through it.
@@ -1086,10 +1221,11 @@ impl FluidGrid {
         let cells_per_velocity = self.dt * width;
         let [dx, dy] = confine;
         let (mut along, mut spread) = (0.0, 0.0);
-        for i in 1..w-1 {
-            for j in 1..hgt-1 {
+        for i in 1..w - 1 {
+            for j in 1..hgt - 1 {
                 let idx = self.get_index(i, j);
-                before += 0.5 * (advecting_x[idx] * advecting_x[idx] + advecting_y[idx] * advecting_y[idx]);
+                before += 0.5
+                    * (advecting_x[idx] * advecting_x[idx] + advecting_y[idx] * advecting_y[idx]);
                 let gx = (omega[idx + hgt].abs() - omega[idx - hgt].abs()) * inv_2h;
                 let gy = (omega[idx + 1].abs() - omega[idx - 1].abs()) * inv_2h;
                 let length = (gx * gx + gy * gy).sqrt();
@@ -1112,7 +1248,7 @@ impl FluidGrid {
         }
         let scale = confinement_scale(before - after, along, spread);
         if scale > 0.0 {
-            for i in 1..w-1 {
+            for i in 1..w - 1 {
                 let column = self.get_index(i, 0);
                 for idx in column + 1..column + hgt - 1 {
                     velocity_x[idx] += scale * dx[idx];
@@ -1308,8 +1444,8 @@ impl FluidGrid {
     /// ```
     pub fn get_total_mass(&self) -> f64 {
         let mut total = 0.0;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 total += self.density[self.get_index(i, j)];
             }
         }
@@ -1358,11 +1494,12 @@ impl FluidGrid {
     /// ```
     pub fn get_kinetic_energy(&self) -> f64 {
         let mut energy = 0.0;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 let idx = self.get_index(i, j);
-                energy += 0.5 * self.density[idx] *
-                    (self.velocity_x[idx].powi(2) + self.velocity_y[idx].powi(2));
+                energy += 0.5
+                    * self.density[idx]
+                    * (self.velocity_x[idx].powi(2) + self.velocity_y[idx].powi(2));
             }
         }
         energy
@@ -1380,15 +1517,19 @@ impl FluidGrid {
         // Check density values
         if self.density.iter().any(|&d| d < 0.0 || !d.is_finite()) {
             return Err(PhysicsError::CalculationError(
-                "Invalid density values detected".to_string()
+                "Invalid density values detected".to_string(),
             ));
         }
 
         // Check velocity values
-        if self.velocity_x.iter().chain(self.velocity_y.iter())
-            .any(|&v| !v.is_finite()) {
+        if self
+            .velocity_x
+            .iter()
+            .chain(self.velocity_y.iter())
+            .any(|&v| !v.is_finite())
+        {
             return Err(PhysicsError::CalculationError(
-                "Invalid velocity values detected".to_string()
+                "Invalid velocity values detected".to_string(),
             ));
         }
 

@@ -7,8 +7,7 @@ use super::inertia::{InertiaScalar, InertiaTensor};
 
 // Re-export vector math from shared utils module
 pub use crate::utils::vector3::{
-    cross_product, dot_product, magnitude, normalize, scale, add, sub,
-    point_velocity, Vec3,
+    add, cross_product, dot_product, magnitude, normalize, point_velocity, scale, sub, Vec3,
 };
 
 //==============================================================================
@@ -265,7 +264,10 @@ pub fn effective_inverse_mass(
 // are now re-exported from crate::utils::vector3
 
 #[cfg(test)]
-#[allow(deprecated, reason = "these tests pin what the deprecated accumulator does, on purpose")]
+#[allow(
+    deprecated,
+    reason = "these tests pin what the deprecated accumulator does, on purpose"
+)]
 mod tests {
     use super::*;
 
@@ -529,6 +531,8 @@ mod tests {
         assert!((normalize_angle(0.0)).abs() < 1e-10);
         assert!((normalize_angle(std::f64::consts::PI) - std::f64::consts::PI).abs() < 1e-10);
         assert!((normalize_angle(3.0 * std::f64::consts::PI) - std::f64::consts::PI).abs() < 1e-10);
-        assert!((normalize_angle(-3.0 * std::f64::consts::PI) + std::f64::consts::PI).abs() < 1e-10);
+        assert!(
+            (normalize_angle(-3.0 * std::f64::consts::PI) + std::f64::consts::PI).abs() < 1e-10
+        );
     }
 }

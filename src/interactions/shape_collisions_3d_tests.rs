@@ -83,7 +83,7 @@ fn test_collision_impulse_and_response() {
         Some(material),
         (0.0, 0.0, 0.0),
         (0.0, 0.0, 0.0),
-        DEFAULT_PHYSICS_CONSTANTS
+        DEFAULT_PHYSICS_CONSTANTS,
     );
 
     let mut obj2 = PhysicalObject3D::new(
@@ -94,7 +94,7 @@ fn test_collision_impulse_and_response() {
         Some(material),
         (0.0, 0.0, 0.0),
         (0.0, 0.0, 0.0),
-        DEFAULT_PHYSICS_CONSTANTS
+        DEFAULT_PHYSICS_CONSTANTS,
     );
 
     // Calculate collision parameters
@@ -104,13 +104,13 @@ fn test_collision_impulse_and_response() {
     let r1 = (
         impact_point.0 - obj1.object.position.x,
         impact_point.1 - obj1.object.position.y,
-        impact_point.2 - obj1.object.position.z
+        impact_point.2 - obj1.object.position.z,
     );
 
     let r2 = (
         impact_point.0 - obj2.object.position.x,
         impact_point.1 - obj2.object.position.y,
-        impact_point.2 - obj2.object.position.z
+        impact_point.2 - obj2.object.position.z,
     );
 
     // Calculate velocities at impact point
@@ -123,7 +123,13 @@ fn test_collision_impulse_and_response() {
     // Calculate impulse magnitude
     let restitution = 1.0; // Perfectly elastic
     let impulse_mag = shape_collisions_3d::calculate_collision_impulse(
-        &obj1, &obj2, vrel, normal, restitution, r1, r2
+        &obj1,
+        &obj2,
+        vrel,
+        normal,
+        restitution,
+        r1,
+        r2,
     );
 
     // Save the initial velocities
@@ -140,11 +146,13 @@ fn test_collision_impulse_and_response() {
 
     // Alternatively, check that momentum is conserved
     let total_momentum_before = obj1.object.mass * initial_v1 + obj2.object.mass * initial_v2;
-    let total_momentum_after = obj1.object.mass * obj1.object.velocity.x +
-        obj2.object.mass * obj2.object.velocity.x;
+    let total_momentum_after =
+        obj1.object.mass * obj1.object.velocity.x + obj2.object.mass * obj2.object.velocity.x;
     let epsilon = 1e-6;
-    assert!((total_momentum_before - total_momentum_after).abs() < epsilon,
-            "Momentum should be conserved");
+    assert!(
+        (total_momentum_before - total_momentum_after).abs() < epsilon,
+        "Momentum should be conserved"
+    );
 }
 
 #[test]
@@ -211,7 +219,7 @@ fn test_world_vertices_and_faces() {
         let rounded = (
             (vertex.0 * 100.0).round() / 100.0,
             (vertex.1 * 100.0).round() / 100.0,
-            (vertex.2 * 100.0).round() / 100.0
+            (vertex.2 * 100.0).round() / 100.0,
         );
         unique_vertices.push(rounded);
     }
@@ -239,8 +247,8 @@ fn test_die_face_up() {
     let orientations = [
         (0.0, 0.0, 0.0),       // Default orientation, face 1 up
         (PI, 0.0, 0.0),        // Flipped 180 around x, face 6 up
-        (0.0, -PI / 2.0, 0.0),  // Rotated -90 around y, face 4 up
-        (0.0, PI / 2.0, 0.0), // Rotated 90 around y, face 3 up
+        (0.0, -PI / 2.0, 0.0), // Rotated -90 around y, face 4 up
+        (0.0, PI / 2.0, 0.0),  // Rotated 90 around y, face 3 up
         (PI / 2.0, 0.0, 0.0),  // Rotated 90 around x, face 2 up
         (-PI / 2.0, 0.0, 0.0), // Rotated -90 around x, face 5 up
     ];
@@ -347,7 +355,7 @@ fn test_handle_collision_with_gjk() {
         Some(material),
         (0.0, 0.0, 0.0),
         (0.0, 0.0, 0.0),
-        DEFAULT_PHYSICS_CONSTANTS
+        DEFAULT_PHYSICS_CONSTANTS,
     );
 
     let mut obj2 = PhysicalObject3D::new(
@@ -358,7 +366,7 @@ fn test_handle_collision_with_gjk() {
         Some(material),
         (0.0, 0.0, 0.0),
         (0.0, 0.0, 0.0),
-        DEFAULT_PHYSICS_CONSTANTS
+        DEFAULT_PHYSICS_CONSTANTS,
     );
 
     // Store initial positions
@@ -368,25 +376,46 @@ fn test_handle_collision_with_gjk() {
     // Handle collision
     let collision_occurred = shape_collisions_3d::handle_collision(&mut obj1, &mut obj2, 0.1);
 
-    println!("obj1 initial_x {initial_x1} - new position_x {}", obj1.object.position.x);
+    println!(
+        "obj1 initial_x {initial_x1} - new position_x {}",
+        obj1.object.position.x
+    );
 
     // Verify collision was detected and handled
-    assert!(collision_occurred, "Collision should be detected for overlapping spheres");
+    assert!(
+        collision_occurred,
+        "Collision should be detected for overlapping spheres"
+    );
 
     // Objects should have moved apart (penetration resolution)
-    assert!(obj1.object.position.x < initial_x1, "Object 1 should move left to resolve penetration");
-    assert!(obj2.object.position.x > initial_x2, "Object 2 should move right to resolve penetration");
+    assert!(
+        obj1.object.position.x < initial_x1,
+        "Object 1 should move left to resolve penetration"
+    );
+    assert!(
+        obj2.object.position.x > initial_x2,
+        "Object 2 should move right to resolve penetration"
+    );
 
     println!("obj1.object.velocity.x {}", obj1.object.velocity.x);
     println!("obj2.object.velocity.x {}", obj2.object.velocity.x);
     // Check velocities have changed (collision response)
-    assert!(obj1.object.velocity.x < 0.0, "Object 1 velocity should increase in negative direction");
-    assert!(obj2.object.velocity.x > 1.0, "Object 2 velocity should increase in positive direction");
+    assert!(
+        obj1.object.velocity.x < 0.0,
+        "Object 1 velocity should increase in negative direction"
+    );
+    assert!(
+        obj2.object.velocity.x > 1.0,
+        "Object 2 velocity should increase in positive direction"
+    );
 
     // Check the new distance between them
     let new_distance = obj2.object.position.x - obj1.object.position.x;
     println!("new distance: {new_distance}");
-    assert!(new_distance >= 1.95, "Objects should be separated to at least sum of radii (2.0) minus epsilon");
+    assert!(
+        new_distance >= 1.95,
+        "Objects should be separated to at least sum of radii (2.0) minus epsilon"
+    );
 }
 
 #[test]
@@ -402,18 +431,18 @@ fn test_resolve_penetration() {
         Some(material),
         (0.0, 0.0, 0.0),
         (0.0, 0.0, 0.0),
-        DEFAULT_PHYSICS_CONSTANTS
+        DEFAULT_PHYSICS_CONSTANTS,
     );
 
     let mut obj2 = PhysicalObject3D::new(
         1.0,
-        (0.1, 0.0, 0.0), // Not moving
-        (1.5, 0.0, 0.0), // Centers are 1.5 units apart, each has radius 1.0
+        (0.1, 0.0, 0.0),          // Not moving
+        (1.5, 0.0, 0.0),          // Centers are 1.5 units apart, each has radius 1.0
         Shape3D::new_sphere(1.0), // So they overlap by 0.5 units
         Some(material),
         (0.0, 0.0, 0.0),
         (0.0, 0.0, 0.0),
-        DEFAULT_PHYSICS_CONSTANTS
+        DEFAULT_PHYSICS_CONSTANTS,
     );
 
     // Initial positions
@@ -425,19 +454,27 @@ fn test_resolve_penetration() {
         &mut obj1,
         &mut obj2,
         (1.0, 0.0, 0.0), // Normal from obj1 to obj2
-        0.5             // Penetration depth
+        0.5,             // Penetration depth
     );
 
     // Verify objects moved apart
-    assert!(obj1.object.position.x < initial_x1, "Object 1 should move left");
-    assert!(obj2.object.position.x > initial_x2, "Object 2 should move right");
+    assert!(
+        obj1.object.position.x < initial_x1,
+        "Object 1 should move left"
+    );
+    assert!(
+        obj2.object.position.x > initial_x2,
+        "Object 2 should move right"
+    );
 
     // For equal masses, they should move equally
-    let total_movement = (obj2.object.position.x - initial_x2) +
-        (initial_x1 - obj1.object.position.x);
+    let total_movement =
+        (obj2.object.position.x - initial_x2) + (initial_x1 - obj1.object.position.x);
 
     // Total movement should be approximately equal to penetration * correction_percentage
     let correction_percentage = 1.0; // This value is used in the implementation
-    assert!((total_movement - 0.5 * correction_percentage).abs() < 1e-6,
-            "Total movement should match penetration * correction_percentage");
+    assert!(
+        (total_movement - 0.5 * correction_percentage).abs() < 1e-6,
+        "Total movement should match penetration * correction_percentage"
+    );
 }

@@ -2,9 +2,9 @@
 //!
 //! This module provides constraint types for 3D physics objects.
 
-use crate::utils::PhysicsError;
-use crate::models::ObjectIn3D;
 use super::solver::Constraint3D;
+use crate::models::ObjectIn3D;
+use crate::utils::PhysicsError;
 
 // Import for tests
 #[cfg(test)]
@@ -53,7 +53,11 @@ impl Joint3D {
     ///
     /// * `Ok(Joint3D)` - Valid joint constraint
     /// * `Err(PhysicsError)` - If constraint_distance is negative
-    pub fn new(object1: ObjectIn3D, object2: ObjectIn3D, constraint_distance: f64) -> Result<Self, PhysicsError> {
+    pub fn new(
+        object1: ObjectIn3D,
+        object2: ObjectIn3D,
+        constraint_distance: f64,
+    ) -> Result<Self, PhysicsError> {
         if constraint_distance < 0.0 {
             return Err(PhysicsError::InvalidDistance);
         }
@@ -94,8 +98,16 @@ impl Joint3D {
         let error = current_distance - self.constraint_distance;
 
         // Calculate inverse masses for mass-weighted corrections
-        let inv_mass1 = if self.object1.mass.is_infinite() { 0.0 } else { 1.0 / self.object1.mass };
-        let inv_mass2 = if self.object2.mass.is_infinite() { 0.0 } else { 1.0 / self.object2.mass };
+        let inv_mass1 = if self.object1.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object1.mass
+        };
+        let inv_mass2 = if self.object2.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object2.mass
+        };
         let total_inv_mass = inv_mass1 + inv_mass2;
 
         if total_inv_mass < 1e-10 {
@@ -365,7 +377,11 @@ mod tests {
     fn make_object_at(x: f64, y: f64, z: f64) -> ObjectIn3D {
         ObjectIn3D {
             mass: 1.0,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             position: Axis3D { x, y, z },
             forces: Vec::new(),
             material: None,
@@ -398,7 +414,10 @@ mod tests {
         joint.solve(0.1).unwrap();
         let final_error = joint.calculate_error();
 
-        assert!(final_error < initial_error, "Error should decrease after solving");
+        assert!(
+            final_error < initial_error,
+            "Error should decrease after solving"
+        );
     }
 
     #[test]
@@ -408,7 +427,10 @@ mod tests {
         let mut joint = Joint3D::new(obj1, obj2, 5.0).unwrap();
 
         let error = joint.calculate_error();
-        assert!(error < 1e-10, "Error should be near zero when at constraint distance");
+        assert!(
+            error < 1e-10,
+            "Error should be near zero when at constraint distance"
+        );
 
         joint.solve(0.1).unwrap();
     }
@@ -420,7 +442,10 @@ mod tests {
         let joint = Joint3D::new(obj1, obj2, 3.0).unwrap();
 
         let error = joint.calculate_error();
-        assert!(error < 1e-10, "Error should be near zero when at constraint distance");
+        assert!(
+            error < 1e-10,
+            "Error should be near zero when at constraint distance"
+        );
     }
 
     #[test]
@@ -448,7 +473,10 @@ mod tests {
         spring.solve(0.01).unwrap();
 
         // Objects should move towards each other
-        assert!(spring.object1.position.x > 0.0, "Object 1 should move right");
+        assert!(
+            spring.object1.position.x > 0.0,
+            "Object 1 should move right"
+        );
         assert!(spring.object2.position.x < 5.0, "Object 2 should move left");
     }
 
@@ -461,23 +489,45 @@ mod tests {
         spring.solve(0.01).unwrap();
 
         // Objects should move towards each other along z-axis
-        assert!(spring.object1.position.z > 0.0, "Object 1 should move forward");
-        assert!(spring.object2.position.z < 5.0, "Object 2 should move backward");
+        assert!(
+            spring.object1.position.z > 0.0,
+            "Object 1 should move forward"
+        );
+        assert!(
+            spring.object2.position.z < 5.0,
+            "Object 2 should move backward"
+        );
     }
 
     #[test]
     fn test_spring_3d_critical_damping() {
         let obj1 = ObjectIn3D {
             mass: 2.0,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
-            position: Axis3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            position: Axis3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             forces: Vec::new(),
             material: None,
         };
         let obj2 = ObjectIn3D {
             mass: 2.0,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
-            position: Axis3D { x: 3.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            position: Axis3D {
+                x: 3.0,
+                y: 0.0,
+                z: 0.0,
+            },
             forces: Vec::new(),
             material: None,
         };

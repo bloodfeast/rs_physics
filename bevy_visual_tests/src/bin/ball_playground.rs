@@ -27,18 +27,17 @@ use rs_physics::materials::Material;
 use rs_physics::models::{ObjectIn3D, PhysicalObject3D, Shape3D};
 use rs_physics::utils::PhysicsConstants;
 use rs_physics::world::{
-    ObjectId, PhysicsHandle, WorldConfig, ForceId,
-    ConstraintId, WorldConstraint, ConstraintState, WorldState,
-    spawn_physics_thread,
+    spawn_physics_thread, ConstraintId, ConstraintState, ForceId, ObjectId, PhysicsHandle,
+    WorldConfig, WorldConstraint, WorldState,
 };
 
-const DT: f64 = 1.0 / 240.0;  // ~4ms timestep (240 Hz) - high enough for smooth physics
+const DT: f64 = 1.0 / 240.0; // ~4ms timestep (240 Hz) - high enough for smooth physics
 const BALL_RADIUS: f64 = 0.5;
-const ROLL_FORCE: f64 = 100.0;  // Force applied for rolling (reduced from 500)
-// Impulse for jumping. Gravity here is -15, not -9.81, so this has to scale
-// with it: apex = (J/m)^2 / 2g. At mass 2 and J = 8 the ball cleared 0.53 m -
-// about half its own diameter - before air drag took its cut. J = 15 gives
-// 7.5 m/s and roughly a 1.9 m apex, ~1.6 m once drag is accounted for.
+const ROLL_FORCE: f64 = 100.0; // Force applied for rolling (reduced from 500)
+                               // Impulse for jumping. Gravity here is -15, not -9.81, so this has to scale
+                               // with it: apex = (J/m)^2 / 2g. At mass 2 and J = 8 the ball cleared 0.53 m -
+                               // about half its own diameter - before air drag took its cut. J = 15 gives
+                               // 7.5 m/s and roughly a 1.9 m apex, ~1.6 m once drag is accounted for.
 const JUMP_IMPULSE: f64 = 15.0;
 const MAX_VELOCITY: f64 = 15.0;
 const BALL_MASS: f64 = 2.0;
@@ -76,32 +75,36 @@ fn main() {
         // that reads as constant stutter even though the average frame rate
         // looks excellent. DX12 honours vsync and holds 8.33 ms +/- 0.05.
         // Measured, not assumed; see the frame_time readout in the HUD.
-        .add_plugins(DefaultPlugins.set(bevy::render::RenderPlugin {
-            render_creation: bevy::render::settings::RenderCreation::Automatic(
-                bevy::render::settings::WgpuSettings {
-                    #[cfg(target_os = "windows")]
-                    backends: Some(bevy::render::settings::Backends::DX12),
+        .add_plugins(
+            DefaultPlugins
+                .set(bevy::render::RenderPlugin {
+                    render_creation: bevy::render::settings::RenderCreation::Automatic(
+                        bevy::render::settings::WgpuSettings {
+                            #[cfg(target_os = "windows")]
+                            backends: Some(bevy::render::settings::Backends::DX12),
+                            ..default()
+                        },
+                    ),
                     ..default()
-                },
-            ),
-            ..default()
-        })
-        .set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Ball Playground - Physics Demo (Real-Time Background Thread)".to_string(),
-                resolution: (1280.0, 720.0).into(),
-                // Explicit vsync. Left to the backend this ran uncapped at ~330
-                // FPS with individual frames as long as 23 ms - a 7x spread that
-                // reads as stutter however high the average is, because motion
-                // smoothness comes from frames arriving at a *regular* cadence,
-                // not from producing lots of them. Interpolation cannot fix an
-                // irregular presentation clock; it only smooths the sampling of
-                // physics between frames that arrive on time.
-                present_mode: bevy::window::PresentMode::AutoVsync,
-                ..default()
-            }),
-            ..default()
-        }))
+                })
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "Ball Playground - Physics Demo (Real-Time Background Thread)"
+                            .to_string(),
+                        resolution: (1280.0, 720.0).into(),
+                        // Explicit vsync. Left to the backend this ran uncapped at ~330
+                        // FPS with individual frames as long as 23 ms - a 7x spread that
+                        // reads as stutter however high the average is, because motion
+                        // smoothness comes from frames arriving at a *regular* cadence,
+                        // not from producing lots of them. Interpolation cannot fix an
+                        // irregular presentation clock; it only smooths the sampling of
+                        // physics between frames that arrive on time.
+                        present_mode: bevy::window::PresentMode::AutoVsync,
+                        ..default()
+                    }),
+                    ..default()
+                }),
+        )
         // Render rate is on screen because "it looks choppy" has two very
         // different causes - a low or unstable frame rate, versus a frame rate
         // that is fine while the physics sampling stutters - and they need
@@ -113,24 +116,30 @@ fn main() {
         // Fetch latest physics state at start of each frame
         .add_systems(First, fetch_physics_state)
         // Input and game logic in Update
-        .add_systems(Update, (
-            player_input,
-            check_water_zones,
-            trampoline_bounce,
-            load_rope_bridge,
-            release_trap_door,
-            diagnostics,
-            update_kinematic_planks,
-            camera_follow,
-            update_ui,
-        ))
+        .add_systems(
+            Update,
+            (
+                player_input,
+                check_water_zones,
+                trampoline_bounce,
+                load_rope_bridge,
+                release_trap_door,
+                diagnostics,
+                update_kinematic_planks,
+                camera_follow,
+                update_ui,
+            ),
+        )
         // Sync visuals directly from cached physics state (no interpolation needed)
-        .add_systems(Update, (
-            sync_player_transform,
-            sync_rope_visuals,
-            sync_plank_visuals,
-            sync_hinge_visuals,
-        ))
+        .add_systems(
+            Update,
+            (
+                sync_player_transform,
+                sync_rope_visuals,
+                sync_plank_visuals,
+                sync_hinge_visuals,
+            ),
+        )
         .run();
 }
 
@@ -194,7 +203,7 @@ struct BridgePlank {
 #[derive(Component)]
 struct HingeDoorVisual {
     hinge_index: usize,
-    door_object_id: ObjectId,  // Collision body for the door
+    door_object_id: ObjectId, // Collision body for the door
 }
 
 #[derive(Component)]
@@ -237,10 +246,7 @@ struct CachedPhysicsState {
 }
 
 /// Fetch the physics state for this frame (runs in First schedule)
-fn fetch_physics_state(
-    game_state: Option<Res<GameState>>,
-    mut cached: ResMut<CachedPhysicsState>,
-) {
+fn fetch_physics_state(game_state: Option<Res<GameState>>, mut cached: ResMut<CachedPhysicsState>) {
     if let Some(gs) = game_state {
         cached.state = gs.physics.get_interpolated_state();
     }
@@ -258,9 +264,9 @@ fn setup(
     // === Create Physics World (Background Thread at 240Hz) ===
     // Use background threading with high update rate for smooth physics
     let config = WorldConfig::default()
-        .with_frequency(240.0)           // 240 Hz physics - smooth enough without being wasteful
-        .with_gravity(0.0, -15.0, 0.0)   // Slightly stronger gravity for gameplay
-        .with_real_time(true);           // Pace ticks to wall clock (default; explicit here)
+        .with_frequency(240.0) // 240 Hz physics - smooth enough without being wasteful
+        .with_gravity(0.0, -15.0, 0.0) // Slightly stronger gravity for gameplay
+        .with_real_time(true); // Pace ticks to wall clock (default; explicit here)
 
     let physics = spawn_physics_thread(config);
 
@@ -285,17 +291,23 @@ fn setup(
     // === Create Player Ball in PhysicsWorld ===
     let rubber = Material::rubber();
     let player_obj = PhysicalObject3D::new(
-        2.0,  // mass
-        (0.0, 0.0, 0.0),  // velocity
-        (spawn_point.x as f64, spawn_point.y as f64, spawn_point.z as f64),
+        2.0,             // mass
+        (0.0, 0.0, 0.0), // velocity
+        (
+            spawn_point.x as f64,
+            spawn_point.y as f64,
+            spawn_point.z as f64,
+        ),
         Shape3D::Sphere(BALL_RADIUS),
         Some(rubber.clone()),
-        (0.0, 0.0, 0.0),  // angular velocity
-        (0.0, 0.0, 0.0),  // orientation
+        (0.0, 0.0, 0.0), // angular velocity
+        (0.0, 0.0, 0.0), // orientation
         PhysicsConstants::default(),
     );
 
-    let player_id = physics.add_object(player_obj).expect("Failed to add player object");
+    let player_id = physics
+        .add_object(player_obj)
+        .expect("Failed to add player object");
 
     // No explicit drag force: the world now derives air resistance from
     // air density, the ball's frontal area and its mass. Adding this on top
@@ -303,76 +315,80 @@ fn setup(
 
     // === Player Ball Visual ===
     let ball_mesh = meshes.add(Sphere::new(BALL_RADIUS as f32));
-    let stripe_mesh = meshes.add(Torus::new(BALL_RADIUS as f32 * 0.95, BALL_RADIUS as f32 * 0.05));
+    let stripe_mesh = meshes.add(Torus::new(
+        BALL_RADIUS as f32 * 0.95,
+        BALL_RADIUS as f32 * 0.05,
+    ));
     let spot_mesh = meshes.add(Sphere::new(BALL_RADIUS as f32 * 0.15));
 
-    commands.spawn((
-        Mesh3d(ball_mesh),
-        MeshMaterial3d(rubber_material),
-        Transform::from_translation(spawn_point),
-        Player {
-            object_id: player_id,
-            grounded: false,
-            jump_cooldown: 0.0,
-            bounce_cooldown: 0.0,
-        },
-    ))
-    .with_children(|parent| {
-        // Equator stripe
-        parent.spawn((
-            Mesh3d(stripe_mesh.clone()),
-            MeshMaterial3d(stripe_material.clone()),
-            Transform::IDENTITY,
-        ));
-        // Vertical stripe
-        parent.spawn((
-            Mesh3d(stripe_mesh.clone()),
-            MeshMaterial3d(stripe_material.clone()),
-            Transform::from_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
-        ));
-        // Top spot
-        parent.spawn((
-            Mesh3d(spot_mesh.clone()),
-            MeshMaterial3d(spot_material.clone()),
-            Transform::from_xyz(0.0, BALL_RADIUS as f32 * 0.9, 0.0),
-        ));
-        // Bottom spot
-        parent.spawn((
-            Mesh3d(spot_mesh.clone()),
-            MeshMaterial3d(spot_material.clone()),
-            Transform::from_xyz(0.0, -(BALL_RADIUS as f32 * 0.9), 0.0),
-        ));
-        // Front spot
-        parent.spawn((
-            Mesh3d(spot_mesh.clone()),
-            MeshMaterial3d(stripe_material.clone()),
-            Transform::from_xyz(0.0, 0.0, BALL_RADIUS as f32 * 0.9),
-        ));
-        // Back spot
-        parent.spawn((
-            Mesh3d(spot_mesh.clone()),
-            MeshMaterial3d(stripe_material.clone()),
-            Transform::from_xyz(0.0, 0.0, -(BALL_RADIUS as f32 * 0.9)),
-        ));
-        // Left spot
-        parent.spawn((
-            Mesh3d(spot_mesh.clone()),
-            MeshMaterial3d(spot_material.clone()),
-            Transform::from_xyz(-(BALL_RADIUS as f32 * 0.9), 0.0, 0.0),
-        ));
-        // Right spot
-        parent.spawn((
-            Mesh3d(spot_mesh.clone()),
-            MeshMaterial3d(spot_material.clone()),
-            Transform::from_xyz(BALL_RADIUS as f32 * 0.9, 0.0, 0.0),
-        ));
-    });
+    commands
+        .spawn((
+            Mesh3d(ball_mesh),
+            MeshMaterial3d(rubber_material),
+            Transform::from_translation(spawn_point),
+            Player {
+                object_id: player_id,
+                grounded: false,
+                jump_cooldown: 0.0,
+                bounce_cooldown: 0.0,
+            },
+        ))
+        .with_children(|parent| {
+            // Equator stripe
+            parent.spawn((
+                Mesh3d(stripe_mesh.clone()),
+                MeshMaterial3d(stripe_material.clone()),
+                Transform::IDENTITY,
+            ));
+            // Vertical stripe
+            parent.spawn((
+                Mesh3d(stripe_mesh.clone()),
+                MeshMaterial3d(stripe_material.clone()),
+                Transform::from_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+            ));
+            // Top spot
+            parent.spawn((
+                Mesh3d(spot_mesh.clone()),
+                MeshMaterial3d(spot_material.clone()),
+                Transform::from_xyz(0.0, BALL_RADIUS as f32 * 0.9, 0.0),
+            ));
+            // Bottom spot
+            parent.spawn((
+                Mesh3d(spot_mesh.clone()),
+                MeshMaterial3d(spot_material.clone()),
+                Transform::from_xyz(0.0, -(BALL_RADIUS as f32 * 0.9), 0.0),
+            ));
+            // Front spot
+            parent.spawn((
+                Mesh3d(spot_mesh.clone()),
+                MeshMaterial3d(stripe_material.clone()),
+                Transform::from_xyz(0.0, 0.0, BALL_RADIUS as f32 * 0.9),
+            ));
+            // Back spot
+            parent.spawn((
+                Mesh3d(spot_mesh.clone()),
+                MeshMaterial3d(stripe_material.clone()),
+                Transform::from_xyz(0.0, 0.0, -(BALL_RADIUS as f32 * 0.9)),
+            ));
+            // Left spot
+            parent.spawn((
+                Mesh3d(spot_mesh.clone()),
+                MeshMaterial3d(spot_material.clone()),
+                Transform::from_xyz(-(BALL_RADIUS as f32 * 0.9), 0.0, 0.0),
+            ));
+            // Right spot
+            parent.spawn((
+                Mesh3d(spot_mesh.clone()),
+                MeshMaterial3d(spot_material.clone()),
+                Transform::from_xyz(BALL_RADIUS as f32 * 0.9, 0.0, 0.0),
+            ));
+        });
 
     // === Main Ground (static object in PhysicsWorld) ===
     // Use concrete material for realistic friction (0.6) instead of default (0.5)
     let concrete = Material::concrete();
     let ground_obj = PhysicalObject3D::new(
-        f64::INFINITY,  // mass (infinite = static)
+        f64::INFINITY, // mass (infinite = static)
         (0.0, 0.0, 0.0),
         (0.0, -0.5, 0.0),
         Shape3D::Cuboid(60.0, 1.0, 60.0),
@@ -410,7 +426,9 @@ fn setup(
         Mesh3d(platform_mesh.clone()),
         MeshMaterial3d(platform_material.clone()),
         Transform::from_xyz(0.0, 2.0, 0.0),
-        StaticPlatform { object_id: plat1_id },
+        StaticPlatform {
+            object_id: plat1_id,
+        },
     ));
 
     // Platform 2: After rope bridge
@@ -429,7 +447,9 @@ fn setup(
         Mesh3d(platform_mesh.clone()),
         MeshMaterial3d(platform_material.clone()),
         Transform::from_xyz(15.0, 2.0, 0.0),
-        StaticPlatform { object_id: plat2_id },
+        StaticPlatform {
+            object_id: plat2_id,
+        },
     ));
 
     // Platform 3: Trampoline target
@@ -448,7 +468,9 @@ fn setup(
         Mesh3d(platform_mesh.clone()),
         MeshMaterial3d(platform_material.clone()),
         Transform::from_xyz(15.0, 6.0, -10.0),
-        StaticPlatform { object_id: plat3_id },
+        StaticPlatform {
+            object_id: plat3_id,
+        },
     ));
 
     // === Trampolines (special bounce zones - checked manually for extra bounce) ===
@@ -460,7 +482,10 @@ fn setup(
     // multiplied speed without bound and the ball climbed away. The extra kick
     // is applied as an explicit impulse in `trampoline_bounce` instead, which
     // is bounded and tunable.
-    let bouncy = Material { restitution_coefficient: 0.95, ..Material::default() };
+    let bouncy = Material {
+        restitution_coefficient: 0.95,
+        ..Material::default()
+    };
 
     // Trampoline 1
     let tramp1_obj = PhysicalObject3D::new(
@@ -478,11 +503,16 @@ fn setup(
         Mesh3d(trampoline_mesh.clone()),
         MeshMaterial3d(trampoline_material.clone()),
         Transform::from_xyz(-8.0, 0.15, 0.0),
-        Trampoline { object_id: tramp1_id },
+        Trampoline {
+            object_id: tramp1_id,
+        },
     ));
 
     // Trampoline 2
-    let extra_bouncy = Material { restitution_coefficient: 0.98, ..Material::default() };
+    let extra_bouncy = Material {
+        restitution_coefficient: 0.98,
+        ..Material::default()
+    };
     let tramp2_obj = PhysicalObject3D::new(
         f64::INFINITY,
         (0.0, 0.0, 0.0),
@@ -498,7 +528,9 @@ fn setup(
         Mesh3d(trampoline_mesh.clone()),
         MeshMaterial3d(trampoline_material.clone()),
         Transform::from_xyz(15.0, 0.15, -5.0),
-        Trampoline { object_id: tramp2_id },
+        Trampoline {
+            object_id: tramp2_id,
+        },
     ));
 
     // === Water Pool (visual only - we'll add buoyancy force when player enters) ===
@@ -585,8 +617,12 @@ fn setup(
     right_rope.particles[num_segments].mass = f64::INFINITY;
 
     // Add ropes to PhysicsWorld as constraints (via command API)
-    let left_rope_id = physics.add_constraint(WorldConstraint::RopeChain(left_rope)).unwrap();
-    let right_rope_id = physics.add_constraint(WorldConstraint::RopeChain(right_rope)).unwrap();
+    let left_rope_id = physics
+        .add_constraint(WorldConstraint::RopeChain(left_rope))
+        .unwrap();
+    let right_rope_id = physics
+        .add_constraint(WorldConstraint::RopeChain(right_rope))
+        .unwrap();
 
     let mut rope_constraint_ids = Vec::new();
     let mut rope_particle_counts = Vec::new();
@@ -608,7 +644,10 @@ fn setup(
                 left_rope_points[i].1 as f32,
                 left_rope_points[i].2 as f32,
             ),
-            RopeBridgeVisual { rope_index: 0, particle_index: i },
+            RopeBridgeVisual {
+                rope_index: 0,
+                particle_index: i,
+            },
         ));
     }
 
@@ -622,7 +661,10 @@ fn setup(
                 right_rope_points[i].1 as f32,
                 right_rope_points[i].2 as f32,
             ),
-            RopeBridgeVisual { rope_index: 1, particle_index: i },
+            RopeBridgeVisual {
+                rope_index: 1,
+                particle_index: i,
+            },
         ));
     }
 
@@ -668,7 +710,10 @@ fn setup(
             Mesh3d(plank_mesh.clone()),
             MeshMaterial3d(plank_material.clone()),
             Transform::from_xyz(mid_x as f32, mid_y as f32, mid_z as f32),
-            BridgePlank { particle_index: i, object_id: plank_id },
+            BridgePlank {
+                particle_index: i,
+                object_id: plank_id,
+            },
         ));
     }
 
@@ -695,7 +740,9 @@ fn setup(
             (0.0, 0.0, 0.0),
             PhysicsConstants::default(),
         );
-        physics.add_object(post_obj).expect("Failed to add post collider");
+        physics
+            .add_object(post_obj)
+            .expect("Failed to add post collider");
 
         commands.spawn((
             Mesh3d(post_mesh.clone()),
@@ -720,12 +767,22 @@ fn setup(
     let door_offset = DOOR_LENGTH / 2.0;
 
     let frame = ObjectIn3D::new(
-        f64::INFINITY, 0.0, 0.0, 0.0,
+        f64::INFINITY,
+        0.0,
+        0.0,
+        0.0,
         (hinge_pos.0 as f64, hinge_pos.1 as f64, hinge_pos.2 as f64),
     );
     let door = ObjectIn3D::new(
-        3.0, 0.0, 0.0, 0.0,
-        (hinge_pos.0 as f64, hinge_pos.1 as f64, hinge_pos.2 as f64 + door_offset),
+        3.0,
+        0.0,
+        0.0,
+        0.0,
+        (
+            hinge_pos.0 as f64,
+            hinge_pos.1 as f64,
+            hinge_pos.2 as f64 + door_offset,
+        ),
     );
 
     let steel = Material::steel();
@@ -734,25 +791,32 @@ fn setup(
         door,
         (hinge_pos.0 as f64, hinge_pos.1 as f64, hinge_pos.2 as f64),
         (1.0, 0.0, 0.0),
-    ).unwrap()
-        // Latched shut. A hinge with a wide range and nothing holding it just
-        // falls to its limit in about a quarter of a second and stays there -
-        // measured - so the "trap door" was already hanging open before the
-        // first frame you ever saw, and never moved again. `release_trap_door`
-        // widens this once the ball is standing on it.
-        .with_limits(0.0, 0.0)
-        .with_material(&steel)
-        .with_angular_damping(12.0); // 1/s: the old 5% per call at 240 Hz
+    )
+    .unwrap()
+    // Latched shut. A hinge with a wide range and nothing holding it just
+    // falls to its limit in about a quarter of a second and stays there -
+    // measured - so the "trap door" was already hanging open before the
+    // first frame you ever saw, and never moved again. `release_trap_door`
+    // widens this once the ball is standing on it.
+    .with_limits(0.0, 0.0)
+    .with_material(&steel)
+    .with_angular_damping(12.0); // 1/s: the old 5% per call at 240 Hz
 
-    let hinge_id = physics.add_constraint(WorldConstraint::Hinge(hinge)).unwrap();
+    let hinge_id = physics
+        .add_constraint(WorldConstraint::Hinge(hinge))
+        .unwrap();
     let mut hinge_constraint_ids = Vec::new();
     hinge_constraint_ids.push(hinge_id);
 
     // Door collision body (kinematic - we'll update position based on hinge angle)
     let door_collision = PhysicalObject3D::new(
-        f64::INFINITY,  // Kinematic object
+        f64::INFINITY, // Kinematic object
         (0.0, 0.0, 0.0),
-        (hinge_pos.0 as f64, hinge_pos.1 as f64, hinge_pos.2 as f64 + door_offset),
+        (
+            hinge_pos.0 as f64,
+            hinge_pos.1 as f64,
+            hinge_pos.2 as f64 + door_offset,
+        ),
         Shape3D::Cuboid(4.0, DOOR_THICKNESS, DOOR_LENGTH),
         // Wood, not None. An unspecified material takes the 0.5 default
         // restitution, and against a 0.95 rubber ball that is a springboard -
@@ -775,7 +839,10 @@ fn setup(
             hinge_pos.1 as f32,
             (hinge_pos.2 + door_offset) as f32,
         ),
-        HingeDoorVisual { hinge_index: 0, door_object_id },
+        HingeDoorVisual {
+            hinge_index: 0,
+            door_object_id,
+        },
     ));
 
     // Hinge anchor
@@ -804,7 +871,9 @@ fn setup(
         (0.0, 0.0, ramp_tilt), // (roll, pitch, yaw) - yaw is the Z rotation
         PhysicsConstants::default(),
     );
-    let _ramp_id = physics.add_object(ramp_obj).expect("Failed to add ramp collider");
+    let _ramp_id = physics
+        .add_object(ramp_obj)
+        .expect("Failed to add ramp collider");
 
     let ramp_mesh = meshes.add(Cuboid::new(
         ramp_size.0 as f32,
@@ -883,8 +952,12 @@ fn player_input(
     time: Res<Time>,
     mut exit: EventWriter<AppExit>,
 ) {
-    let Ok(mut player) = query.get_single_mut() else { return };
-    let Some(player_id) = game_state.player_id else { return };
+    let Ok(mut player) = query.get_single_mut() else {
+        return;
+    };
+    let Some(player_id) = game_state.player_id else {
+        return;
+    };
 
     let dt = time.delta_secs();
 
@@ -908,7 +981,11 @@ fn player_input(
     // Rolling = linear force + torque perpendicular to movement direction
     let len = (input_dir.0 * input_dir.0 + input_dir.1 * input_dir.1).sqrt();
     if len > 0.0 {
-        let force_mult = if player.grounded { ROLL_FORCE } else { ROLL_FORCE * 0.3 };
+        let force_mult = if player.grounded {
+            ROLL_FORCE
+        } else {
+            ROLL_FORCE * 0.3
+        };
         let dir_x = input_dir.0 / len;
         let dir_z = input_dir.1 / len;
 
@@ -922,9 +999,9 @@ fn player_input(
         // Using 10% of force * radius (much smaller than before)
         let torque_mult = force_mult * BALL_RADIUS * 0.1;
         let torque = (
-            dir_z * torque_mult,   // Movement in +Z creates +X rotation (rolling forward)
+            dir_z * torque_mult, // Movement in +Z creates +X rotation (rolling forward)
             0.0,
-            -dir_x * torque_mult,  // Movement in +X creates -Z rotation (rolling forward)
+            -dir_x * torque_mult, // Movement in +X creates -Z rotation (rolling forward)
         );
         let _ = game_state.physics.apply_torque(player_id, torque);
     }
@@ -932,7 +1009,9 @@ fn player_input(
     // Jump
     player.jump_cooldown -= dt;
     if keyboard.just_pressed(KeyCode::Space) && player.grounded && player.jump_cooldown <= 0.0 {
-        let _ = game_state.physics.apply_impulse(player_id, (0.0, JUMP_IMPULSE, 0.0));
+        let _ = game_state
+            .physics
+            .apply_impulse(player_id, (0.0, JUMP_IMPULSE, 0.0));
         player.grounded = false;
         player.jump_cooldown = 0.2;
     }
@@ -940,11 +1019,9 @@ fn player_input(
     // Reset
     if keyboard.just_pressed(KeyCode::KeyR) {
         let spawn = game_state.spawn_point;
-        let _ = game_state.physics.set_position(player_id, (
-            spawn.x as f64,
-            spawn.y as f64,
-            spawn.z as f64,
-        ));
+        let _ = game_state
+            .physics
+            .set_position(player_id, (spawn.x as f64, spawn.y as f64, spawn.z as f64));
         let _ = game_state.physics.set_velocity(player_id, (0.0, 0.0, 0.0));
     }
 
@@ -974,11 +1051,9 @@ fn player_input(
         // Fall off world reset
         if obj.position.1 < -10.0 {
             let spawn = game_state.spawn_point;
-            let _ = game_state.physics.set_position(player_id, (
-                spawn.x as f64,
-                spawn.y as f64,
-                spawn.z as f64,
-            ));
+            let _ = game_state
+                .physics
+                .set_position(player_id, (spawn.x as f64, spawn.y as f64, spawn.z as f64));
             let _ = game_state.physics.set_velocity(player_id, (0.0, 0.0, 0.0));
         }
     }
@@ -990,11 +1065,17 @@ fn check_water_zones(
     cached: Res<CachedPhysicsState>,
     water_zones: Query<&WaterZone>,
 ) {
-    let Some(player_id) = game_state.player_id else { return };
+    let Some(player_id) = game_state.player_id else {
+        return;
+    };
 
     // Use cached state for logic
     let player_pos = if let Some(obj) = cached.state.get_object(player_id) {
-        Vec3::new(obj.position.0 as f32, obj.position.1 as f32, obj.position.2 as f32)
+        Vec3::new(
+            obj.position.0 as f32,
+            obj.position.1 as f32,
+            obj.position.2 as f32,
+        )
     } else {
         return;
     };
@@ -1013,7 +1094,10 @@ fn check_water_zones(
             // Add buoyancy force if not already in water
             if !game_state.in_water {
                 // Add continuous buoyancy
-                let buoyancy_id = game_state.physics.add_buoyancy(player_id, water.bounds_max.y as f64, 1000.0).unwrap();
+                let buoyancy_id = game_state
+                    .physics
+                    .add_buoyancy(player_id, water.bounds_max.y as f64, 1000.0)
+                    .unwrap();
                 game_state.water_buoyancy_id = Some(buoyancy_id);
             }
 
@@ -1093,7 +1177,9 @@ fn diagnostics(
 ) {
     let Some(gs) = game_state else { return };
     let Some(pid) = gs.player_id else { return };
-    let Some(ball) = cached.state.get_object(pid) else { return };
+    let Some(ball) = cached.state.get_object(pid) else {
+        return;
+    };
 
     d.t += time.delta_secs();
 
@@ -1124,8 +1210,12 @@ fn diagnostics(
         "DIAG t={:.1} ball=({:.2},{:.2},{:.2}) v=({:.2},{:.2},{:.2}) contacts={} \
          rope_mid_y={:.3} hinge={:.3} NAN={}",
         d.t,
-        ball.position.0, ball.position.1, ball.position.2,
-        ball.velocity.0, ball.velocity.1, ball.velocity.2,
+        ball.position.0,
+        ball.position.1,
+        ball.position.2,
+        ball.velocity.0,
+        ball.velocity.1,
+        ball.velocity.2,
         ball.contacts.len(),
         rope_mid,
         hinge_angle,
@@ -1146,8 +1236,12 @@ fn release_trap_door(
     cached: Res<CachedPhysicsState>,
     doors: Query<&HingeDoorVisual>,
 ) {
-    let Some(player_id) = game_state.player_id else { return };
-    let Some(ball) = cached.state.get_object(player_id) else { return };
+    let Some(player_id) = game_state.player_id else {
+        return;
+    };
+    let Some(ball) = cached.state.get_object(player_id) else {
+        return;
+    };
 
     for door in &doors {
         let Some(&hinge_id) = game_state.hinge_constraint_ids.get(door.hinge_index) else {
@@ -1155,11 +1249,9 @@ fn release_trap_door(
         };
         if ball.contacts.contains(&door.door_object_id) {
             // Let go. Gravity plus the ball's weight swings it open.
-            let _ = game_state.physics.set_hinge_limits(
-                hinge_id,
-                0.0,
-                std::f64::consts::FRAC_PI_2,
-            );
+            let _ = game_state
+                .physics
+                .set_hinge_limits(hinge_id, 0.0, std::f64::consts::FRAC_PI_2);
 
             // And hand the hinge the impulse the impact should have delivered.
             // The door is an infinite-mass kinematic body, so a collision with
@@ -1180,7 +1272,9 @@ fn release_trap_door(
             let direction = if ball.velocity.1 <= 0.0 { 1.0 } else { -1.0 };
             let angular_impulse = direction * (weight + impact) * arm * IMPACT_TIME;
 
-            let _ = game_state.physics.apply_hinge_impulse(hinge_id, angular_impulse);
+            let _ = game_state
+                .physics
+                .apply_hinge_impulse(hinge_id, angular_impulse);
         } else if let Some((angle, _)) = cached.state.get_hinge_state(hinge_id) {
             // Only re-latch once it has swung most of the way back, or the door
             // would freeze halfway the instant the ball rolls off.
@@ -1209,8 +1303,12 @@ fn load_rope_bridge(
     if game_state.rope_constraint_ids.len() < 2 {
         return;
     }
-    let Some(player_id) = game_state.player_id else { return };
-    let Some(ball) = cached.state.get_object(player_id) else { return };
+    let Some(player_id) = game_state.player_id else {
+        return;
+    };
+    let Some(ball) = cached.state.get_object(player_id) else {
+        return;
+    };
     if ball.contacts.is_empty() {
         return;
     }
@@ -1248,7 +1346,11 @@ fn load_rope_bridge(
     let impact = BALL_MASS * (weight + closing / IMPACT_TIME);
     let per_rope = side * impact / 2.0;
 
-    let particles = game_state.rope_particle_counts.first().copied().unwrap_or(0);
+    let particles = game_state
+        .rope_particle_counts
+        .first()
+        .copied()
+        .unwrap_or(0);
     for rope_id in game_state.rope_constraint_ids.iter().take(2) {
         for idx in [plank.particle_index, plank.particle_index + 1] {
             // Skip the anchored end particles; pushing on an infinite mass is
@@ -1407,8 +1509,12 @@ fn camera_follow(
     player_query: Query<&Transform, (With<Player>, Without<MainCamera>)>,
     mut camera_query: Query<&mut Transform, With<MainCamera>>,
 ) {
-    let Ok(player_transform) = player_query.get_single() else { return };
-    let Ok(mut camera_transform) = camera_query.get_single_mut() else { return };
+    let Ok(player_transform) = player_query.get_single() else {
+        return;
+    };
+    let Ok(mut camera_transform) = camera_query.get_single_mut() else {
+        return;
+    };
 
     let target_pos = player_transform.translation + Vec3::new(0.0, 8.0, 15.0);
     camera_transform.translation = camera_transform.translation.lerp(target_pos, 0.05);
@@ -1430,15 +1536,21 @@ fn trampoline_bounce(
     time: Res<Time>,
 ) {
     let Some(gs) = game_state else { return };
-    let Some(player_id) = gs.player_id else { return };
-    let Ok(mut player) = player_query.get_single_mut() else { return };
+    let Some(player_id) = gs.player_id else {
+        return;
+    };
+    let Ok(mut player) = player_query.get_single_mut() else {
+        return;
+    };
 
     player.bounce_cooldown -= time.delta_secs();
     if player.bounce_cooldown > 0.0 {
         return;
     }
 
-    let Some(obj) = cached.state.get_object(player_id) else { return };
+    let Some(obj) = cached.state.get_object(player_id) else {
+        return;
+    };
     // Only kick on the way down; otherwise a resting ball gets launched forever.
     if obj.velocity.1 > 0.5 {
         return;
@@ -1450,7 +1562,9 @@ fn trampoline_bounce(
         .any(|c| trampolines.iter().any(|t| t.object_id == *c));
 
     if touching_trampoline {
-        let _ = gs.physics.apply_impulse(player_id, (0.0, TRAMPOLINE_IMPULSE, 0.0));
+        let _ = gs
+            .physics
+            .apply_impulse(player_id, (0.0, TRAMPOLINE_IMPULSE, 0.0));
         player.bounce_cooldown = 0.25;
     }
 }
@@ -1462,9 +1576,15 @@ fn update_ui(
     diagnostics: Res<bevy::diagnostic::DiagnosticsStore>,
     mut ui_query: Query<&mut Text, With<UIText>>,
 ) {
-    let Ok(player) = player_query.get_single() else { return };
-    let Ok(mut text) = ui_query.get_single_mut() else { return };
-    let Some(player_id) = game_state.player_id else { return };
+    let Ok(player) = player_query.get_single() else {
+        return;
+    };
+    let Ok(mut text) = ui_query.get_single_mut() else {
+        return;
+    };
+    let Some(player_id) = game_state.player_id else {
+        return;
+    };
 
     // Use cached state for UI display
     let (pos, vel) = if let Some(obj) = cached.state.get_object(player_id) {
@@ -1473,8 +1593,16 @@ fn update_ui(
         return;
     };
 
-    let status = if player.grounded { "Grounded" } else { "Airborne" };
-    let water_status = if game_state.in_water { " (In Water)" } else { "" };
+    let status = if player.grounded {
+        "Grounded"
+    } else {
+        "Airborne"
+    };
+    let water_status = if game_state.in_water {
+        " (In Water)"
+    } else {
+        ""
+    };
 
     // Smoothed average, plus the worst frame in the recent history. A mean of
     // 60 with a 200 ms spike still reads as choppy, and only the second number
@@ -1495,10 +1623,16 @@ fn update_ui(
          Status: {}{}\n\
          Physics Tick: {}\n\
          Score: {}",
-        fps, worst_frame_ms,
-        pos.0, pos.1, pos.2,
-        vel.0, vel.1, vel.2,
-        status, water_status,
+        fps,
+        worst_frame_ms,
+        pos.0,
+        pos.1,
+        pos.2,
+        vel.0,
+        vel.1,
+        vel.2,
+        status,
+        water_status,
         cached.state.tick,
         game_state.score,
     );

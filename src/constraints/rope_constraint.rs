@@ -4,9 +4,9 @@
 //! Unlike joint constraints that maintain exact distances, ropes allow
 //! objects to be closer than the max length (slack) but not further.
 
-use crate::utils::PhysicsError;
-use crate::models::{ObjectIn2D, ObjectIn3D};
 use super::solver::{Constraint2D, Constraint3D};
+use crate::models::{ObjectIn2D, ObjectIn3D};
+use crate::utils::PhysicsError;
 
 /// A rope constraint between two 2D objects.
 ///
@@ -49,7 +49,11 @@ impl Rope2D {
     ///
     /// * `Ok(Rope2D)` - Valid rope constraint
     /// * `Err(PhysicsError)` - If max_length is not positive
-    pub fn new(object1: ObjectIn2D, object2: ObjectIn2D, max_length: f64) -> Result<Self, PhysicsError> {
+    pub fn new(
+        object1: ObjectIn2D,
+        object2: ObjectIn2D,
+        max_length: f64,
+    ) -> Result<Self, PhysicsError> {
         if max_length <= 0.0 {
             return Err(PhysicsError::InvalidDistance);
         }
@@ -107,8 +111,16 @@ impl Rope2D {
         let error = current_length - self.max_length;
 
         // Calculate inverse masses for mass-weighted corrections
-        let inv_mass1 = if self.object1.mass.is_infinite() { 0.0 } else { 1.0 / self.object1.mass };
-        let inv_mass2 = if self.object2.mass.is_infinite() { 0.0 } else { 1.0 / self.object2.mass };
+        let inv_mass1 = if self.object1.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object1.mass
+        };
+        let inv_mass2 = if self.object2.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object2.mass
+        };
         let total_inv_mass = inv_mass1 + inv_mass2;
 
         if total_inv_mass < 1e-10 {
@@ -226,7 +238,11 @@ impl Rope3D {
     ///
     /// * `Ok(Rope3D)` - Valid rope constraint
     /// * `Err(PhysicsError)` - If max_length is not positive
-    pub fn new(object1: ObjectIn3D, object2: ObjectIn3D, max_length: f64) -> Result<Self, PhysicsError> {
+    pub fn new(
+        object1: ObjectIn3D,
+        object2: ObjectIn3D,
+        max_length: f64,
+    ) -> Result<Self, PhysicsError> {
         if max_length <= 0.0 {
             return Err(PhysicsError::InvalidDistance);
         }
@@ -286,8 +302,16 @@ impl Rope3D {
         let error = current_length - self.max_length;
 
         // Calculate inverse masses for mass-weighted corrections
-        let inv_mass1 = if self.object1.mass.is_infinite() { 0.0 } else { 1.0 / self.object1.mass };
-        let inv_mass2 = if self.object2.mass.is_infinite() { 0.0 } else { 1.0 / self.object2.mass };
+        let inv_mass1 = if self.object1.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object1.mass
+        };
+        let inv_mass2 = if self.object2.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object2.mass
+        };
         let total_inv_mass = inv_mass1 + inv_mass2;
 
         if total_inv_mass < 1e-10 {
@@ -317,7 +341,7 @@ impl Rope3D {
 
         // Position correction - project object2 back onto the constraint sphere
         // This is always needed when taut to maintain the max_length
-        let position_correction = error.min(0.2);  // Limit correction per iteration
+        let position_correction = error.min(0.2); // Limit correction per iteration
 
         // Apply position correction (mass-weighted)
         self.object1.position.x += position_correction * (inv_mass1 / total_inv_mass) * nx;
@@ -406,7 +430,11 @@ impl RopeParticle {
     pub fn new(x: f64, y: f64, z: f64, mass: f64) -> Self {
         Self {
             position: Axis3D { x, y, z },
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             mass,
         }
     }
@@ -418,7 +446,11 @@ impl RopeParticle {
 
     /// Returns the inverse mass (0 for infinite mass particles).
     pub fn inv_mass(&self) -> f64 {
-        if self.mass.is_infinite() { 0.0 } else { 1.0 / self.mass }
+        if self.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.mass
+        }
     }
 }
 
@@ -846,7 +878,13 @@ impl RopeChain3D {
     /// * `gravity` - Gravitational acceleration (typically -9.81)
     /// * `iterations` - Number of constraint solver iterations
     /// * `damping` - Optional velocity damping (0-1)
-    pub fn step(&mut self, dt: f64, gravity: f64, iterations: usize, damping: Option<f64>) -> Result<(), PhysicsError> {
+    pub fn step(
+        &mut self,
+        dt: f64,
+        gravity: f64,
+        iterations: usize,
+        damping: Option<f64>,
+    ) -> Result<(), PhysicsError> {
         // Apply gravity
         self.apply_gravity(gravity, dt);
 
@@ -913,7 +951,11 @@ impl RopeParticle2D {
 
     /// Returns the inverse mass.
     pub fn inv_mass(&self) -> f64 {
-        if self.mass.is_infinite() { 0.0 } else { 1.0 / self.mass }
+        if self.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.mass
+        }
     }
 }
 
@@ -985,7 +1027,11 @@ impl RopeChain2D {
         let mut segment_lengths = Vec::with_capacity(points.len() - 1);
 
         for (i, &(x, y)) in points.iter().enumerate() {
-            let mass = if anchor_first && i == 0 { f64::INFINITY } else { particle_mass };
+            let mass = if anchor_first && i == 0 {
+                f64::INFINITY
+            } else {
+                particle_mass
+            };
             particles.push(RopeParticle2D::new(x, y, mass));
 
             if i > 0 {
@@ -1145,7 +1191,13 @@ impl RopeChain2D {
     }
 
     /// Performs a complete simulation step.
-    pub fn step(&mut self, dt: f64, gravity: f64, iterations: usize, damping: Option<f64>) -> Result<(), PhysicsError> {
+    pub fn step(
+        &mut self,
+        dt: f64,
+        gravity: f64,
+        iterations: usize,
+        damping: Option<f64>,
+    ) -> Result<(), PhysicsError> {
         self.apply_gravity(gravity, dt);
         self.integrate(dt);
         self.solve(dt, iterations)?;
@@ -1238,7 +1290,10 @@ mod tests {
         rope.solve(0.1).unwrap();
 
         let final_error = rope.calculate_error();
-        assert!(final_error < initial_error, "Error should decrease after solving");
+        assert!(
+            final_error < initial_error,
+            "Error should decrease after solving"
+        );
     }
 
     #[test]
@@ -1249,7 +1304,10 @@ mod tests {
         let rope = Rope2D::new(obj1, obj2, 5.0).unwrap();
 
         assert!(rope.is_taut());
-        assert!(rope.calculate_error() < 1e-10, "Error should be near zero at exact max_length");
+        assert!(
+            rope.calculate_error() < 1e-10,
+            "Error should be near zero at exact max_length"
+        );
     }
 
     #[test]
@@ -1261,12 +1319,18 @@ mod tests {
 
         assert!(rope.is_taut());
         let initial_error = rope.calculate_error();
-        assert!((initial_error - 5.0).abs() < 1e-6, "Error should be 5.0 (10 - 5)");
+        assert!(
+            (initial_error - 5.0).abs() < 1e-6,
+            "Error should be 5.0 (10 - 5)"
+        );
 
         rope.solve(0.1).unwrap();
 
         let final_error = rope.calculate_error();
-        assert!(final_error < initial_error, "Error should decrease after solving");
+        assert!(
+            final_error < initial_error,
+            "Error should decrease after solving"
+        );
     }
 
     // ============================================================================
@@ -1277,7 +1341,11 @@ mod tests {
         use crate::models::{Axis3D, Velocity3D};
         ObjectIn3D {
             mass: 1.0,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             position: Axis3D { x, y, z },
             forces: Vec::new(),
             material: None,
@@ -1321,7 +1389,10 @@ mod tests {
         rope.solve(0.1).unwrap();
 
         let final_error = rope.calculate_error();
-        assert!(final_error < initial_error, "Error should decrease after solving");
+        assert!(
+            final_error < initial_error,
+            "Error should decrease after solving"
+        );
     }
 
     #[test]
@@ -1338,7 +1409,10 @@ mod tests {
         rope.solve(0.1).unwrap();
 
         let final_error = rope.calculate_error();
-        assert!(final_error < initial_error, "Error should decrease after solving");
+        assert!(
+            final_error < initial_error,
+            "Error should decrease after solving"
+        );
     }
 
     // ============================================================================
@@ -1456,7 +1530,10 @@ mod tests {
         rope.solve(0.1, 10).unwrap();
 
         let final_error = rope.max_error();
-        assert!(final_error < initial_error, "Error should decrease after solving");
+        assert!(
+            final_error < initial_error,
+            "Error should decrease after solving"
+        );
     }
 
     #[test]
@@ -1478,7 +1555,10 @@ mod tests {
 
         // Other particles should have moved down
         for particle in &rope.particles[1..] {
-            assert!(particle.position.y < 10.0, "Particles should fall under gravity");
+            assert!(
+                particle.position.y < 10.0,
+                "Particles should fall under gravity"
+            );
         }
     }
 

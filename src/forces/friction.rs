@@ -19,7 +19,11 @@
 /// Returns `(applied, total)`.
 #[inline]
 pub fn coulomb_clamp(accumulated: f64, wanted: f64, limit: f64) -> (f64, f64) {
-    let limit = if limit.is_finite() { limit.max(0.0) } else { 0.0 };
+    let limit = if limit.is_finite() {
+        limit.max(0.0)
+    } else {
+        0.0
+    };
     let total = (accumulated + wanted).clamp(-limit, limit);
     (total - accumulated, total)
 }

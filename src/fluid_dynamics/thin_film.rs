@@ -300,9 +300,9 @@
 //! - Not a wetting model. Whether liquid sticks to what it runs over, soaks in, or
 //!   dries is substrate behaviour and belongs to the caller.
 
-use crate::utils::PhysicsError;
 use super::fluid_dynamics::Fluid;
 use super::validation::{validate_finite, validate_positive};
+use crate::utils::PhysicsError;
 
 /// `h^N`, resolved at monomorphisation.
 ///
@@ -911,7 +911,10 @@ impl FilmGrid {
         // silent corruption at worst. The flux buffers are longer than the grid, so
         // their lengths are checked too rather than assumed to follow.
         let too_big = || {
-            PhysicsError::CalculationError(format!("a {}x{} grid does not fit in memory", width, height))
+            PhysicsError::CalculationError(format!(
+                "a {}x{} grid does not fit in memory",
+                width, height
+            ))
         };
         let cells = width.checked_mul(height).ok_or_else(too_big)?;
         cells
@@ -1196,8 +1199,7 @@ impl FilmGrid {
             let slope = (fall + (depth[i] - depth[j])) * inv_dx;
             let donor = if slope > 0.0 { depth[i] } else { depth[j] };
             let sec2 = tilt(fall * inv_dx);
-            flux_y[j] =
-                flux_kernel::<N, YIELDS>(mobility, yield_length, gain, sec2, slope, donor);
+            flux_y[j] = flux_kernel::<N, YIELDS>(mobility, yield_length, gain, sec2, slope, donor);
         }
 
         // -- Pass 2: no cell may give away more than it has. --------------------------
@@ -1304,7 +1306,12 @@ mod tests {
         let slope = 0.1;
         let thin = flow.flux(slope, 0.001);
         let thick = flow.flux(slope, 0.002);
-        assert_float_eq(thick / thin, 2f64.powi(3), 1e-12, Some("flux must go as h^3"));
+        assert_float_eq(
+            thick / thin,
+            2f64.powi(3),
+            1e-12,
+            Some("flux must go as h^3"),
+        );
 
         for depth in [1e-4, 5e-4, 2e-3, 6e-3] {
             let doubled = flow.flux(slope, depth * 2.0) / flow.flux(slope, depth);
@@ -1322,8 +1329,16 @@ mod tests {
         let gentle = flow.flux(0.05, depth);
         let steep = flow.flux(0.15, depth);
         let film = |s: f64| s.atan().sin() * s.atan().cos().powi(3);
-        assert_float_eq(steep / gentle, film(0.15) / film(0.05), 1e-12, Some("sinθ·cos³θ"));
-        assert!(steep / gentle < 3.0, "a steeper grade gains less than in proportion");
+        assert_float_eq(
+            steep / gentle,
+            film(0.15) / film(0.05),
+            1e-12,
+            Some("sinθ·cos³θ"),
+        );
+        assert!(
+            steep / gentle < 3.0,
+            "a steeper grade gains less than in proportion"
+        );
         assert_float_eq(
             flow.flux(-0.05, depth),
             -gentle,
@@ -1365,7 +1380,10 @@ mod tests {
     fn the_batch_form_agrees_with_the_scalar_form_exactly() {
         let slopes = [0.0, 0.1, -0.25, 1.0, -0.02, f64::NAN, 0.3, 0.05];
         let depths = [0.002, 0.0, 0.001, 0.004, f64::NAN, 0.002, 0.0035, 1e-9];
-        for flow in [blood(), blood().with_yield_stress(BLOOD_YIELD_STRESS).unwrap()] {
+        for flow in [
+            blood(),
+            blood().with_yield_stress(BLOOD_YIELD_STRESS).unwrap(),
+        ] {
             let mut out = [0.0; 8];
             flow.flux_batch(&slopes, &depths, &mut out).unwrap();
             for i in 0..8 {
@@ -1380,7 +1398,9 @@ mod tests {
         // The length check is at the batch boundary, once, and it is a real check.
         let mut short = [0.0; 3];
         assert!(blood().flux_batch(&slopes, &depths, &mut short).is_err());
-        assert!(blood().flux_batch(&slopes[..2], &depths, &mut out_of(8)).is_err());
+        assert!(blood()
+            .flux_batch(&slopes[..2], &depths, &mut out_of(8))
+            .is_err());
     }
 
     fn out_of(n: usize) -> Vec<f64> {
@@ -1391,9 +1411,30 @@ mod tests {
     /// This is the boundary that has to notice, because it is the only one on the path.
     #[test]
     fn a_fluid_built_around_its_own_constructor_is_rejected_here() {
-        assert!(FilmFlow::new(&Fluid { density: -1.0, viscosity: 0.004 }, G).is_err());
-        assert!(FilmFlow::new(&Fluid { density: 1060.0, viscosity: 0.0 }, G).is_err());
-        assert!(FilmFlow::new(&Fluid { density: 1060.0, viscosity: f64::NAN }, G).is_err());
+        assert!(FilmFlow::new(
+            &Fluid {
+                density: -1.0,
+                viscosity: 0.004
+            },
+            G
+        )
+        .is_err());
+        assert!(FilmFlow::new(
+            &Fluid {
+                density: 1060.0,
+                viscosity: 0.0
+            },
+            G
+        )
+        .is_err());
+        assert!(FilmFlow::new(
+            &Fluid {
+                density: 1060.0,
+                viscosity: f64::NAN
+            },
+            G
+        )
+        .is_err());
         assert!(FilmFlow::new(&Fluid::blood(), 0.0).is_err());
         assert!(FilmFlow::new(&Fluid::blood(), f64::INFINITY).is_err());
         assert!(blood().with_yield_stress(-1e-3).is_err());
@@ -1420,7 +1461,10 @@ mod tests {
 
         // The qualitative claim, stated separately so a change of constants that
         // reverses it fails loudly: honey does not run off a battlefield.
-        assert!(measured > 1000.0, "blood should outrun honey by three orders");
+        assert!(
+            measured > 1000.0,
+            "blood should outrun honey by three orders"
+        );
         assert!(
             honey.velocity(slope, depth) < 1e-3,
             "honey at 2 mm on a 1-in-10 slope should creep at under a mm/s, got {}",
@@ -1428,7 +1472,11 @@ mod tests {
         );
         // And a millimetre of blood on the same slope runs at a walking pace.
         let running = blood.velocity(slope, 0.001);
-        assert!(running > 0.05 && running < 1.0, "blood ran at {} m/s", running);
+        assert!(
+            running > 0.05 && running < 1.0,
+            "blood ran at {} m/s",
+            running
+        );
     }
 
     /// Water sheets faster than blood at the same depth. Two effects fight — blood is
@@ -1464,7 +1512,10 @@ mod tests {
         let mut previous = f64::INFINITY;
         for rate in [0.1, 1.0, 10.0, 100.0, 1000.0, 10_000.0] {
             let mu = blood_apparent_viscosity(rate).unwrap();
-            assert!(mu < previous, "apparent viscosity must fall with shear rate");
+            assert!(
+                mu < previous,
+                "apparent viscosity must fall with shear rate"
+            );
             previous = mu;
         }
         // Below 1 s^-1 it is an order of magnitude off the high-shear figure, which is
@@ -1490,12 +1541,20 @@ mod tests {
         for &depth in &[0.0005, 0.001, 0.002, 0.003, 0.005] {
             for &slope in &[0.05, 0.1, 0.2, 0.3] {
                 let rate = flow.shear_rate(slope, depth);
-                assert!(rate > 1.0, "a running film is never at low shear, got {}", rate);
+                assert!(
+                    rate > 1.0,
+                    "a running film is never at low shear, got {}",
+                    rate
+                );
                 let error = (blood_apparent_viscosity(rate).unwrap() - quoted).abs() / quoted;
                 worst = worst.max(error);
             }
         }
-        assert!(worst < 0.16, "worst-case Newtonian error was {:.1}%", worst * 100.0);
+        assert!(
+            worst < 0.16,
+            "worst-case Newtonian error was {:.1}%",
+            worst * 100.0
+        );
     }
 
     /// Blood's yield stress is real but tiny, and the two things that stop a spill act
@@ -1505,11 +1564,18 @@ mod tests {
     fn yield_stress_arrests_a_film_far_thinner_than_surface_tension_holds_a_pool() {
         let flow = blood().with_yield_stress(BLOOD_YIELD_STRESS).unwrap();
         let arrest = flow.arrest_thickness(0.1);
-        assert!(arrest > 1e-6 && arrest < 1e-5, "arrest thickness was {} m", arrest);
+        assert!(
+            arrest > 1e-6 && arrest < 1e-5,
+            "arrest thickness was {} m",
+            arrest
+        );
 
         let pool =
             puddle_depth(BLOOD_SURFACE_TENSION, BLOOD_DENSITY, G, 80f64.to_radians()).unwrap();
-        assert!(pool > 100.0 * arrest, "a pool's depth is set by capillarity, not yield");
+        assert!(
+            pool > 100.0 * arrest,
+            "a pool's depth is set by capillarity, not yield"
+        );
 
         // Below the arrest thickness nothing moves; above it the flux climbs
         // continuously from zero rather than switching on.
@@ -1537,7 +1603,11 @@ mod tests {
             1e-5,
             Some("the plug correction is 1.5*h_y/h to leading order"),
         );
-        assert!(correction < 0.002, "at 5 mm the correction is {:.4}%", correction * 100.0);
+        assert!(
+            correction < 0.002,
+            "at 5 mm the correction is {:.4}%",
+            correction * 100.0
+        );
     }
 
     // ------------------------------------------------------------- the solver
@@ -1661,8 +1731,14 @@ mod tests {
         for _ in 0..2000 {
             grid.step(&flow, dt);
         }
-        assert!(grid.thickness_at(10, 10).unwrap() < 0.01, "the column must slump");
-        assert!(grid.thickness_at(12, 10).unwrap() > 0.0, "and reach its neighbours");
+        assert!(
+            grid.thickness_at(10, 10).unwrap() < 0.01,
+            "the column must slump"
+        );
+        assert!(
+            grid.thickness_at(12, 10).unwrap() > 0.0,
+            "and reach its neighbours"
+        );
         assert!((grid.total_volume() - before).abs() / before < 1e-12);
     }
 
@@ -1747,7 +1823,10 @@ mod tests {
         // The same flux at the mean depth: gain·m·s·h = m·s·h³ when h = MEAN.
         let gain = MEAN * MEAN;
         let dt = build().max_step(&flow) * 0.25;
-        assert!(spread(&centroids(&build())) < 1e-12, "both sheets start level");
+        assert!(
+            spread(&centroids(&build())) < 1e-12,
+            "both sheets start level"
+        );
 
         let start = mean(&centroids(&build()));
         let run = |cubic: bool| -> (f64, u32) {
@@ -1768,7 +1847,10 @@ mod tests {
         let (linear_spread, linear_steps) = run(false);
 
         assert!(cubic_steps < CAP, "the cubic sheet never travelled a metre");
-        assert!(linear_steps < CAP, "the linear sheet never travelled a metre");
+        assert!(
+            linear_steps < CAP,
+            "the linear sheet never travelled a metre"
+        );
 
         // Half a cell of front separation, out of a 3% ripple, over one metre.
         assert!(
@@ -1793,7 +1875,6 @@ mod tests {
         );
     }
 
-
     /// The mechanism behind the test above, isolated from the solver: a thicker patch
     /// does not merely carry more liquid, it carries **disproportionately** more, and
     /// the disproportion is the exponent minus one in the front speed.
@@ -1803,7 +1884,12 @@ mod tests {
         let slope = 0.1;
         let thin = flow.velocity(slope, 0.002);
         let thick = flow.velocity(slope, 0.002 * 1.1);
-        assert_float_eq(thick / thin, 1.1f64.powi(2), 1e-12, Some("front speed goes as h^2"));
+        assert_float_eq(
+            thick / thin,
+            1.1f64.powi(2),
+            1e-12,
+            Some("front speed goes as h^2"),
+        );
         assert_float_eq(
             flow.flux(slope, 0.002 * 1.1) / flow.flux(slope, 0.002),
             1.1f64.powi(3),
@@ -1828,7 +1914,11 @@ mod tests {
         for _ in 0..3000 {
             grid.step(&flow, dt);
             for &h in grid.thickness() {
-                assert!(h.is_finite() && (0.0..0.02).contains(&h), "depth blew up to {}", h);
+                assert!(
+                    h.is_finite() && (0.0..0.02).contains(&h),
+                    "depth blew up to {}",
+                    h
+                );
             }
         }
         // Deeper liquid means a smaller allowable step, quadratically.
@@ -1847,7 +1937,12 @@ mod tests {
         let before = grid.thickness().to_vec();
         for dt in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             grid.step(&flow, dt);
-            assert_eq!(grid.thickness(), &before[..], "dt = {} changed the grid", dt);
+            assert_eq!(
+                grid.thickness(),
+                &before[..],
+                "dt = {} changed the grid",
+                dt
+            );
         }
     }
 
@@ -1882,7 +1977,12 @@ mod tests {
             for _ in 0..100 {
                 grid.step(&flow, 1e-4);
             }
-            assert!((grid.total_volume() - before).abs() / before < 1e-12, "{}x{}", w, h);
+            assert!(
+                (grid.total_volume() - before).abs() / before < 1e-12,
+                "{}x{}",
+                w,
+                h
+            );
             assert!(grid.thickness().iter().all(|h| h.is_finite() && *h >= 0.0));
         }
     }

@@ -77,9 +77,16 @@ mod tests {
             fill = next;
             assert!(fill <= 200);
         }
-        assert!(gains.windows(2).all(|w| w[1] <= w[0]), "gains must fall: {gains:?}");
+        assert!(
+            gains.windows(2).all(|w| w[1] <= w[0]),
+            "gains must fall: {gains:?}"
+        );
         assert_eq!(soak_uptake(200, 255, 200), 200);
-        assert_eq!(soak_uptake(250, 255, 200), 250, "over the ceiling keeps what it holds");
+        assert_eq!(
+            soak_uptake(250, 255, 200),
+            250,
+            "over the ceiling keeps what it holds"
+        );
     }
 
     #[test]

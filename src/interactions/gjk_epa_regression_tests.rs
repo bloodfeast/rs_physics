@@ -14,15 +14,31 @@ use crate::world::{PhysicsWorld, WorldConfig};
 
 type V = (f64, f64, f64);
 
-fn add(a: V, b: V) -> V { (a.0 + b.0, a.1 + b.1, a.2 + b.2) }
-fn sub(a: V, b: V) -> V { (a.0 - b.0, a.1 - b.1, a.2 - b.2) }
-fn dot(a: V, b: V) -> f64 { a.0 * b.0 + a.1 * b.1 + a.2 * b.2 }
-fn scale(a: V, s: f64) -> V { (a.0 * s, a.1 * s, a.2 * s) }
-fn cross(a: V, b: V) -> V {
-    (a.1 * b.2 - a.2 * b.1, a.2 * b.0 - a.0 * b.2, a.0 * b.1 - a.1 * b.0)
+fn add(a: V, b: V) -> V {
+    (a.0 + b.0, a.1 + b.1, a.2 + b.2)
 }
-fn len(a: V) -> f64 { dot(a, a).sqrt() }
-fn norm(a: V) -> V { scale(a, 1.0 / len(a)) }
+fn sub(a: V, b: V) -> V {
+    (a.0 - b.0, a.1 - b.1, a.2 - b.2)
+}
+fn dot(a: V, b: V) -> f64 {
+    a.0 * b.0 + a.1 * b.1 + a.2 * b.2
+}
+fn scale(a: V, s: f64) -> V {
+    (a.0 * s, a.1 * s, a.2 * s)
+}
+fn cross(a: V, b: V) -> V {
+    (
+        a.1 * b.2 - a.2 * b.1,
+        a.2 * b.0 - a.0 * b.2,
+        a.0 * b.1 - a.1 * b.0,
+    )
+}
+fn len(a: V) -> f64 {
+    dot(a, a).sqrt()
+}
+fn norm(a: V) -> V {
+    scale(a, 1.0 / len(a))
+}
 
 /// Deterministic xorshift64* so every failure is reproducible from its seed.
 struct Rng(u64);
@@ -35,13 +51,23 @@ impl Rng {
         self.0 = x;
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
-    fn uniform(&mut self) -> f64 { (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64 }
-    fn range(&mut self, lo: f64, hi: f64) -> f64 { lo + (hi - lo) * self.uniform() }
+    fn uniform(&mut self) -> f64 {
+        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
+    }
+    fn range(&mut self, lo: f64, hi: f64) -> f64 {
+        lo + (hi - lo) * self.uniform()
+    }
     fn unit(&mut self) -> V {
         loop {
-            let v = (self.range(-1.0, 1.0), self.range(-1.0, 1.0), self.range(-1.0, 1.0));
+            let v = (
+                self.range(-1.0, 1.0),
+                self.range(-1.0, 1.0),
+                self.range(-1.0, 1.0),
+            );
             let l = len(v);
-            if l > 0.1 && l <= 1.0 { return scale(v, 1.0 / l); }
+            if l > 0.1 && l <= 1.0 {
+                return scale(v, 1.0 / l);
+            }
         }
     }
     fn quat(&mut self) -> Quaternion {
@@ -51,7 +77,11 @@ impl Rng {
 
 /// Local axes of a rotation in world space, via the crate's own `rotate_point`.
 fn axes(q: Quaternion) -> [V; 3] {
-    [q.rotate_point((1.0, 0.0, 0.0)), q.rotate_point((0.0, 1.0, 0.0)), q.rotate_point((0.0, 0.0, 1.0))]
+    [
+        q.rotate_point((1.0, 0.0, 0.0)),
+        q.rotate_point((0.0, 1.0, 0.0)),
+        q.rotate_point((0.0, 0.0, 1.0)),
+    ]
 }
 
 /// Exact signed distance from `p` to an oriented box (negative inside) and the outward normal
@@ -65,17 +95,30 @@ fn point_obb_signed(p: V, c: V, q: Quaternion, half: V) -> (f64, V) {
     let mut any_out = false;
     for i in 0..3 {
         let e = l[i].abs() - h[i];
-        if e > 0.0 { outside[i] = e * l[i].signum(); any_out = true; }
+        if e > 0.0 {
+            outside[i] = e * l[i].signum();
+            any_out = true;
+        }
     }
     if any_out {
-        let dist = (outside[0] * outside[0] + outside[1] * outside[1] + outside[2] * outside[2]).sqrt();
-        let n = add(add(scale(ax[0], outside[0] / dist), scale(ax[1], outside[1] / dist)), scale(ax[2], outside[2] / dist));
+        let dist =
+            (outside[0] * outside[0] + outside[1] * outside[1] + outside[2] * outside[2]).sqrt();
+        let n = add(
+            add(
+                scale(ax[0], outside[0] / dist),
+                scale(ax[1], outside[1] / dist),
+            ),
+            scale(ax[2], outside[2] / dist),
+        );
         (dist, n)
     } else {
         let (mut best, mut bi) = (f64::INFINITY, 0);
         for i in 0..3 {
             let e = h[i] - l[i].abs();
-            if e < best { best = e; bi = i; }
+            if e < best {
+                best = e;
+                bi = i;
+            }
         }
         (-best, scale(ax[bi], if l[bi] >= 0.0 { 1.0 } else { -1.0 }))
     }
@@ -89,7 +132,11 @@ fn point_cyl_signed(p: V, c: V, q: Quaternion, radius: f64, height: f64) -> (f64
     let rho = (l.0 * l.0 + l.2 * l.2).sqrt();
     let dr = rho - radius;
     let dy = l.1.abs() - height / 2.0;
-    let radial = if rho > 1e-15 { norm(add(scale(ax[0], l.0), scale(ax[2], l.2))) } else { ax[0] };
+    let radial = if rho > 1e-15 {
+        norm(add(scale(ax[0], l.0), scale(ax[2], l.2)))
+    } else {
+        ax[0]
+    };
     let axial = scale(ax[1], l.1.signum());
     if dr > 0.0 || dy > 0.0 {
         let (a, b) = (dr.max(0.0), dy.max(0.0));
@@ -111,7 +158,9 @@ fn obb_obb_sat(ca: V, qa: Quaternion, ha: V, cb: V, qb: Quaternion, hb: V) -> (f
     for &ai in &a {
         for &bj in &b {
             let c = cross(ai, bj);
-            if len(c) > 1e-9 { cands.push(norm(c)); }
+            if len(c) > 1e-9 {
+                cands.push(norm(c));
+            }
         }
     }
     let (mut best, mut best_axis) = (f64::INFINITY, (0.0, 0.0, 0.0));
@@ -128,7 +177,14 @@ fn obb_obb_sat(ca: V, qa: Quaternion, ha: V, cb: V, qb: Quaternion, hb: V) -> (f
     (best, best_axis)
 }
 
-fn run(s1: &Shape3D, p1: V, q1: Quaternion, s2: &Shape3D, p2: V, q2: Quaternion) -> (bool, Option<ContactInfo>) {
+fn run(
+    s1: &Shape3D,
+    p1: V,
+    q1: Quaternion,
+    s2: &Shape3D,
+    p2: V,
+    q2: Quaternion,
+) -> (bool, Option<ContactInfo>) {
     let g = gjk_collision_detection_ex(s1, p1, q1, s2, p2, q2);
     let hit = !matches!(g, GjkResult::NoCollision);
     (hit, epa_contact_points_ex(s1, p1, q1, s2, p2, q2, &g))
@@ -151,7 +207,11 @@ fn sphere_vs_oracle_failures(
     for _ in 0..n {
         let (shape, oracle) = make(&mut rng);
         let qb = rng.quat();
-        let cb = (rng.range(-1.0, 1.0) * scale_s, rng.range(-1.0, 1.0) * scale_s, rng.range(-1.0, 1.0) * scale_s);
+        let cb = (
+            rng.range(-1.0, 1.0) * scale_s,
+            rng.range(-1.0, 1.0) * scale_s,
+            rng.range(-1.0, 1.0) * scale_s,
+        );
         let r = rng.range(0.05, 1.5) * scale_s;
         let mut cs = add(cb, scale(rng.unit(), rng.range(0.0, 3.0) * scale_s));
         for _ in 0..3 {
@@ -174,9 +234,18 @@ fn sphere_vs_oracle_failures(
             Ok((true, None)) => failures.push(format!("NO CONTACT for overlap {} {tag}", -gap)),
             Ok((true, Some(c))) => {
                 let exp_n = scale(nrm, -1.0); // sphere -> shape
-                let finite = c.penetration.is_finite() && c.normal.0.is_finite() && c.normal.1.is_finite() && c.normal.2.is_finite();
-                if !finite || (c.penetration + gap).abs() > 2e-3 * (scale_s - gap) || dot(c.normal, exp_n) < 0.99 {
-                    failures.push(format!("WRONG depth {} (expected {}) normal {:?} (expected {:?}) {tag}", c.penetration, -gap, c.normal, exp_n));
+                let finite = c.penetration.is_finite()
+                    && c.normal.0.is_finite()
+                    && c.normal.1.is_finite()
+                    && c.normal.2.is_finite();
+                if !finite
+                    || (c.penetration + gap).abs() > 2e-3 * (scale_s - gap)
+                    || dot(c.normal, exp_n) < 0.99
+                {
+                    failures.push(format!(
+                        "WRONG depth {} (expected {}) normal {:?} (expected {:?}) {tag}",
+                        c.penetration, -gap, c.normal, exp_n
+                    ));
                 }
             }
         }
@@ -189,7 +258,12 @@ fn report(label: &str, failures: &[String]) {
         failures.is_empty(),
         "{label}: {} failures; first: {}",
         failures.len(),
-        failures.iter().take(3).cloned().collect::<Vec<_>>().join("\n  ")
+        failures
+            .iter()
+            .take(3)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n  ")
     );
 }
 
@@ -205,15 +279,30 @@ fn report(label: &str, failures: &[String]) {
 fn epa_sphere_on_box_body_diagonal_does_not_panic() {
     let r = 0.2 * 3f64.sqrt() + 0.1; // exactly 0.1 deep at the corner (1,1,1)
     let res = std::panic::catch_unwind(|| {
-        run(&Shape3D::Sphere(r), (1.2, 1.2, 1.2), Quaternion::identity(),
-            &Shape3D::Cuboid(2.0, 2.0, 2.0), (0.0, 0.0, 0.0), Quaternion::identity())
+        run(
+            &Shape3D::Sphere(r),
+            (1.2, 1.2, 1.2),
+            Quaternion::identity(),
+            &Shape3D::Cuboid(2.0, 2.0, 2.0),
+            (0.0, 0.0, 0.0),
+            Quaternion::identity(),
+        )
     });
     let (hit, contact) = res.expect("EPA panicked on a sphere resting on a cube corner");
     assert!(hit);
     let c = contact.expect("overlapping sphere and box produced no contact");
-    assert!((c.penetration - 0.1).abs() < 1e-3, "depth {} expected 0.1", c.penetration);
+    assert!(
+        (c.penetration - 0.1).abs() < 1e-3,
+        "depth {} expected 0.1",
+        c.penetration
+    );
     let expected = norm((-1.0, -1.0, -1.0));
-    assert!(dot(c.normal, expected) > 0.999, "normal {:?} expected {:?}", c.normal, expected);
+    assert!(
+        dot(c.normal, expected) > 0.999,
+        "normal {:?} expected {:?}",
+        c.normal,
+        expected
+    );
 }
 
 /// A ball against the side of an upright cylinder. The mirror plane through the cylinder axis
@@ -222,13 +311,29 @@ fn epa_sphere_on_box_body_diagonal_does_not_panic() {
 #[test]
 fn epa_sphere_beside_upright_cylinder_depth_is_analytic() {
     let cs = (1.0606601717798214, 0.30000000000000004, 1.0606601717798212); // 1.5 m out at 45 deg
-    let (hit, contact) = run(&Shape3D::Sphere(0.6), cs, Quaternion::identity(),
-                             &Shape3D::Cylinder(1.0, 2.0), (0.0, 0.0, 0.0), Quaternion::identity());
+    let (hit, contact) = run(
+        &Shape3D::Sphere(0.6),
+        cs,
+        Quaternion::identity(),
+        &Shape3D::Cylinder(1.0, 2.0),
+        (0.0, 0.0, 0.0),
+        Quaternion::identity(),
+    );
     assert!(hit);
     let c = contact.expect("no contact");
-    assert!((c.penetration - 0.1).abs() < 1e-3, "depth {} expected 0.1 (normal {:?})", c.penetration, c.normal);
+    assert!(
+        (c.penetration - 0.1).abs() < 1e-3,
+        "depth {} expected 0.1 (normal {:?})",
+        c.penetration,
+        c.normal
+    );
     let expected = norm((-1.0, 0.0, -1.0));
-    assert!(dot(c.normal, expected) > 0.999, "normal {:?} expected {:?}", c.normal, expected);
+    assert!(
+        dot(c.normal, expected) > 0.999,
+        "normal {:?} expected {:?}",
+        c.normal,
+        expected
+    );
 }
 
 /// Randomised sphere-vs-cylinder against the analytic distance. About 10% of overlapping
@@ -237,7 +342,10 @@ fn epa_sphere_beside_upright_cylinder_depth_is_analytic() {
 fn sphere_vs_cylinder_matches_analytic_oracle() {
     let failures = sphere_vs_oracle_failures(12, 1500, 1.0, &|rng: &mut Rng| {
         let (rad, h) = (rng.range(0.1, 2.0), rng.range(0.1, 3.0));
-        (Shape3D::Cylinder(rad, h), Box::new(move |p, c, q| point_cyl_signed(p, c, q, rad, h)))
+        (
+            Shape3D::Cylinder(rad, h),
+            Box::new(move |p, c, q| point_cyl_signed(p, c, q, rad, h)),
+        )
     });
     report("sphere vs cylinder", &failures);
 }
@@ -247,9 +355,15 @@ fn sphere_vs_cylinder_matches_analytic_oracle() {
 #[test]
 fn sphere_vs_rotated_box_matches_analytic_oracle() {
     let failures = sphere_vs_oracle_failures(11, 8000, 1.0, &|rng: &mut Rng| {
-        let half = (rng.range(0.1, 2.0), rng.range(0.1, 2.0), rng.range(0.1, 2.0));
-        (Shape3D::Cuboid(2.0 * half.0, 2.0 * half.1, 2.0 * half.2),
-         Box::new(move |p, c, q| point_obb_signed(p, c, q, half)))
+        let half = (
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+        );
+        (
+            Shape3D::Cuboid(2.0 * half.0, 2.0 * half.1, 2.0 * half.2),
+            Box::new(move |p, c, q| point_obb_signed(p, c, q, half)),
+        )
     });
     report("sphere vs rotated box", &failures);
 }
@@ -258,17 +372,26 @@ fn sphere_vs_rotated_box_matches_analytic_oracle() {
 #[test]
 fn sphere_vs_hull_with_coplanar_and_duplicate_points_matches_box_oracle() {
     let failures = sphere_vs_oracle_failures(13, 8000, 1.0, &|rng: &mut Rng| {
-        let half = (rng.range(0.1, 2.0), rng.range(0.1, 2.0), rng.range(0.1, 2.0));
+        let half = (
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+        );
         let mut v = Vec::new();
         for sx in [-1.0, 0.0, 1.0] {
             for sy in [-1.0, 0.0, 1.0] {
                 for sz in [-1.0, 0.0, 1.0] {
-                    if (sx, sy, sz) != (0.0, 0.0, 0.0) { v.push((sx * half.0, sy * half.1, sz * half.2)); }
+                    if (sx, sy, sz) != (0.0, 0.0, 0.0) {
+                        v.push((sx * half.0, sy * half.1, sz * half.2));
+                    }
                 }
             }
         }
         v.push((half.0, half.1, half.2));
-        (Shape3D::Polyhedron(v, vec![]), Box::new(move |p, c, q| point_obb_signed(p, c, q, half)))
+        (
+            Shape3D::Polyhedron(v, vec![]),
+            Box::new(move |p, c, q| point_obb_signed(p, c, q, half)),
+        )
     });
     report("sphere vs hull", &failures);
 }
@@ -283,14 +406,31 @@ fn sphere_vs_hull_with_coplanar_and_duplicate_points_matches_box_oracle() {
 #[test]
 fn epa_sphere_on_octahedron_vertex_returns_contact() {
     let octa = Shape3D::Polyhedron(
-        vec![(1.0, 0.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)],
+        vec![
+            (1.0, 0.0, 0.0),
+            (-1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0),
+            (0.0, -1.0, 0.0),
+            (0.0, 0.0, 1.0),
+            (0.0, 0.0, -1.0),
+        ],
         vec![],
     );
-    let (hit, contact) = run(&Shape3D::Sphere(0.5), (1.2, 0.0, 0.0), Quaternion::identity(),
-                             &octa, (0.0, 0.0, 0.0), Quaternion::identity());
+    let (hit, contact) = run(
+        &Shape3D::Sphere(0.5),
+        (1.2, 0.0, 0.0),
+        Quaternion::identity(),
+        &octa,
+        (0.0, 0.0, 0.0),
+        Quaternion::identity(),
+    );
     assert!(hit, "GJK should report the overlap");
     let c = contact.expect("GJK reported a 0.3 m overlap but EPA returned no contact");
-    assert!((c.penetration - 0.3).abs() < 1e-3, "depth {}", c.penetration);
+    assert!(
+        (c.penetration - 0.3).abs() < 1e-3,
+        "depth {}",
+        c.penetration
+    );
     assert!(c.normal.0 < -0.999, "normal {:?}", c.normal);
 }
 
@@ -299,9 +439,15 @@ fn epa_sphere_on_octahedron_vertex_returns_contact() {
 #[test]
 fn sphere_vs_box_at_100m_scale_always_yields_contact() {
     let failures = sphere_vs_oracle_failures(14, 8000, 100.0, &|rng: &mut Rng| {
-        let half = (rng.range(10.0, 200.0), rng.range(10.0, 200.0), rng.range(10.0, 200.0));
-        (Shape3D::Cuboid(2.0 * half.0, 2.0 * half.1, 2.0 * half.2),
-         Box::new(move |p, c, q| point_obb_signed(p, c, q, half)))
+        let half = (
+            rng.range(10.0, 200.0),
+            rng.range(10.0, 200.0),
+            rng.range(10.0, 200.0),
+        );
+        (
+            Shape3D::Cuboid(2.0 * half.0, 2.0 * half.1, 2.0 * half.2),
+            Box::new(move |p, c, q| point_obb_signed(p, c, q, half)),
+        )
     });
     report("sphere vs box at 100 m scale", &failures);
 }
@@ -315,8 +461,16 @@ fn box_vs_box_matches_sat_oracle() {
     let mut rng = Rng(0xdead_beef_cafe_f00d);
     let mut failures = Vec::new();
     for _ in 0..5000 {
-        let ha = (rng.range(0.1, 2.0), rng.range(0.1, 2.0), rng.range(0.1, 2.0));
-        let hb = (rng.range(0.1, 2.0), rng.range(0.1, 2.0), rng.range(0.1, 2.0));
+        let ha = (
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+        );
+        let hb = (
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+            rng.range(0.1, 2.0),
+        );
         let (qa, qb) = (rng.quat(), rng.quat());
         let d = rng.unit();
         let mut cb = scale(d, rng.range(0.0, 5.0));
@@ -324,7 +478,9 @@ fn box_vs_box_matches_sat_oracle() {
         let target = rng.range(-0.3, 0.8);
         cb = add(cb, scale(d, ov - target));
         let (ov, _) = obb_obb_sat((0.0, 0.0, 0.0), qa, ha, cb, qb, hb);
-        if ov.abs() < 1e-7 { continue; }
+        if ov.abs() < 1e-7 {
+            continue;
+        }
         let s1 = Shape3D::Cuboid(2.0 * ha.0, 2.0 * ha.1, 2.0 * ha.2);
         let s2 = Shape3D::Cuboid(2.0 * hb.0, 2.0 * hb.1, 2.0 * hb.2);
         let (hit, c) = run(&s1, (0.0, 0.0, 0.0), qa, &s2, cb, qb);
@@ -333,7 +489,10 @@ fn box_vs_box_matches_sat_oracle() {
         } else if hit {
             match c {
                 Some(c) if (c.penetration - ov).abs() <= 1e-4 * (1.0 + ov) => {}
-                other => failures.push(format!("depth {:?} vs SAT {ov}", other.map(|c| c.penetration))),
+                other => failures.push(format!(
+                    "depth {:?} vs SAT {ov}",
+                    other.map(|c| c.penetration)
+                )),
             }
         }
     }
@@ -351,12 +510,34 @@ fn box_vs_box_matches_sat_oracle() {
 fn epa_is_deterministic_for_symmetric_cube_overlap() {
     let s = Shape3D::Cuboid(1.0, 1.0, 1.0);
     let off = (0.508601565045107, 0.508601565045107, 0.508601565045107);
-    let first = run(&s, (0.0, 0.0, 0.0), Quaternion::identity(), &s, off, Quaternion::identity()).1.expect("contact");
+    let first = run(
+        &s,
+        (0.0, 0.0, 0.0),
+        Quaternion::identity(),
+        &s,
+        off,
+        Quaternion::identity(),
+    )
+    .1
+    .expect("contact");
     for i in 0..100 {
-        let c = run(&s, (0.0, 0.0, 0.0), Quaternion::identity(), &s, off, Quaternion::identity()).1.expect("contact");
+        let c = run(
+            &s,
+            (0.0, 0.0, 0.0),
+            Quaternion::identity(),
+            &s,
+            off,
+            Quaternion::identity(),
+        )
+        .1
+        .expect("contact");
         assert!(
-            c.normal == first.normal && c.penetration == first.penetration && c.point1 == first.point1,
-            "call {i} returned normal {:?}, first call returned {:?}", c.normal, first.normal
+            c.normal == first.normal
+                && c.penetration == first.penetration
+                && c.point1 == first.point1,
+            "call {i} returned normal {:?}, first call returned {:?}",
+            c.normal,
+            first.normal
         );
     }
 }
@@ -372,8 +553,17 @@ fn epa_is_deterministic_for_symmetric_cube_overlap() {
 fn beveled_cuboid_support_never_leaves_its_box_and_is_a_valid_support_map() {
     let (w, h, d, b) = (1.0, 1.0, 1.0, 0.1);
     let shape = Shape3D::BeveledCuboid(w, h, d, b);
-    let down = get_support_point_for_shape(&shape, (0.0, 0.0, 0.0), Quaternion::identity(), (0.0, -1.0, 0.0));
-    assert!((down.1 + 0.5).abs() < 1e-12, "lowest point of the die is y = {} (true bottom face is y = -0.5)", down.1);
+    let down = get_support_point_for_shape(
+        &shape,
+        (0.0, 0.0, 0.0),
+        Quaternion::identity(),
+        (0.0, -1.0, 0.0),
+    );
+    assert!(
+        (down.1 + 0.5).abs() < 1e-12,
+        "lowest point of the die is y = {} (true bottom face is y = -0.5)",
+        down.1
+    );
 
     let mut rng = Rng(77);
     let mut pts = Vec::new();
@@ -381,14 +571,19 @@ fn beveled_cuboid_support_never_leaves_its_box_and_is_a_valid_support_map() {
         let dir = rng.unit();
         let s = get_support_point_for_shape(&shape, (0.0, 0.0, 0.0), Quaternion::identity(), dir);
         let h_box = dir.0.abs() * w / 2.0 + dir.1.abs() * h / 2.0 + dir.2.abs() * d / 2.0;
-        assert!(dot(s, dir) <= h_box + 1e-12, "support {s:?} in direction {dir:?} lies outside the unbevelled box");
+        assert!(
+            dot(s, dir) <= h_box + 1e-12,
+            "support {s:?} in direction {dir:?} lies outside the unbevelled box"
+        );
         pts.push((dir, s));
     }
     // A support map must return the maximiser: no other returned point may beat it along `dir`.
     for (dir, s) in &pts {
         for (_, other) in &pts {
-            assert!(dot(*other, *dir) <= dot(*s, *dir) + 1e-9,
-                    "support in {dir:?} is {s:?}, but {other:?} is further along it");
+            assert!(
+                dot(*other, *dir) <= dot(*s, *dir) + 1e-9,
+                "support in {dir:?} is {s:?}, but {other:?} is further along it"
+            );
         }
     }
 }
@@ -398,9 +593,19 @@ fn beveled_cuboid_support_never_leaves_its_box_and_is_a_valid_support_map() {
 fn beveled_die_hovering_above_table_is_not_in_contact() {
     let die = Shape3D::BeveledCuboid(1.0, 1.0, 1.0, 0.1);
     let table = Shape3D::Cuboid(10.0, 1.0, 10.0); // top face at y = 0
-    let (hit, c) = run(&die, (0.0, 0.5 + 0.005, 0.0), Quaternion::identity(),
-                       &table, (0.0, -0.5, 0.0), Quaternion::identity());
-    assert!(!hit, "5 mm gap reported as contact with depth {:?}", c.map(|c| c.penetration));
+    let (hit, c) = run(
+        &die,
+        (0.0, 0.5 + 0.005, 0.0),
+        Quaternion::identity(),
+        &table,
+        (0.0, -0.5, 0.0),
+        Quaternion::identity(),
+    );
+    assert!(
+        !hit,
+        "5 mm gap reported as contact with depth {:?}",
+        c.map(|c| c.penetration)
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -417,7 +622,16 @@ fn zero_g_world() -> PhysicsWorld {
 }
 
 fn body(mass: f64, pos: V, shape: Shape3D) -> PhysicalObject3D {
-    PhysicalObject3D::new(mass, (0.0, 0.0, 0.0), pos, shape, None, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), PhysicsConstants::default())
+    PhysicalObject3D::new(
+        mass,
+        (0.0, 0.0, 0.0),
+        pos,
+        shape,
+        None,
+        (0.0, 0.0, 0.0),
+        (0.0, 0.0, 0.0),
+        PhysicsConstants::default(),
+    )
 }
 
 /// The world gates the narrow phase on `Shape3D::bounding_radius()`, which for a Polyhedron is
@@ -426,18 +640,41 @@ fn body(mass: f64, pos: V, shape: Shape3D) -> PhysicalObject3D {
 /// GJK-confirmed overlap is never handed to GJK at all.
 #[test]
 fn world_resolves_overlap_with_off_centre_polyhedron() {
-    let hull = Shape3D::Polyhedron(vec![(0.0, 0.0, 0.0), (4.0, 0.0, 0.0), (0.0, 4.0, 0.0), (0.0, 0.0, 4.0)], vec![]);
+    let hull = Shape3D::Polyhedron(
+        vec![
+            (0.0, 0.0, 0.0),
+            (4.0, 0.0, 0.0),
+            (0.0, 4.0, 0.0),
+            (0.0, 0.0, 4.0),
+        ],
+        vec![],
+    );
     let sphere_pos = (4.3, 0.05, 0.05); // 0.5 m sphere swallowing the (4,0,0) vertex
-    let g = gjk_collision_detection_ex(&Shape3D::Sphere(0.5), sphere_pos, Quaternion::identity(),
-                                       &hull, (0.0, 0.0, 0.0), Quaternion::identity());
-    assert!(!matches!(g, GjkResult::NoCollision), "precondition: GJK sees the overlap");
+    let g = gjk_collision_detection_ex(
+        &Shape3D::Sphere(0.5),
+        sphere_pos,
+        Quaternion::identity(),
+        &hull,
+        (0.0, 0.0, 0.0),
+        Quaternion::identity(),
+    );
+    assert!(
+        !matches!(g, GjkResult::NoCollision),
+        "precondition: GJK sees the overlap"
+    );
 
     let mut world = zero_g_world();
     world.add_object(body(f64::INFINITY, (0.0, 0.0, 0.0), hull));
     let id = world.add_object(body(1.0, sphere_pos, Shape3D::Sphere(0.5)));
-    for _ in 0..10 { world.step(); }
+    for _ in 0..10 {
+        world.step();
+    }
     let p = &world.get_object(id).unwrap().object.position;
-    assert!(p.x > sphere_pos.0 + 1e-3, "sphere never pushed out of the hull: x = {}", p.x);
+    assert!(
+        p.x > sphere_pos.0 + 1e-3,
+        "sphere never pushed out of the hull: x = {}",
+        p.x
+    );
 }
 
 /// Two spheres spawned at the same point are never separated: the SphereSphere branch returns
@@ -448,11 +685,16 @@ fn world_separates_coincident_spheres() {
     let mut world = zero_g_world();
     let a = world.add_object(body(1.0, (0.0, 0.0, 0.0), Shape3D::Sphere(0.5)));
     let b = world.add_object(body(1.0, (0.0, 0.0, 0.0), Shape3D::Sphere(0.5)));
-    for _ in 0..30 { world.step(); }
+    for _ in 0..30 {
+        world.step();
+    }
     let pa = world.get_object(a).unwrap().object.position.clone();
     let pb = world.get_object(b).unwrap().object.position.clone();
     let sep = ((pa.x - pb.x).powi(2) + (pa.y - pb.y).powi(2) + (pa.z - pb.z).powi(2)).sqrt();
-    assert!(sep > 0.5, "coincident spheres still {sep} m apart after 30 steps");
+    assert!(
+        sep > 0.5,
+        "coincident spheres still {sep} m apart after 30 steps"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -467,23 +709,69 @@ fn perf_gjk_epa_per_call() {
     let q1 = Quaternion::from_axis_angle((0.3, 1.0, 0.2), 0.7);
     let q2 = Quaternion::from_axis_angle((1.0, 0.1, -0.4), 1.1);
     let cases = vec![
-        ("box-box rotated", Shape3D::Cuboid(1.0, 1.0, 1.0), (0.0, 0.0, 0.0), q1, Shape3D::Cuboid(1.0, 1.0, 1.0), (0.8, 0.3, 0.1), q2),
-        ("box on ground", Shape3D::Cuboid(1.0, 1.0, 1.0), (0.2, 0.48, 0.1), Quaternion::from_axis_angle((0.0, 1.0, 0.0), 0.4),
-         Shape3D::Cuboid(20.0, 1.0, 20.0), (0.0, -0.5, 0.0), Quaternion::identity()),
-        ("sphere-box rotated", Shape3D::Sphere(0.5), (0.9, 0.2, 0.1), Quaternion::identity(), Shape3D::Cuboid(1.0, 1.0, 1.0), (0.0, 0.0, 0.0), q2),
-        ("cylinder-box", Shape3D::Cylinder(0.4, 1.0), (0.0, 0.95, 0.1), q1, Shape3D::Cuboid(4.0, 1.0, 4.0), (0.0, 0.0, 0.0), Quaternion::identity()),
+        (
+            "box-box rotated",
+            Shape3D::Cuboid(1.0, 1.0, 1.0),
+            (0.0, 0.0, 0.0),
+            q1,
+            Shape3D::Cuboid(1.0, 1.0, 1.0),
+            (0.8, 0.3, 0.1),
+            q2,
+        ),
+        (
+            "box on ground",
+            Shape3D::Cuboid(1.0, 1.0, 1.0),
+            (0.2, 0.48, 0.1),
+            Quaternion::from_axis_angle((0.0, 1.0, 0.0), 0.4),
+            Shape3D::Cuboid(20.0, 1.0, 20.0),
+            (0.0, -0.5, 0.0),
+            Quaternion::identity(),
+        ),
+        (
+            "sphere-box rotated",
+            Shape3D::Sphere(0.5),
+            (0.9, 0.2, 0.1),
+            Quaternion::identity(),
+            Shape3D::Cuboid(1.0, 1.0, 1.0),
+            (0.0, 0.0, 0.0),
+            q2,
+        ),
+        (
+            "cylinder-box",
+            Shape3D::Cylinder(0.4, 1.0),
+            (0.0, 0.95, 0.1),
+            q1,
+            Shape3D::Cuboid(4.0, 1.0, 4.0),
+            (0.0, 0.0, 0.0),
+            Quaternion::identity(),
+        ),
     ];
     for (name, s1, p1, q1, s2, p2, q2) in cases {
         let n = 200_000;
         let t = Instant::now();
         for _ in 0..n {
-            black_box(gjk_collision_detection_ex(black_box(&s1), black_box(p1), q1, &s2, p2, q2));
+            black_box(gjk_collision_detection_ex(
+                black_box(&s1),
+                black_box(p1),
+                q1,
+                &s2,
+                p2,
+                q2,
+            ));
         }
         let gjk_ns = t.elapsed().as_nanos() as f64 / n as f64;
         let g = gjk_collision_detection_ex(&s1, p1, q1, &s2, p2, q2);
         let t = Instant::now();
         for _ in 0..n {
-            black_box(epa_contact_points_ex(black_box(&s1), black_box(p1), q1, &s2, p2, q2, black_box(&g)));
+            black_box(epa_contact_points_ex(
+                black_box(&s1),
+                black_box(p1),
+                q1,
+                &s2,
+                p2,
+                q2,
+                black_box(&g),
+            ));
         }
         let epa_ns = t.elapsed().as_nanos() as f64 / n as f64;
         println!("{name:22} GJK {gjk_ns:7.0} ns   EPA {epa_ns:7.0} ns");
@@ -496,7 +784,10 @@ fn perf_gjk_epa_per_call() {
     let t = Instant::now();
     for i in 0..n {
         let d = (1.0, (i & 7) as f64 * 0.1, -0.3);
-        acc = add(acc, get_support_point_for_shape(black_box(&s), (0.0, 0.0, 0.0), black_box(q), d));
+        acc = add(
+            acc,
+            get_support_point_for_shape(black_box(&s), (0.0, 0.0, 0.0), black_box(q), d),
+        );
     }
     let quat_ns = t.elapsed().as_nanos() as f64 / n as f64;
     black_box(acc);
@@ -506,10 +797,22 @@ fn perf_gjk_epa_per_call() {
     for i in 0..n {
         let d = black_box((1.0, (i & 7) as f64 * 0.1, -0.3));
         let l = (dot(d, ax[0]), dot(d, ax[1]), dot(d, ax[2]));
-        let ls = (if l.0 >= 0.0 { 0.5 } else { -0.5 }, if l.1 >= 0.0 { 1.0 } else { -1.0 }, if l.2 >= 0.0 { 1.5 } else { -1.5 });
-        acc = add(acc, add(add(scale(ax[0], ls.0), scale(ax[1], ls.1)), scale(ax[2], ls.2)));
+        let ls = (
+            if l.0 >= 0.0 { 0.5 } else { -0.5 },
+            if l.1 >= 0.0 { 1.0 } else { -1.0 },
+            if l.2 >= 0.0 { 1.5 } else { -1.5 },
+        );
+        acc = add(
+            acc,
+            add(
+                add(scale(ax[0], ls.0), scale(ax[1], ls.1)),
+                scale(ax[2], ls.2),
+            ),
+        );
     }
     let mat_ns = t.elapsed().as_nanos() as f64 / n as f64;
     black_box(acc);
-    println!("cuboid support: current {quat_ns:.1} ns/call, rotation precomputed {mat_ns:.1} ns/call");
+    println!(
+        "cuboid support: current {quat_ns:.1} ns/call, rotation precomputed {mat_ns:.1} ns/call"
+    );
 }

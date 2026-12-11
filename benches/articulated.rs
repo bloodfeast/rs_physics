@@ -267,13 +267,22 @@ fn rig(into: &mut Skeleton, x: f64, z: f64, y: f64, anchored: bool) -> usize {
             0.2,
             (x, y + 0.2 + 0.2 * i as f64, z),
         ));
-        let _ = into.add_joint(Joint::free_ball(up, link, (0.0, 0.1, 0.0), (0.0, -0.1, 0.0)));
+        let _ = into.add_joint(Joint::free_ball(
+            up,
+            link,
+            (0.0, 0.1, 0.0),
+            (0.0, -0.1, 0.0),
+        ));
         up = link;
     }
 
     // Four limbs of three, hung off the chest and the pelvis.
     for limb in 0..4 {
-        let (root, side) = if limb < 2 { (base + 3, 1.0) } else { (pelvis, -1.0) };
+        let (root, side) = if limb < 2 {
+            (base + 3, 1.0)
+        } else {
+            (pelvis, -1.0)
+        };
         let side_z = z + if limb % 2 == 0 { 0.15 } else { -0.15 };
         let mut previous = root;
         for segment in 0..3 {
@@ -396,7 +405,11 @@ fn rig(into: &mut Skeleton, x: f64, z: f64, y: f64, anchored: bool) -> usize {
 /// findings came from them rather than from timing: an exact count of the bodies the scan
 /// examines, an allocation count from a counting allocator, `Skeleton::candidate_pairs`,
 /// `Skeleton::solved_in_parallel`. A number that is exact needs no rounds at all.
-fn steady(b: &mut criterion::Bencher<'_>, scene: &Skeleton, mut one_step: impl FnMut(&mut Skeleton)) {
+fn steady(
+    b: &mut criterion::Bencher<'_>,
+    scene: &Skeleton,
+    mut one_step: impl FnMut(&mut Skeleton),
+) {
     b.iter_batched_ref(
         || scene.clone(),
         |s| one_step(s),
@@ -513,7 +526,12 @@ fn joints_only(c: &mut Criterion) {
     // apart, the assert below holds and this measures nine thousand six hundred joints and
     // nothing else.
     for i in 0..PILE {
-        corpse(&mut s, (i % 25) as f64 * TUMBLING_APART, (i / 25) as f64 * TUMBLING_APART, 1.0);
+        corpse(
+            &mut s,
+            (i % 25) as f64 * TUMBLING_APART,
+            (i / 25) as f64 * TUMBLING_APART,
+            1.0,
+        );
     }
     for i in 0..s.len() {
         let n = i as f64;
@@ -630,11 +648,7 @@ fn the_pendulums(c: &mut Criterion) {
     s.set_ground((0.0, 1.0, 0.0), 0.0);
     let side = (PILE as f64).sqrt().ceil() as usize;
     for i in 0..PILE {
-        ragdoll(
-            &mut s,
-            (i % side) as f64 * 0.35,
-            (i / side) as f64 * 0.35,
-        );
+        ragdoll(&mut s, (i % side) as f64 * 0.35, (i / side) as f64 * 0.35);
     }
     for _ in 0..30 {
         s.step(DT, G, 8);
@@ -758,8 +772,7 @@ fn a_heap_that_has_settled(c: &mut Criterion) {
         for i in 0..STACKS {
             let (x, z) = ((i % side) as f64 * 1.5, (i / side) as f64 * 1.5);
             for k in 0..STACK_HIGH {
-                let mut body =
-                    Body::capsule(4.0, 0.1, 0.5, (x, 0.11 + 0.21 * k as f64, z));
+                let mut body = Body::capsule(4.0, 0.1, 0.5, (x, 0.11 + 0.21 * k as f64, z));
                 body.orientation = rs_physics::models::Quaternion::from_axis_angle(
                     (0.0, 0.0, 1.0),
                     -std::f64::consts::FRAC_PI_2,
@@ -928,7 +941,6 @@ fn joining(c: &mut Criterion) {
     group.finish();
 }
 
-
 /// **A settled field with a heavy body driven through it, retiring what it crushes.**
 ///
 /// The fixture for `Skeleton::retire`, and the number it exists to show is the one that
@@ -1056,12 +1068,8 @@ fn field() -> Skeleton {
             // Centred on the line the roller is driven down, so the roller meets the
             // whole width of the field at once.
             let across = (row as f64 - (FIELD_WIDE - 1) as f64 * 0.5) * FIELD_ACROSS;
-            let mut body = Body::capsule(
-                8.0,
-                0.1,
-                0.5,
-                (column as f64 * FIELD_ALONG, 0.11, across),
-            );
+            let mut body =
+                Body::capsule(8.0, 0.1, 0.5, (column as f64 * FIELD_ALONG, 0.11, across));
             // Lying flat with its axis across the drive, so the roller meets each one
             // side on.
             body.orientation = rs_physics::models::Quaternion::from_axis_angle(
@@ -1144,7 +1152,9 @@ fn dropped_on(count: usize, field: Field<'_>, self_collision: bool) -> Skeleton 
         let lowest = (start..s.len())
             .map(|b| {
                 let body = s.body(b);
-                body.position.1 - body.half_length - body.radius
+                body.position.1
+                    - body.half_length
+                    - body.radius
                     - field.height_at(body.position.0, body.position.2)
             })
             .fold(f64::INFINITY, f64::min);
@@ -1186,8 +1196,14 @@ fn rigs_on_a_field(c: &mut Criterion) {
     let mut group = c.benchmark_group("articulated/field_rigs");
     group.sample_size(10);
     let heights = rolling_heights();
-    let field = Field::new(&heights, ROLLING_SIDE, ROLLING_SIDE, ROLLING_CELL, ROLLING_ORIGIN)
-        .expect("the bench's field is a valid grid");
+    let field = Field::new(
+        &heights,
+        ROLLING_SIDE,
+        ROLLING_SIDE,
+        ROLLING_CELL,
+        ROLLING_ORIGIN,
+    )
+    .expect("the bench's field is a valid grid");
     for count in FIELD_RIGS {
         for self_collision in [true, false] {
             let mut s = dropped_on(count, field, self_collision);
@@ -1251,8 +1267,14 @@ fn a_burst_with_and_without_the_pair_patch(c: &mut Criterion) {
     let mut group = c.benchmark_group("articulated/patch_burst");
     group.sample_size(10);
     let heights = rolling_heights();
-    let field = Field::new(&heights, ROLLING_SIDE, ROLLING_SIDE, ROLLING_CELL, ROLLING_ORIGIN)
-        .expect("the bench's field is a valid grid");
+    let field = Field::new(
+        &heights,
+        ROLLING_SIDE,
+        ROLLING_SIDE,
+        ROLLING_CELL,
+        ROLLING_ORIGIN,
+    )
+    .expect("the bench's field is a valid grid");
     for (arm, patch) in [("off", false), ("on", true), ("off_again", false)] {
         let mut s = dropped_on(BURST_RIGS, field, true);
         s.set_contact_patch(patch);
@@ -1305,8 +1327,14 @@ fn a_burst_with_and_without_the_stick_memory(c: &mut Criterion) {
     let mut group = c.benchmark_group("articulated/stick_burst");
     group.sample_size(10);
     let heights = rolling_heights();
-    let field = Field::new(&heights, ROLLING_SIDE, ROLLING_SIDE, ROLLING_CELL, ROLLING_ORIGIN)
-        .expect("the bench's field is a valid grid");
+    let field = Field::new(
+        &heights,
+        ROLLING_SIDE,
+        ROLLING_SIDE,
+        ROLLING_CELL,
+        ROLLING_ORIGIN,
+    )
+    .expect("the bench's field is a valid grid");
     for (arm, stick) in [("off", false), ("on", true), ("off_again", false)] {
         let mut s = dropped_on(BURST_RIGS, field, true);
         s.set_contact_patch(false);

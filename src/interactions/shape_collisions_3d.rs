@@ -1,7 +1,11 @@
-use crate::interactions::{cross_product, dot_product};
-use crate::models::{normalize_angle, rotate_point, PhysicalObject3D, Shape3D, ToCoordinates, Quaternion};
 use crate::interactions::gjk_collision_3d::{epa_contact_points, gjk_collision_detection};
-use crate::utils::vector3::{point_velocity, angular_effective_inv_mass, angular_velocity_delta, negate};
+use crate::interactions::{cross_product, dot_product};
+use crate::models::{
+    normalize_angle, rotate_point, PhysicalObject3D, Quaternion, Shape3D, ToCoordinates,
+};
+use crate::utils::vector3::{
+    angular_effective_inv_mass, angular_velocity_delta, negate, point_velocity,
+};
 
 /// Calculates the impact point between two colliding physical objects
 ///
@@ -164,8 +168,16 @@ pub fn calculate_collision_impulse(
     let vrel_n = dot_product(vrel, normal);
 
     // Handle infinite mass (static objects): inverse mass = 0
-    let inv_mass1 = if obj1.object.mass.is_infinite() { 0.0 } else { 1.0 / obj1.object.mass };
-    let inv_mass2 = if obj2.object.mass.is_infinite() { 0.0 } else { 1.0 / obj2.object.mass };
+    let inv_mass1 = if obj1.object.mass.is_infinite() {
+        0.0
+    } else {
+        1.0 / obj1.object.mass
+    };
+    let inv_mass2 = if obj2.object.mass.is_infinite() {
+        0.0
+    } else {
+        1.0 / obj2.object.mass
+    };
 
     // Calculate angular contribution to impulse denominator using shared utilities
     let inertia1 = obj1.shape.moment_of_inertia(obj1.object.mass);
@@ -253,7 +265,7 @@ pub fn apply_angular_impulse(
     impulse_mag: f64,
     r1: (f64, f64, f64),
     r2: (f64, f64, f64),
-    _dt: f64,  // dt is NOT used for impulses - they represent instantaneous velocity changes
+    _dt: f64, // dt is NOT used for impulses - they represent instantaneous velocity changes
 ) {
     let impulse = (
         normal.0 * impulse_mag,
@@ -329,7 +341,11 @@ pub fn handle_collision(obj1: &mut PhysicalObject3D, obj2: &mut PhysicalObject3D
 
         // Create contact points
         let r1 = (normal.0 * radius1, normal.1 * radius1, normal.2 * radius1);
-        let r2 = (-normal.0 * radius2, -normal.1 * radius2, -normal.2 * radius2);
+        let r2 = (
+            -normal.0 * radius2,
+            -normal.1 * radius2,
+            -normal.2 * radius2,
+        );
 
         // Calculate penetration depth
         let penetration = radius1 + radius2 - distance;
@@ -356,9 +372,8 @@ pub fn handle_collision(obj1: &mut PhysicalObject3D, obj2: &mut PhysicalObject3D
                 } else {
                     base_restitution
                 };
-                let impulse_mag = calculate_collision_impulse(
-                    obj1, obj2, vrel, normal, restitution, r1, r2
-                );
+                let impulse_mag =
+                    calculate_collision_impulse(obj1, obj2, vrel, normal, restitution, r1, r2);
 
                 apply_linear_impulse(obj1, obj2, normal, impulse_mag);
                 apply_angular_impulse(obj1, obj2, normal, impulse_mag, r1, r2, dt);
@@ -377,37 +392,45 @@ pub fn handle_collision(obj1: &mut PhysicalObject3D, obj2: &mut PhysicalObject3D
     let orientation1 = Quaternion::from_euler(
         obj1.orientation.roll,
         obj1.orientation.pitch,
-        obj1.orientation.yaw
+        obj1.orientation.yaw,
     );
 
     let orientation2 = Quaternion::from_euler(
         obj2.orientation.roll,
         obj2.orientation.pitch,
-        obj2.orientation.yaw
+        obj2.orientation.yaw,
     );
 
     // Use GJK for collision detection
     if let Some(simplex) = gjk_collision_detection(
-        &obj1.shape, pos1, orientation1,
-        &obj2.shape, pos2, orientation2
+        &obj1.shape,
+        pos1,
+        orientation1,
+        &obj2.shape,
+        pos2,
+        orientation2,
     ) {
         // Use EPA to get contact information
         if let Some(contact) = epa_contact_points(
-            &obj1.shape, pos1, orientation1,
-            &obj2.shape, pos2, orientation2,
-            &simplex
+            &obj1.shape,
+            pos1,
+            orientation1,
+            &obj2.shape,
+            pos2,
+            orientation2,
+            &simplex,
         ) {
             // Calculate point velocities
             let r1 = (
                 contact.point1.0 - pos1.0,
                 contact.point1.1 - pos1.1,
-                contact.point1.2 - pos1.2
+                contact.point1.2 - pos1.2,
             );
 
             let r2 = (
                 contact.point2.0 - pos2.0,
                 contact.point2.1 - pos2.1,
-                contact.point2.2 - pos2.2
+                contact.point2.2 - pos2.2,
             );
 
             let v1 = calculate_point_velocity(obj1, r1);
@@ -428,7 +451,13 @@ pub fn handle_collision(obj1: &mut PhysicalObject3D, obj2: &mut PhysicalObject3D
                     base_restitution
                 };
                 let impulse_mag = calculate_collision_impulse(
-                    obj1, obj2, vrel, contact.normal, restitution, r1, r2
+                    obj1,
+                    obj2,
+                    vrel,
+                    contact.normal,
+                    restitution,
+                    r1,
+                    r2,
                 );
 
                 apply_linear_impulse(obj1, obj2, contact.normal, impulse_mag);
@@ -449,14 +478,14 @@ pub fn resolve_penetration_epa(
     obj1: &mut PhysicalObject3D,
     obj2: &mut PhysicalObject3D,
     normal: (f64, f64, f64),
-    penetration: f64
+    penetration: f64,
 ) {
     let correction_percentage = 0.8;
     let correction = penetration * correction_percentage;
     let correction_vector = (
         normal.0 * correction,
         normal.1 * correction,
-        normal.2 * correction
+        normal.2 * correction,
     );
 
     // Handle infinite mass (static objects)
@@ -496,14 +525,14 @@ pub fn resolve_sphere_penetration(
     obj1: &mut PhysicalObject3D,
     obj2: &mut PhysicalObject3D,
     normal: (f64, f64, f64),
-    penetration: f64
+    penetration: f64,
 ) {
     let correction_percentage = 1.0;
     let correction = penetration * correction_percentage;
     let correction_vector = (
         normal.0 * correction,
         normal.1 * correction,
-        normal.2 * correction
+        normal.2 * correction,
     );
 
     // Handle infinite mass (static objects)
@@ -575,7 +604,7 @@ pub fn handle_cuboid_ground_collision(
             // Use material friction coefficient, with scaling for sliding vs rolling
             let base_friction = obj.get_friction();
             let sliding_friction = base_friction;
-            let rolling_friction = base_friction * 0.6;  // Rolling friction typically lower
+            let rolling_friction = base_friction * 0.6; // Rolling friction typically lower
 
             // Apply friction to horizontal velocity
             obj.object.velocity.x *= 1.0 - sliding_friction * dt;
@@ -656,7 +685,7 @@ pub fn handle_sphere_ground_collision(obj: &mut PhysicalObject3D, radius: f64, d
         obj.object.velocity.y = -obj.object.velocity.y * restitution;
 
         // Apply rolling friction using material coefficient
-        let friction = obj.get_friction() * 0.7;  // Rolling friction typically lower
+        let friction = obj.get_friction() * 0.7; // Rolling friction typically lower
 
         // Calculate friction force direction (opposite to velocity)
         let speed_sq = obj.object.velocity.x * obj.object.velocity.x
@@ -721,7 +750,7 @@ pub fn handle_cylinder_ground_collision(
         // If cylinder is more vertical (on its end)
         if up_dot_world_up.abs() > 0.7 {
             // Higher friction (cylinder standing on end doesn't roll well)
-            let friction = base_friction * 1.2;  // Increase friction when standing
+            let friction = base_friction * 1.2; // Increase friction when standing
             obj.object.velocity.x *= 1.0 - friction * dt;
             obj.object.velocity.z *= 1.0 - friction * dt;
 
@@ -730,7 +759,7 @@ pub fn handle_cylinder_ground_collision(
             obj.angular_velocity.2 *= 0.9;
         } else {
             // Lower friction (cylinder can roll on its side)
-            let friction = base_friction * 0.5;  // Lower friction when rolling
+            let friction = base_friction * 0.5; // Lower friction when rolling
             obj.object.velocity.x *= 1.0 - friction * dt;
             obj.object.velocity.z *= 1.0 - friction * dt;
 

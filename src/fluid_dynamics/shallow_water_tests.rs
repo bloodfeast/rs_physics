@@ -43,11 +43,16 @@ fn a_lake_at_rest_over_rough_ground_stays_at_rest() {
     let level = 0.3;
     let mut lake = ShallowWater::new(nx, nz, 1.5, bed.clone()).unwrap();
     lake.fill_to_level(level).unwrap();
-    lake.set_boundary(Edge::MinX, 0..nz, Boundary::Open).unwrap();
-    lake.set_boundary(Edge::MaxX, 0..nz, Boundary::Level { surface: level }).unwrap();
+    lake.set_boundary(Edge::MinX, 0..nz, Boundary::Open)
+        .unwrap();
+    lake.set_boundary(Edge::MaxX, 0..nz, Boundary::Level { surface: level })
+        .unwrap();
 
     let islands = bed.iter().filter(|&&b| b > level).count();
-    assert!(islands > 50, "the test needs dry islands; it has {islands} cells");
+    assert!(
+        islands > 50,
+        "the test needs dry islands; it has {islands} cells"
+    );
 
     for _ in 0..300 {
         lake.step(0.1).unwrap();
@@ -55,12 +60,18 @@ fn a_lake_at_rest_over_rough_ground_stays_at_rest() {
     for (k, &b) in bed[..nx * nz].iter().enumerate() {
         let (i, j) = (k % nx, k / nx);
         let [u, v] = lake.velocity(i, j);
-        assert!(u.abs() < 1e-10 && v.abs() < 1e-10, "cell ({i}, {j}) moved at ({u}, {v})");
+        assert!(
+            u.abs() < 1e-10 && v.abs() < 1e-10,
+            "cell ({i}, {j}) moved at ({u}, {v})"
+        );
         if b >= level {
             assert_eq!(lake.depth(i, j), 0.0, "island cell ({i}, {j}) got wet");
         } else {
             let error = lake.surface(i, j) - level;
-            assert!(error.abs() < 1e-10, "surface at ({i}, {j}) moved by {error:e} m");
+            assert!(
+                error.abs() < 1e-10,
+                "surface at ({i}, {j}) moved by {error:e} m"
+            );
         }
     }
 }
@@ -94,8 +105,12 @@ fn a_closed_basin_conserves_volume_to_rounding() {
 #[test]
 fn inflow_and_outflow_are_metered_exactly() {
     let mut river = channel(60, 2.0, |x| 0.5 - 0.004 * x);
-    river.set_boundary(Edge::MinX, 0..1, Boundary::Inflow { discharge: 3.0 }).unwrap();
-    river.set_boundary(Edge::MaxX, 0..1, Boundary::Open).unwrap();
+    river
+        .set_boundary(Edge::MinX, 0..1, Boundary::Inflow { discharge: 3.0 })
+        .unwrap();
+    river
+        .set_boundary(Edge::MaxX, 0..1, Boundary::Open)
+        .unwrap();
     for _ in 0..3000 {
         river.step(1.0 / 30.0).unwrap();
     }
@@ -108,7 +123,10 @@ fn inflow_and_outflow_are_metered_exactly() {
     );
     assert!(river.volume_out() > 0.0, "nothing reached the outlet");
     let balance = river.volume_in() - river.volume_out() - river.total_volume();
-    assert!(balance.abs() < 1e-10 * river.volume_in(), "{balance:e} m3 unaccounted for");
+    assert!(
+        balance.abs() < 1e-10 * river.volume_in(),
+        "{balance:e} m3 unaccounted for"
+    );
 }
 
 /// **Deterministic.** The same river on one thread and on four is the same bits, and so
@@ -116,7 +134,10 @@ fn inflow_and_outflow_are_metered_exactly() {
 #[test]
 fn the_result_does_not_depend_on_the_thread_count() {
     let run = |threads: usize, threshold: usize, threading: Threading| {
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap();
         pool.install(|| {
             let (nx, nz) = (37, 29);
             let mut water = ShallowWater::new(nx, nz, 1.0, rough_bed(nx, nz))
@@ -124,8 +145,12 @@ fn the_result_does_not_depend_on_the_thread_count() {
                 .with_parallel_threshold(threshold)
                 .with_threading(threading);
             water.fill_to_level(0.0).unwrap();
-            water.set_boundary(Edge::MinX, 5..20, Boundary::Inflow { discharge: 12.0 }).unwrap();
-            water.set_boundary(Edge::MaxZ, 0..nx, Boundary::Open).unwrap();
+            water
+                .set_boundary(Edge::MinX, 5..20, Boundary::Inflow { discharge: 12.0 })
+                .unwrap();
+            water
+                .set_boundary(Edge::MaxZ, 0..nx, Boundary::Open)
+                .unwrap();
             for _ in 0..200 {
                 water.step(1.0 / 60.0).unwrap();
             }
@@ -136,7 +161,11 @@ fn the_result_does_not_depend_on_the_thread_count() {
     let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
     // The pool on four threads, the internal serial path, and the public serial switch
     // on a grid the pool would otherwise take.
-    for other in [run(4, 0, Threading::Auto), run(3, usize::MAX, Threading::Auto), run(4, 0, Threading::Serial)] {
+    for other in [
+        run(4, 0, Threading::Auto),
+        run(3, usize::MAX, Threading::Auto),
+        run(4, 0, Threading::Serial),
+    ] {
         assert_eq!(bits(one.depths()), bits(other.depths()));
         assert_eq!(bits(one.discharges_x()), bits(other.discharges_x()));
         assert_eq!(bits(one.discharges_z()), bits(other.discharges_z()));
@@ -166,15 +195,22 @@ fn swapping_x_and_z_swaps_the_answer() {
             }
         }
     }
-    water.set_boundary(Edge::MaxX, 0..n, Boundary::Open).unwrap();
-    water.set_boundary(Edge::MaxZ, 0..n, Boundary::Open).unwrap();
+    water
+        .set_boundary(Edge::MaxX, 0..n, Boundary::Open)
+        .unwrap();
+    water
+        .set_boundary(Edge::MaxZ, 0..n, Boundary::Open)
+        .unwrap();
     for _ in 0..150 {
         water.step(0.02).unwrap();
     }
     for j in 0..n {
         for i in 0..n {
             let (a, b) = (water.depth(i, j), water.depth(j, i));
-            assert!((a - b).abs() < 1e-12, "depth ({i},{j}) {a} vs ({j},{i}) {b}");
+            assert!(
+                (a - b).abs() < 1e-12,
+                "depth ({i},{j}) {a} vs ({j},{i}) {b}"
+            );
             let (ua, va) = (water.velocity(i, j)[0], water.velocity(i, j)[1]);
             let (ub, vb) = (water.velocity(j, i)[0], water.velocity(j, i)[1]);
             assert!((ua - vb).abs() < 1e-10 && (va - ub).abs() < 1e-10);
@@ -263,12 +299,17 @@ fn a_wet_dam_break_matches_stokers_solution() {
     let (h_l, h_r, dam, t) = (2.0, 0.5, 50.0, 4.0);
     let exact = |x: f64| stoker(h_l, h_r, (x - dam) / t);
     // The signal is the area between the exact profile and the tailwater.
-    let signal: f64 = (0..4000).map(|k| (exact((k as f64 + 0.5) * 0.025) - h_r) * 0.025).sum();
+    let signal: f64 = (0..4000)
+        .map(|k| (exact((k as f64 + 0.5) * 0.025) - h_r) * 0.025)
+        .sum();
 
     let coarse = l1_error(&dam_break(0.5, dam, h_l, h_r, t, 1.0 / 60.0), exact);
     let fine_water = dam_break(0.25, dam, h_l, h_r, t, 1.0 / 60.0);
     let fine = l1_error(&fine_water, exact);
-    assert!(fine < 0.02 * signal, "L1 error {fine:.4} m2 is over 2% of {signal:.3} m2");
+    assert!(
+        fine < 0.02 * signal,
+        "L1 error {fine:.4} m2 is over 2% of {signal:.3} m2"
+    );
     assert!(
         fine < 0.75 * coarse,
         "halving the cells took the error from {coarse:.4} to {fine:.4}: not converging",
@@ -305,9 +346,14 @@ fn a_dry_dam_break_matches_ritters_solution() {
     let (h0, dam, t) = (1.0, 40.0, 5.0);
     let water = dam_break(0.25, dam, h0, 0.0, t, 1.0 / 60.0);
     let exact = |x: f64| ritter(h0, (x - dam) / t);
-    let signal: f64 = (0..4000).map(|k| exact((k as f64 + 0.5) * 0.025) * 0.025).sum();
+    let signal: f64 = (0..4000)
+        .map(|k| exact((k as f64 + 0.5) * 0.025) * 0.025)
+        .sum();
     let error = l1_error(&water, exact);
-    assert!(error < 0.02 * signal, "L1 error {error:.4} m2 is over 2% of {signal:.3} m2");
+    assert!(
+        error < 0.02 * signal,
+        "L1 error {error:.4} m2 is over 2% of {signal:.3} m2"
+    );
     assert!(water.depths().iter().all(|&h| h >= 0.0));
 
     // Where the flood thins to 5% of the reservoir: 1.33 c0 t past the dam.
@@ -337,9 +383,15 @@ fn normal_depth_run(
 ) -> (ShallowWater, f64, f64) {
     let n = 0.03;
     let nx = (length / dx).round() as usize;
-    let mut river = channel(nx, dx, |x| slope * (length - x)).with_manning(n).unwrap();
-    river.set_boundary(Edge::MinX, 0..1, Boundary::Inflow { discharge: q * dx }).unwrap();
-    river.set_boundary(Edge::MaxX, 0..1, Boundary::Open).unwrap();
+    let mut river = channel(nx, dx, |x| slope * (length - x))
+        .with_manning(n)
+        .unwrap();
+    river
+        .set_boundary(Edge::MinX, 0..1, Boundary::Inflow { discharge: q * dx })
+        .unwrap();
+    river
+        .set_boundary(Edge::MaxX, 0..1, Boundary::Open)
+        .unwrap();
     for i in 0..nx {
         river.add_water(i, 0, 1.0 * dx * dx).unwrap();
         river.set_velocity(i, 0, [q, 0.0]).unwrap();
@@ -373,7 +425,10 @@ fn a_river_settles_at_mannings_normal_depth() {
                 "slope {slope}: depth {h:.4} m at cell {i} against Manning's {normal:.4}",
             );
             let flow = river.discharges_x()[i];
-            assert!((flow - q).abs() < 0.015 * q, "slope {slope}: discharge {flow:.5} at cell {i}");
+            assert!(
+                (flow - q).abs() < 0.015 * q,
+                "slope {slope}: discharge {flow:.5} at cell {i}"
+            );
         }
         assert!(
             (outflow - q).abs() < 1e-3 * q,
@@ -394,9 +449,20 @@ fn on_a_steep_bed_the_error_falls_with_the_cell_size() {
         (mid - normal) / normal
     };
     let (coarse, fine) = (error(10.0), error(2.5));
-    assert!(coarse > 0.05 && coarse < 0.15, "10 m cells were {:.1}% deep", 100.0 * coarse);
-    assert!(fine.abs() < 0.03, "2.5 m cells were {:.1}% deep", 100.0 * fine);
-    assert!(fine.abs() < 0.35 * coarse, "quartering the cells took {coarse:.3} to {fine:.3}");
+    assert!(
+        coarse > 0.05 && coarse < 0.15,
+        "10 m cells were {:.1}% deep",
+        100.0 * coarse
+    );
+    assert!(
+        fine.abs() < 0.03,
+        "2.5 m cells were {:.1}% deep",
+        100.0 * fine
+    );
+    assert!(
+        fine.abs() < 0.35 * coarse,
+        "quartering the cells took {coarse:.3} to {fine:.3}"
+    );
 }
 
 /// Steady subcritical flow over a bump (the Goutal–Maurel benchmark) on cells of `dx`
@@ -407,11 +473,14 @@ fn flow_over_a_bump(dx: f64) -> (f64, ShallowWater) {
     let bump = |x: f64| (0.2 - 0.05 * (x - 10.0) * (x - 10.0)).max(0.0);
     let nx = (25.0 / dx).round() as usize;
     let mut flow = channel(nx, dx, bump).with_manning(0.0).unwrap();
-    flow.set_boundary(Edge::MinX, 0..1, Boundary::Inflow { discharge: q * dx }).unwrap();
-    flow.set_boundary(Edge::MaxX, 0..1, Boundary::Level { surface: h_out }).unwrap();
+    flow.set_boundary(Edge::MinX, 0..1, Boundary::Inflow { discharge: q * dx })
+        .unwrap();
+    flow.set_boundary(Edge::MaxX, 0..1, Boundary::Level { surface: h_out })
+        .unwrap();
     flow.fill_to_level(h_out).unwrap();
     for i in 0..nx {
-        flow.set_velocity(i, 0, [q / flow.depth(i, 0), 0.0]).unwrap();
+        flow.set_velocity(i, 0, [q / flow.depth(i, 0), 0.0])
+            .unwrap();
     }
     for _ in 0..100 {
         flow.step(1.0).unwrap();
@@ -436,7 +505,10 @@ fn flow_over_a_bump(dx: f64) -> (f64, ShallowWater) {
         let exact = 0.5 * (lo + hi);
         worst = worst.max(((flow.depth(i, 0) - exact) / exact).abs());
         let discharge = flow.discharges_x()[i];
-        assert!((discharge - q).abs() < 0.015 * q, "discharge {discharge:.4} at cell {i}");
+        assert!(
+            (discharge - q).abs() < 0.015 * q,
+            "discharge {discharge:.4} at cell {i}"
+        );
     }
     (worst, flow)
 }
@@ -448,13 +520,23 @@ fn flow_over_a_bump(dx: f64) -> (f64, ShallowWater) {
 fn steady_flow_over_a_bump_conserves_bernoulli_head() {
     let (coarse, mut flow) = flow_over_a_bump(0.25);
     let (fine, _) = flow_over_a_bump(0.125);
-    assert!(coarse < 0.015, "worst depth error {:.2}% on 25 cm cells", 100.0 * coarse);
-    assert!(fine < 0.6 * coarse, "halving the cells took {coarse:.4} to {fine:.4}");
+    assert!(
+        coarse < 0.015,
+        "worst depth error {:.2}% on 25 cm cells",
+        100.0 * coarse
+    );
+    assert!(
+        fine < 0.6 * coarse,
+        "halving the cells took {coarse:.4} to {fine:.4}"
+    );
 
     let before = flow.volume_out();
     flow.step(10.0).unwrap();
     let outflow = (flow.volume_out() - before) / 10.0 / 0.25;
-    assert!((outflow - 4.42).abs() < 1e-3 * 4.42, "{outflow:.5} m2/s leaves against 4.42");
+    assert!(
+        (outflow - 4.42).abs() < 1e-3 * 4.42,
+        "{outflow:.5} m2/s leaves against 4.42"
+    );
 }
 
 /// The frame rate is not a physical parameter. A dam break stepped in 30 Hz frames and
@@ -492,7 +574,10 @@ fn a_crater_under_a_lake_fills_and_the_lake_settles() {
             lake.set_bed(i, j, -2.0).unwrap();
         }
     }
-    assert!((lake.total_volume() - start).abs() < 1e-12, "moving the bed changed the volume");
+    assert!(
+        (lake.total_volume() - start).abs() < 1e-12,
+        "moving the bed changed the volume"
+    );
     for _ in 0..1200 {
         lake.step(0.5).unwrap();
     }
@@ -521,7 +606,10 @@ fn runoff_down_a_steep_dry_hillside_stays_finite_and_positive() {
         .enumerate()
         .map(|(k, b)| b + 0.3 * (nx - k % nx) as f64)
         .collect();
-    let mut hill = ShallowWater::new(nx, nz, 1.0, bed).unwrap().with_manning(0.05).unwrap();
+    let mut hill = ShallowWater::new(nx, nz, 1.0, bed)
+        .unwrap()
+        .with_manning(0.05)
+        .unwrap();
     for j in 6..14 {
         for i in 2..8 {
             hill.add_water(i, j, 0.5).unwrap();
@@ -535,9 +623,14 @@ fn runoff_down_a_steep_dry_hillside_stays_finite_and_positive() {
     }
     assert!(((hill.total_volume() - start) / start).abs() < 1e-12);
     // And it went downhill.
-    let centre: f64 = (0..nx * nz).map(|k| hill.depths()[k] * (k % nx) as f64).sum::<f64>()
+    let centre: f64 = (0..nx * nz)
+        .map(|k| hill.depths()[k] * (k % nx) as f64)
+        .sum::<f64>()
         / hill.depths().iter().sum::<f64>();
-    assert!(centre > 8.0, "the water's centre is still at column {centre:.1}");
+    assert!(
+        centre > 8.0,
+        "the water's centre is still at column {centre:.1}"
+    );
 }
 
 /// Sampling a lake at rest reads its level anywhere inside it, no current, and holds
@@ -550,9 +643,18 @@ fn sampling_reads_the_surface_and_current() {
         .with_origin([100.0, -50.0])
         .unwrap();
     lake.fill_to_level(0.5).unwrap();
-    for (x, z) in [(113.3, -41.7), (101.0, -49.0), (138.9, -30.2), (500.0, 500.0)] {
+    for (x, z) in [
+        (113.3, -41.7),
+        (101.0, -49.0),
+        (138.9, -30.2),
+        (500.0, 500.0),
+    ] {
         let s = lake.sample(x, z);
-        assert!((s.surface - 0.5).abs() < 1e-12, "surface {} at ({x}, {z})", s.surface);
+        assert!(
+            (s.surface - 0.5).abs() < 1e-12,
+            "surface {} at ({x}, {z})",
+            s.surface
+        );
         assert_eq!(s.velocity, [0.0, 0.0]);
     }
     assert_eq!(lake.cell_at(101.0, -49.0), Some((0, 0)));
@@ -576,8 +678,15 @@ fn invalid_input_is_rejected() {
     assert!(water.step(f64::NAN).is_err());
     assert!(water.step(-1.0).is_err());
     assert_eq!(water.step(0.0).unwrap(), 0);
-    assert!(water.set_boundary(Edge::MinX, 0..4, Boundary::Open).is_err(), "MinX has 3 cells");
-    assert!(water.set_boundary(Edge::MinZ, 2..2, Boundary::Open).is_err());
+    assert!(
+        water
+            .set_boundary(Edge::MinX, 0..4, Boundary::Open)
+            .is_err(),
+        "MinX has 3 cells"
+    );
+    assert!(water
+        .set_boundary(Edge::MinZ, 2..2, Boundary::Open)
+        .is_err());
     assert!(water
         .set_boundary(Edge::MinZ, 0..4, Boundary::Inflow { discharge: -1.0 })
         .is_err());
@@ -611,10 +720,6 @@ impl StepByF64 for std::ops::Range<f64> {
     }
 }
 
-
-
-
-
 /// A state pushed past what f64 can hold is reported as an error, not carried on as
 /// NaN: the dry-bed reconstruction's `max(0)` would otherwise hide a NaN depth from the
 /// wave speeds for good.
@@ -637,4 +742,3 @@ fn lowering_the_level_is_metered_as_outflow() {
     assert_eq!(water.volume_out(), 60.0);
     assert_eq!(water.total_volume(), 20.0);
 }
-

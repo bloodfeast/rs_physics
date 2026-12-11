@@ -181,7 +181,11 @@ impl<'a, T: Copy> Cells<'a, T> {
     /// `i` must be in range, and no other thread may be writing element `i`.
     #[inline]
     pub(super) unsafe fn get(&self, i: usize) -> T {
-        debug_assert!(i < self.len, "body {i} is outside the {} there are", self.len);
+        debug_assert!(
+            i < self.len,
+            "body {i} is outside the {} there are",
+            self.len
+        );
         *self.at.add(i)
     }
 
@@ -189,7 +193,11 @@ impl<'a, T: Copy> Cells<'a, T> {
     /// `i` must be in range, and this thread must be the only one touching element `i`.
     #[inline]
     pub(super) unsafe fn set(&self, i: usize, value: T) {
-        debug_assert!(i < self.len, "body {i} is outside the {} there are", self.len);
+        debug_assert!(
+            i < self.len,
+            "body {i} is outside the {} there are",
+            self.len
+        );
         *self.at.add(i) = value;
     }
 }
@@ -296,7 +304,6 @@ impl<'a> Bodies<'a> {
                     .multiply(&self.prev_orientation.get(i));
                 self.prev_orientation.set(i, renormalized(spun));
             }
-
         }
     }
 

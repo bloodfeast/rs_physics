@@ -457,7 +457,10 @@ mod tests {
                     .is_only()
                 })
                 .count();
-            assert_eq!(only, 1, "with {lanes} lanes, {only} of them think they are the one");
+            assert_eq!(
+                only, 1,
+                "with {lanes} lanes, {only} of them think they are the one"
+            );
         }
     }
 

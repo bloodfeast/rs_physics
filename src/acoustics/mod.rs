@@ -247,7 +247,10 @@ mod tests {
         let mid = air.absorption_db_per_m(2_000.0);
         let high = air.absorption_db_per_m(8_000.0);
 
-        assert!(low < mid && mid < high, "absorption is not rising with frequency");
+        assert!(
+            low < mid && mid < high,
+            "absorption is not rising with frequency"
+        );
         assert!(
             high > low * 20.0,
             "8 kHz is absorbed at {high:.4} dB/m against 250 Hz at {low:.4} - not nearly \
@@ -318,8 +321,14 @@ mod tests {
     #[test]
     fn doppler_runs_the_right_way() {
         let air = Air::standard();
-        assert!(doppler_ratio(30.0, 0.0, &air) > 1.0, "approaching did not raise pitch");
-        assert!(doppler_ratio(-30.0, 0.0, &air) < 1.0, "receding did not lower pitch");
+        assert!(
+            doppler_ratio(30.0, 0.0, &air) > 1.0,
+            "approaching did not raise pitch"
+        );
+        assert!(
+            doppler_ratio(-30.0, 0.0, &air) < 1.0,
+            "receding did not lower pitch"
+        );
         assert!((doppler_ratio(0.0, 0.0, &air) - 1.0).abs() < 1e-12);
     }
 

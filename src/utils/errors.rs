@@ -1,5 +1,5 @@
-use std::fmt;
 use std::error::Error;
+use std::fmt;
 
 /// Represents errors that can occur during physics calculations.
 /// Comparable, so a test — or a caller routing on the failure — can name the variant it
@@ -81,6 +81,5 @@ impl fmt::Display for PhysicsError {
         }
     }
 }
-
 
 impl Error for PhysicsError {}

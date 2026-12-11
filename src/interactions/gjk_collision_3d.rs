@@ -7,7 +7,7 @@ use crate::models::{Quaternion, Shape3D, Simplex, SupportPoint};
 pub struct ContactInfo {
     pub point1: (f64, f64, f64),
     pub point2: (f64, f64, f64),
-    pub normal: (f64, f64, f64),  // FROM shape1 TO shape2
+    pub normal: (f64, f64, f64), // FROM shape1 TO shape2
     pub penetration: f64,
 }
 
@@ -50,7 +50,7 @@ pub fn gjk_collision_detection_ex(
     orientation1: Quaternion,
     shape2: &Shape3D,
     position2: (f64, f64, f64),
-    orientation2: Quaternion
+    orientation2: Quaternion,
 ) -> GjkResult {
     // Fast path for sphere-sphere (30% of collisions in typical games)
     // Returns SphereSphere variant to avoid degenerate simplex
@@ -58,7 +58,7 @@ pub fn gjk_collision_detection_ex(
         let dx = position2.0 - position1.0;
         let dy = position2.1 - position1.1;
         let dz = position2.2 - position1.2;
-        let dist_sq = dx*dx + dy*dy + dz*dz;
+        let dist_sq = dx * dx + dy * dy + dz * dz;
         let sum_radii = *r1 + *r2;
 
         if dist_sq <= sum_radii * sum_radii {
@@ -78,7 +78,14 @@ pub fn gjk_collision_detection_ex(
         return GjkResult::NoCollision;
     }
 
-    match run_gjk_core(shape1, position1, orientation1, shape2, position2, orientation2) {
+    match run_gjk_core(
+        shape1,
+        position1,
+        orientation1,
+        shape2,
+        position2,
+        orientation2,
+    ) {
         Some(simplex) => GjkResult::Collision(simplex),
         None => GjkResult::NoCollision,
     }
@@ -93,9 +100,16 @@ pub fn gjk_collision_detection(
     orientation1: Quaternion,
     shape2: &Shape3D,
     position2: (f64, f64, f64),
-    orientation2: Quaternion
+    orientation2: Quaternion,
 ) -> Option<Simplex> {
-    match gjk_collision_detection_ex(shape1, position1, orientation1, shape2, position2, orientation2) {
+    match gjk_collision_detection_ex(
+        shape1,
+        position1,
+        orientation1,
+        shape2,
+        position2,
+        orientation2,
+    ) {
         GjkResult::NoCollision => None,
         GjkResult::SphereSphere { .. } => Some(create_collision_simplex()),
         GjkResult::Collision(simplex) => Some(simplex),
@@ -107,14 +121,13 @@ fn broad_phase_check(
     shape1: &Shape3D,
     pos1: (f64, f64, f64),
     shape2: &Shape3D,
-    pos2: (f64, f64, f64)
+    pos2: (f64, f64, f64),
 ) -> bool {
     let bounds1 = get_shape_bounds(shape1);
     let bounds2 = get_shape_bounds(shape2);
 
-    let center_dist_sq = (pos2.0 - pos1.0).powi(2) +
-        (pos2.1 - pos1.1).powi(2) +
-        (pos2.2 - pos1.2).powi(2);
+    let center_dist_sq =
+        (pos2.0 - pos1.0).powi(2) + (pos2.1 - pos1.1).powi(2) + (pos2.2 - pos1.2).powi(2);
 
     // More generous margin for edge cases like rotated dice
     let max_possible_dist = bounds1 + bounds2 + 0.5; // Increased margin
@@ -125,13 +138,12 @@ fn broad_phase_check(
 fn get_shape_bounds(shape: &Shape3D) -> f64 {
     match shape {
         Shape3D::Sphere(r) => *r,
-        Shape3D::Cuboid(w, h, d) => (w*w + h*h + d*d).sqrt() * 0.5,
-        Shape3D::BeveledCuboid(w, h, d, bevel) => (w*w + h*h + d*d).sqrt() * 0.5 + bevel,
-        Shape3D::Polyhedron(vertices, _) => {
-            vertices.iter()
-                .map(|v| (v.0*v.0 + v.1*v.1 + v.2*v.2).sqrt())
-                .fold(0.0, f64::max)
-        },
+        Shape3D::Cuboid(w, h, d) => (w * w + h * h + d * d).sqrt() * 0.5,
+        Shape3D::BeveledCuboid(w, h, d, bevel) => (w * w + h * h + d * d).sqrt() * 0.5 + bevel,
+        Shape3D::Polyhedron(vertices, _) => vertices
+            .iter()
+            .map(|v| (v.0 * v.0 + v.1 * v.1 + v.2 * v.2).sqrt())
+            .fold(0.0, f64::max),
         // Cylinder and anything added later. A hardcoded constant here silently
         // rejected any cylinder wider than 2 or taller than 4 before GJK ever
         // ran - a wrong proxy bound overriding real geometry, which is exactly
@@ -147,7 +159,7 @@ fn run_gjk_core(
     orientation1: Quaternion,
     shape2: &Shape3D,
     position2: (f64, f64, f64),
-    orientation2: Quaternion
+    orientation2: Quaternion,
 ) -> Option<Simplex> {
     let mut simplex = Simplex::new();
 
@@ -155,7 +167,7 @@ fn run_gjk_core(
     let mut search_dir = (
         position2.0 - position1.0,
         position2.1 - position1.1,
-        position2.2 - position1.2
+        position2.2 - position1.2,
     );
 
     // Handle coincident centers
@@ -165,8 +177,15 @@ fn run_gjk_core(
     search_dir = safe_normalize(search_dir);
 
     // Phase 1: Get initial support point
-    let support = get_support_point(shape1, position1, orientation1,
-                                    shape2, position2, orientation2, search_dir);
+    let support = get_support_point(
+        shape1,
+        position1,
+        orientation1,
+        shape2,
+        position2,
+        orientation2,
+        search_dir,
+    );
     let supp_point = support.point;
 
     // Early termination check
@@ -180,14 +199,22 @@ fn run_gjk_core(
 
     // Phase 2: Main GJK iteration with enhanced edge case handling
     for iteration in 0..GJK_MAX_ITERATIONS {
-        let support = get_support_point(shape1, position1, orientation1,
-                                        shape2, position2, orientation2, search_dir);
+        let support = get_support_point(
+            shape1,
+            position1,
+            orientation1,
+            shape2,
+            position2,
+            orientation2,
+            search_dir,
+        );
 
         // Check for progress toward origin
         let progress = dot_product(support.point, search_dir);
 
         // More lenient termination for edge cases
-        if progress <= EPSILON * 100.0 { // Relaxed for edge detection
+        if progress <= EPSILON * 100.0 {
+            // Relaxed for edge detection
             return None;
         }
 
@@ -195,7 +222,8 @@ fn run_gjk_core(
         let mut is_duplicate = false;
         for existing in &simplex.points {
             let diff = sub_vec(support.point, existing.point);
-            if vector_magnitude(diff) < EPSILON * 1000.0 { // More generous duplicate check
+            if vector_magnitude(diff) < EPSILON * 1000.0 {
+                // More generous duplicate check
                 is_duplicate = true;
                 break;
             }
@@ -210,7 +238,7 @@ fn run_gjk_core(
                     2 => (0.0, 0.0, 0.01),
                     3 => (-0.01, 0.0, 0.0),
                     4 => (0.0, -0.01, 0.0),
-                    _ => (0.0, 0.0, -0.01)
+                    _ => (0.0, 0.0, -0.01),
                 };
                 search_dir = add_vec(search_dir, perturbation);
                 search_dir = safe_normalize(search_dir);
@@ -236,7 +264,7 @@ fn evolve_simplex(simplex: &mut Simplex, search_dir: &mut (f64, f64, f64)) -> bo
         2 => evolve_line(simplex, search_dir),
         3 => evolve_triangle(simplex, search_dir),
         4 => evolve_tetrahedron(simplex, search_dir),
-        _ => false
+        _ => false,
     }
 }
 
@@ -287,7 +315,7 @@ fn evolve_triangle(simplex: &mut Simplex, search_dir: &mut (f64, f64, f64)) -> b
         }
     } else if dot_product(cross_product(ab, abc), ao) > 0.0 {
         if dot_product(ab, ao) > 0.0 {
-            // AB region  
+            // AB region
             simplex.points = vec![simplex.points[1].clone(), simplex.points[2].clone()];
             *search_dir = triple_product(ab, ao, ab);
         } else {
@@ -328,8 +356,8 @@ fn evolve_tetrahedron(simplex: &mut Simplex, search_dir: &mut (f64, f64, f64)) -
         // Outside face ABC
         simplex.points = vec![
             simplex.points[1].clone(), // c
-            simplex.points[2].clone(), // b  
-            simplex.points[3].clone()  // a
+            simplex.points[2].clone(), // b
+            simplex.points[3].clone(), // a
         ];
         return evolve_triangle(simplex, search_dir);
     }
@@ -340,7 +368,7 @@ fn evolve_tetrahedron(simplex: &mut Simplex, search_dir: &mut (f64, f64, f64)) -
         simplex.points = vec![
             simplex.points[0].clone(), // d
             simplex.points[1].clone(), // c
-            simplex.points[3].clone()  // a
+            simplex.points[3].clone(), // a
         ];
         return evolve_triangle(simplex, search_dir);
     }
@@ -351,7 +379,7 @@ fn evolve_tetrahedron(simplex: &mut Simplex, search_dir: &mut (f64, f64, f64)) -
         simplex.points = vec![
             simplex.points[2].clone(), // b
             simplex.points[0].clone(), // d
-            simplex.points[3].clone()  // a
+            simplex.points[3].clone(), // a
         ];
         return evolve_triangle(simplex, search_dir);
     }
@@ -365,7 +393,7 @@ pub fn get_support_point_for_shape(
     shape: &Shape3D,
     position: (f64, f64, f64),
     orientation: Quaternion,
-    direction: (f64, f64, f64)
+    direction: (f64, f64, f64),
 ) -> (f64, f64, f64) {
     // Transform to local space
     let local_dir = orientation.inverse().rotate_point(direction);
@@ -375,22 +403,30 @@ pub fn get_support_point_for_shape(
         Shape3D::Sphere(radius) => scale_vec(local_dir, *radius),
 
         Shape3D::Cuboid(w, h, d) => (
-            if local_dir.0 >= 0.0 { w * 0.5 } else { -w * 0.5 },
-            if local_dir.1 >= 0.0 { h * 0.5 } else { -h * 0.5 },
-            if local_dir.2 >= 0.0 { d * 0.5 } else { -d * 0.5 }
+            if local_dir.0 >= 0.0 {
+                w * 0.5
+            } else {
+                -w * 0.5
+            },
+            if local_dir.1 >= 0.0 {
+                h * 0.5
+            } else {
+                -h * 0.5
+            },
+            if local_dir.2 >= 0.0 {
+                d * 0.5
+            } else {
+                -d * 0.5
+            },
         ),
 
         Shape3D::BeveledCuboid(w, h, d, bevel_radius) => {
             beveled_cuboid_support(*w, *h, *d, *bevel_radius, local_dir)
-        },
+        }
 
-        Shape3D::Polyhedron(vertices, _) => {
-            polyhedron_support(vertices, local_dir)
-        },
+        Shape3D::Polyhedron(vertices, _) => polyhedron_support(vertices, local_dir),
 
-        Shape3D::Cylinder(radius, height) => {
-            cylinder_support(*radius, *height, local_dir)
-        },
+        Shape3D::Cylinder(radius, height) => cylinder_support(*radius, *height, local_dir),
     };
 
     // Transform back to world space
@@ -404,11 +440,15 @@ fn beveled_cuboid_support(
     height: f64,
     depth: f64,
     bevel: f64,
-    dir: (f64, f64, f64)
+    dir: (f64, f64, f64),
 ) -> (f64, f64, f64) {
     // Rounded box = inner box (half extents minus the bevel) swept by a sphere of
     // radius `bevel`. `dir` is already unit length (normalised by the caller).
-    let inner = (width * 0.5 - bevel, height * 0.5 - bevel, depth * 0.5 - bevel);
+    let inner = (
+        width * 0.5 - bevel,
+        height * 0.5 - bevel,
+        depth * 0.5 - bevel,
+    );
     (
         if dir.0 >= 0.0 { inner.0 } else { -inner.0 } + bevel * dir.0,
         if dir.1 >= 0.0 { inner.1 } else { -inner.1 } + bevel * dir.1,
@@ -447,14 +487,21 @@ fn cylinder_support(radius: f64, height: f64, direction: (f64, f64, f64)) -> (f6
 
     let (x, z) = if xz_length > EPSILON {
         // Normalize and scale by radius
-        (direction.0 / xz_length * radius, direction.2 / xz_length * radius)
+        (
+            direction.0 / xz_length * radius,
+            direction.2 / xz_length * radius,
+        )
     } else {
         // Direction is along Y axis - pick arbitrary point on circle
         (radius, 0.0)
     };
 
     // Y component: top or bottom cap
-    let y = if direction.1 >= 0.0 { half_height } else { -half_height };
+    let y = if direction.1 >= 0.0 {
+        half_height
+    } else {
+        -half_height
+    };
 
     (x, y, z)
 }
@@ -467,7 +514,7 @@ pub fn get_support_point(
     shape2: &Shape3D,
     position2: (f64, f64, f64),
     orientation2: Quaternion,
-    direction: (f64, f64, f64)
+    direction: (f64, f64, f64),
 ) -> SupportPoint {
     let p1 = get_support_point_for_shape(shape1, position1, orientation1, direction);
     let p2 = get_support_point_for_shape(shape2, position2, orientation2, negate_vector(direction));
@@ -488,16 +535,22 @@ pub fn epa_contact_points_ex(
     shape2: &Shape3D,
     position2: (f64, f64, f64),
     orientation2: Quaternion,
-    gjk_result: &GjkResult
+    gjk_result: &GjkResult,
 ) -> Option<ContactInfo> {
     match gjk_result {
         GjkResult::NoCollision => None,
         GjkResult::SphereSphere { pos1, pos2, r1, r2 } => {
             sphere_sphere_contact(*pos1, *pos2, *r1, *r2)
         }
-        GjkResult::Collision(simplex) => {
-            run_epa(shape1, position1, orientation1, shape2, position2, orientation2, simplex)
-        }
+        GjkResult::Collision(simplex) => run_epa(
+            shape1,
+            position1,
+            orientation1,
+            shape2,
+            position2,
+            orientation2,
+            simplex,
+        ),
     }
 }
 
@@ -511,7 +564,7 @@ pub fn epa_contact_points(
     shape2: &Shape3D,
     position2: (f64, f64, f64),
     orientation2: Quaternion,
-    simplex: &Simplex
+    simplex: &Simplex,
 ) -> Option<ContactInfo> {
     // Fast path for spheres - detect and handle directly
     if let (Shape3D::Sphere(r1), Shape3D::Sphere(r2)) = (shape1, shape2) {
@@ -519,7 +572,15 @@ pub fn epa_contact_points(
     }
 
     // Full EPA for complex shapes
-    run_epa(shape1, position1, orientation1, shape2, position2, orientation2, simplex)
+    run_epa(
+        shape1,
+        position1,
+        orientation1,
+        shape2,
+        position2,
+        orientation2,
+        simplex,
+    )
 }
 
 /// Direct sphere-sphere contact generation (no simplex needed)
@@ -528,9 +589,9 @@ pub fn sphere_sphere_contact(
     pos1: (f64, f64, f64),
     pos2: (f64, f64, f64),
     r1: f64,
-    r2: f64
+    r2: f64,
 ) -> Option<ContactInfo> {
-    let delta = sub_vec(pos2, pos1);  // Vector from sphere1 to sphere2
+    let delta = sub_vec(pos2, pos1); // Vector from sphere1 to sphere2
     let distance = vector_magnitude(delta);
 
     if distance >= r1 + r2 {
@@ -541,7 +602,7 @@ pub fn sphere_sphere_contact(
 
     // Normal points FROM sphere1 TO sphere2 (standardized convention)
     let normal = if distance > EPSILON {
-        scale_vec(delta, 1.0 / distance)  // Normalized direction from 1 to 2
+        scale_vec(delta, 1.0 / distance) // Normalized direction from 1 to 2
     } else {
         (1.0, 0.0, 0.0) // Default when centers coincide
     };
@@ -567,7 +628,7 @@ fn run_epa(
     shape2: &Shape3D,
     position2: (f64, f64, f64),
     orientation2: Quaternion,
-    simplex: &Simplex
+    simplex: &Simplex,
 ) -> Option<ContactInfo> {
     if simplex.size() < 4 {
         return None;
@@ -575,7 +636,9 @@ fn run_epa(
 
     let mut polytope = simplex.points.clone();
     let interior = scale_vec(
-        polytope.iter().fold((0.0, 0.0, 0.0), |acc, p| add_vec(acc, p.point)),
+        polytope
+            .iter()
+            .fold((0.0, 0.0, 0.0), |acc, p| add_vec(acc, p.point)),
         0.25,
     );
     let mut faces = initialize_epa_faces(&polytope, interior)?;
@@ -590,9 +653,13 @@ fn run_epa(
 
         // Get support point
         let support = get_support_point(
-            shape1, position1, orientation1,
-            shape2, position2, orientation2,
-            closest_face.normal
+            shape1,
+            position1,
+            orientation1,
+            shape2,
+            position2,
+            orientation2,
+            closest_face.normal,
         );
 
         let support_distance = dot_product(support.point, closest_face.normal);
@@ -617,9 +684,7 @@ fn run_epa(
 
 /// Initialize EPA with tetrahedron faces
 fn initialize_epa_faces(polytope: &[SupportPoint], interior: (f64, f64, f64)) -> Option<Vec<Face>> {
-    let faces_data = [
-        [0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]
-    ];
+    let faces_data = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]];
 
     let mut faces = Vec::with_capacity(4);
 
@@ -634,7 +699,11 @@ fn initialize_epa_faces(polytope: &[SupportPoint], interior: (f64, f64, f64)) ->
         }
     }
 
-    if faces.len() == 4 { Some(faces) } else { None }
+    if faces.len() == 4 {
+        Some(faces)
+    } else {
+        None
+    }
 }
 
 /// Find the face closest to origin
@@ -658,7 +727,7 @@ fn expand_polytope(
     polytope: &mut Vec<SupportPoint>,
     faces: &mut Vec<Face>,
     support: SupportPoint,
-    _remove_face_idx: usize,  // Ignored - we find all visible faces
+    _remove_face_idx: usize, // Ignored - we find all visible faces
     interior: (f64, f64, f64),
 ) {
     polytope.push(support.clone());
@@ -725,7 +794,11 @@ fn expand_polytope(
 }
 
 /// Create EPA face ensuring normal points away from origin
-fn create_epa_face_with_orientation(polytope: &[SupportPoint], indices: [usize; 3], interior: (f64, f64, f64)) -> Option<Face> {
+fn create_epa_face_with_orientation(
+    polytope: &[SupportPoint],
+    indices: [usize; 3],
+    interior: (f64, f64, f64),
+) -> Option<Face> {
     let a = polytope[indices[0]].point;
     let b = polytope[indices[1]].point;
     let c = polytope[indices[2]].point;
@@ -767,7 +840,7 @@ fn create_epa_face_with_orientation(polytope: &[SupportPoint], indices: [usize; 
 fn build_contact_info(
     polytope: &[SupportPoint],
     face: &Face,
-    penetration: f64
+    penetration: f64,
 ) -> Option<ContactInfo> {
     let a = polytope[face.indices[0]].point;
     let b = polytope[face.indices[1]].point;
@@ -780,14 +853,14 @@ fn build_contact_info(
         polytope[face.indices[0]].point_a,
         polytope[face.indices[1]].point_a,
         polytope[face.indices[2]].point_a,
-        weights
+        weights,
     );
 
     let point2 = interpolate_points(
         polytope[face.indices[0]].point_b,
         polytope[face.indices[1]].point_b,
         polytope[face.indices[2]].point_b,
-        weights
+        weights,
     );
 
     // Normal convention: FROM shape1 TO shape2
@@ -811,7 +884,7 @@ fn compute_barycentric_coords(
     p: (f64, f64, f64),
     a: (f64, f64, f64),
     b: (f64, f64, f64),
-    c: (f64, f64, f64)
+    c: (f64, f64, f64),
 ) -> (f64, f64, f64) {
     let v0 = sub_vec(b, a);
     let v1 = sub_vec(c, a);
@@ -827,7 +900,7 @@ fn compute_barycentric_coords(
 
     if denom.abs() < EPSILON {
         // Degenerate triangle - fall back to centroid
-        return (1.0/3.0, 1.0/3.0, 1.0/3.0);
+        return (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0);
     }
 
     let v = (d11 * d20 - d01 * d21) / denom;
@@ -853,7 +926,7 @@ fn clamp_barycentric(u: f64, v: f64, w: f64) -> (f64, f64, f64) {
     let sum = u_clamped + v_clamped + w_clamped;
     if sum < EPSILON {
         // All negative - return centroid
-        return (1.0/3.0, 1.0/3.0, 1.0/3.0);
+        return (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0);
     }
 
     (u_clamped / sum, v_clamped / sum, w_clamped / sum)
@@ -864,12 +937,12 @@ fn interpolate_points(
     p1: (f64, f64, f64),
     p2: (f64, f64, f64),
     p3: (f64, f64, f64),
-    weights: (f64, f64, f64)
+    weights: (f64, f64, f64),
 ) -> (f64, f64, f64) {
     (
         weights.0 * p1.0 + weights.1 * p2.0 + weights.2 * p3.0,
         weights.0 * p1.1 + weights.1 * p2.1 + weights.2 * p3.1,
-        weights.0 * p1.2 + weights.1 * p2.2 + weights.2 * p3.2
+        weights.0 * p1.2 + weights.1 * p2.2 + weights.2 * p3.2,
     )
 }
 
@@ -908,14 +981,18 @@ pub fn safe_normalize(v: (f64, f64, f64)) -> (f64, f64, f64) {
 }
 
 #[inline(always)]
-pub fn triple_product(a: (f64, f64, f64), b: (f64, f64, f64), c: (f64, f64, f64)) -> (f64, f64, f64) {
+pub fn triple_product(
+    a: (f64, f64, f64),
+    b: (f64, f64, f64),
+    c: (f64, f64, f64),
+) -> (f64, f64, f64) {
     // (a × b) × c = b(c·a) - a(c·b)
     let ca = dot_product(c, a);
     let cb = dot_product(c, b);
     (
         b.0 * ca - a.0 * cb,
         b.1 * ca - a.1 * cb,
-        b.2 * ca - a.2 * cb
+        b.2 * ca - a.2 * cb,
     )
 }
 
@@ -952,7 +1029,7 @@ pub fn handle_tetrahedron_case(simplex: &mut Simplex, direction: &mut (f64, f64,
 pub fn barycentric_coordinates_of_closest_point(
     a: (f64, f64, f64),
     b: (f64, f64, f64),
-    c: (f64, f64, f64)
+    c: (f64, f64, f64),
 ) -> (f64, f64, f64) {
     // Project origin onto triangle and get barycentric coords
     compute_barycentric_coords((0.0, 0.0, 0.0), a, b, c)

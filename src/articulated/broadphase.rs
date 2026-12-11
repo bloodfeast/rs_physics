@@ -426,7 +426,10 @@ impl Grid {
     /// it replaced, which is what
     /// `the_grid_finds_every_pair_the_quadratic_search_would` checks by passing an
     /// all-set frontier.
-    #[allow(clippy::too_many_arguments, reason = "the grid's inputs and outputs for one sweep; a struct would only be built to be taken apart")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the grid's inputs and outputs for one sweep; a struct would only be built to be taken apart"
+    )]
     pub(super) fn pairs(
         &mut self,
         position: &[(f64, f64, f64)],
@@ -461,8 +464,8 @@ impl Grid {
                     let from = chunk * CHUNK;
                     let upto = (from + CHUNK).min(shaped);
                     self.scan(
-                        from, upto, position, inv_mass, jointed, frontier, swept, moving,
-                        into, wake,
+                        from, upto, position, inv_mass, jointed, frontier, swept, moving, into,
+                        wake,
                     );
                 });
             for filled in scratch[..chunks].iter() {
@@ -475,8 +478,7 @@ impl Grid {
             self.woken = woken;
         } else if shaped > 0 {
             self.scan(
-                0, shaped, position, inv_mass, jointed, frontier, swept, moving, out,
-                reached,
+                0, shaped, position, inv_mass, jointed, frontier, swept, moving, out, reached,
             );
         }
         if !self.oversized.is_empty() {
@@ -503,7 +505,10 @@ impl Grid {
     /// Outlier against outlier is quadratic and may be: [`oversize_cap`] bounds the count
     /// at the point where the quadratic is smaller than a pass over the population, and in
     /// a set that has an outlier at all the count is one or two.
-    #[allow(clippy::too_many_arguments, reason = "the same arguments as pairs, passed through; a struct would only be built to be taken apart")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the same arguments as pairs, passed through; a struct would only be built to be taken apart"
+    )]
     fn sweep_oversized(
         &self,
         position: &[(f64, f64, f64)],
@@ -638,9 +643,8 @@ impl Grid {
         let hi = (edge(p.0 + span), edge(p.1 + span), edge(p.2 + span));
         // In `i128` because each side of the box can be the whole two million cells of a
         // lane and the product of three of those is not a `u64`.
-        let cells = (hi.0 - lo.0 + 1) as i128
-            * (hi.1 - lo.1 + 1) as i128
-            * (hi.2 - lo.2 + 1) as i128;
+        let cells =
+            (hi.0 - lo.0 + 1) as i128 * (hi.1 - lo.1 + 1) as i128 * (hi.2 - lo.2 + 1) as i128;
         if cells > self.members.len() as i128 {
             for member in self.members.iter() {
                 visit(member.body as usize);
@@ -667,7 +671,10 @@ impl Grid {
     }
 
     /// The neighbourhood scan for one run of the shaped list.
-    #[allow(clippy::too_many_arguments, reason = "the same arguments as pairs plus the run's bounds; a struct would only be built to be taken apart")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the same arguments as pairs plus the run's bounds; a struct would only be built to be taken apart"
+    )]
     fn scan(
         &self,
         from: usize,
@@ -826,11 +833,7 @@ fn pack(x: i64, y: i64, z: i64) -> u64 {
 #[inline]
 fn unpack(key: u64) -> (i64, i64, i64) {
     let lane = |v: u64| (v & LANE_MASK) as i64 - BIAS;
-    (
-        lane(key >> (2 * LANE)),
-        lane(key >> LANE),
-        lane(key),
-    )
+    (lane(key >> (2 * LANE)), lane(key >> LANE), lane(key))
 }
 
 /// Fibonacci hashing, folded into the table. One multiply and one shift, where the

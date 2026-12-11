@@ -531,7 +531,10 @@ fn l2_l3_the_march_finds_the_edge_and_the_blocked_flag_agrees() {
 /// cells hold more than the 512-entry queue and the overflow is tested inline. Every band
 /// still matches the CPU, and field rays through the crowd still hit the nearest face.
 #[test]
-#[allow(clippy::approx_constant, reason = "3.14 is the draw range, not PI; changing it changes the draws")]
+#[allow(
+    clippy::approx_constant,
+    reason = "3.14 is the draw range, not PI; changing it changes the draws"
+)]
 fn l3_a_crowded_cell_overflows_the_queue_and_loses_nothing() {
     let Some(gpu) = gpu() else { return };
     let air = Air::standard();

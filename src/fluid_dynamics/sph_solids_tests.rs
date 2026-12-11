@@ -1619,4 +1619,3 @@ fn a_blade_faster_than_the_speed_ceiling_sweeps_the_pool_ahead_of_it() {
     }
     assert!(swept > 100, "the blade swept only {swept} particles");
 }
-

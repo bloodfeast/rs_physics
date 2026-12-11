@@ -3,9 +3,9 @@
 //! This module provides functions for calculating heat requirements for phase changes,
 //! determining phase states, and working with vapor pressure and phase diagrams.
 
-use crate::utils::PhysicsError;
 use super::constants::R;
-use super::validation::{validate_temperature_kelvin, validate_pressure, validate_mass};
+use super::validation::{validate_mass, validate_pressure, validate_temperature_kelvin};
+use crate::utils::PhysicsError;
 
 // ============================================================================
 // Phase Transition Data
@@ -38,13 +38,13 @@ impl PhaseTransitionData {
     /// Phase transition data for water (H2O)
     pub fn water() -> Self {
         Self {
-            melting_point: 273.15,        // 0°C
-            boiling_point: 373.15,        // 100°C
-            latent_heat_fusion: 334000.0, // 334 kJ/kg
+            melting_point: 273.15,               // 0°C
+            boiling_point: 373.15,               // 100°C
+            latent_heat_fusion: 334000.0,        // 334 kJ/kg
             latent_heat_vaporization: 2260000.0, // 2260 kJ/kg
-            specific_heat_solid: 2090.0,  // ice
-            specific_heat_liquid: 4186.0, // water
-            specific_heat_gas: 2010.0,    // steam
+            specific_heat_solid: 2090.0,         // ice
+            specific_heat_liquid: 4186.0,        // water
+            specific_heat_gas: 2010.0,           // steam
             triple_point: (273.16, 611.73),
             critical_point: (647.096, 22064000.0), // 22.064 MPa
         }
@@ -53,9 +53,9 @@ impl PhaseTransitionData {
     /// Phase transition data for ethanol (C2H5OH)
     pub fn ethanol() -> Self {
         Self {
-            melting_point: 159.0,         // -114°C
-            boiling_point: 351.5,         // 78.5°C
-            latent_heat_fusion: 108000.0, // 108 kJ/kg
+            melting_point: 159.0,               // -114°C
+            boiling_point: 351.5,               // 78.5°C
+            latent_heat_fusion: 108000.0,       // 108 kJ/kg
             latent_heat_vaporization: 841000.0, // 841 kJ/kg
             specific_heat_solid: 1000.0,
             specific_heat_liquid: 2440.0,
@@ -70,7 +70,7 @@ impl PhaseTransitionData {
         Self {
             melting_point: 63.15,
             boiling_point: 77.36,
-            latent_heat_fusion: 25700.0,  // 25.7 kJ/kg
+            latent_heat_fusion: 25700.0,        // 25.7 kJ/kg
             latent_heat_vaporization: 199000.0, // 199 kJ/kg
             specific_heat_solid: 1040.0,
             specific_heat_liquid: 1040.0,
@@ -83,14 +83,14 @@ impl PhaseTransitionData {
     /// Phase transition data for iron (Fe)
     pub fn iron() -> Self {
         Self {
-            melting_point: 1811.0,        // 1538°C
-            boiling_point: 3134.0,        // 2861°C
-            latent_heat_fusion: 247000.0, // 247 kJ/kg
+            melting_point: 1811.0,               // 1538°C
+            boiling_point: 3134.0,               // 2861°C
+            latent_heat_fusion: 247000.0,        // 247 kJ/kg
             latent_heat_vaporization: 6090000.0, // 6090 kJ/kg
             specific_heat_solid: 449.0,
             specific_heat_liquid: 824.0,
             specific_heat_gas: 450.0,
-            triple_point: (1811.0, 0.0),  // Approximate
+            triple_point: (1811.0, 0.0),          // Approximate
             critical_point: (9340.0, 10000000.0), // Approximate
         }
     }
@@ -98,9 +98,9 @@ impl PhaseTransitionData {
     /// Phase transition data for copper (Cu)
     pub fn copper() -> Self {
         Self {
-            melting_point: 1357.77,       // 1084.62°C
-            boiling_point: 2835.0,        // 2562°C
-            latent_heat_fusion: 206000.0, // 206 kJ/kg
+            melting_point: 1357.77,              // 1084.62°C
+            boiling_point: 2835.0,               // 2562°C
+            latent_heat_fusion: 206000.0,        // 206 kJ/kg
             latent_heat_vaporization: 4730000.0, // 4730 kJ/kg
             specific_heat_solid: 385.0,
             specific_heat_liquid: 495.0,
@@ -137,22 +137,22 @@ impl PhaseTransitionData {
     ) -> Result<Self, PhysicsError> {
         if melting_point <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Melting point must be positive".to_string()
+                "Melting point must be positive".to_string(),
             ));
         }
         if boiling_point <= melting_point {
             return Err(PhysicsError::CalculationError(
-                "Boiling point must be greater than melting point".to_string()
+                "Boiling point must be greater than melting point".to_string(),
             ));
         }
         if latent_heat_fusion <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Latent heat of fusion must be positive".to_string()
+                "Latent heat of fusion must be positive".to_string(),
             ));
         }
         if latent_heat_vaporization <= 0.0 {
             return Err(PhysicsError::CalculationError(
-                "Latent heat of vaporization must be positive".to_string()
+                "Latent heat of vaporization must be positive".to_string(),
             ));
         }
 
@@ -252,7 +252,8 @@ pub fn determine_phase_with_pressure(
     }
 
     // Estimate boiling point at given pressure using Clausius-Clapeyron
-    let t_boil = boiling_point_at_pressure(pressure, data, molar_mass).unwrap_or(data.boiling_point);
+    let t_boil =
+        boiling_point_at_pressure(pressure, data, molar_mass).unwrap_or(data.boiling_point);
 
     if temperature < data.melting_point {
         Ok(PhaseState::Solid)
@@ -281,7 +282,7 @@ pub fn heat_for_phase_change(mass: f64, latent_heat: f64) -> Result<f64, Physics
     validate_mass(mass)?;
     if latent_heat <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Latent heat must be positive".to_string()
+            "Latent heat must be positive".to_string(),
         ));
     }
     Ok(mass * latent_heat)
@@ -324,7 +325,7 @@ pub fn heat_for_temperature_change(
     validate_mass(mass)?;
     if specific_heat <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Specific heat must be positive".to_string()
+            "Specific heat must be positive".to_string(),
         ));
     }
     Ok(mass * specific_heat * delta_t)
@@ -392,7 +393,8 @@ pub fn total_heat_for_temperature_range(
         // Heat gas phase
         if t_final > data.boiling_point {
             let t_start = data.boiling_point.max(t_initial);
-            total_heat += mass * data.specific_heat_gas * (t_final - t_start.max(data.boiling_point));
+            total_heat +=
+                mass * data.specific_heat_gas * (t_final - t_start.max(data.boiling_point));
         }
     } else {
         // Cooling (reverse process, heat is negative)
@@ -430,7 +432,8 @@ pub fn total_heat_for_temperature_range(
         // Cool solid phase
         if t_final < data.melting_point {
             let t_start = data.melting_point.min(t_initial);
-            total_heat += mass * data.specific_heat_solid * (t_final - t_start.min(data.melting_point));
+            total_heat +=
+                mass * data.specific_heat_solid * (t_final - t_start.min(data.melting_point));
         }
     }
 
@@ -465,12 +468,12 @@ pub fn vapor_pressure(
 
     if latent_heat_vaporization <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Latent heat must be positive".to_string()
+            "Latent heat must be positive".to_string(),
         ));
     }
     if molar_mass <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Molar mass must be positive".to_string()
+            "Molar mass must be positive".to_string(),
         ));
     }
 
@@ -501,7 +504,7 @@ pub fn boiling_point_at_pressure(
 
     if molar_mass <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Molar mass must be positive".to_string()
+            "Molar mass must be positive".to_string(),
         ));
     }
 
@@ -517,7 +520,7 @@ pub fn boiling_point_at_pressure(
 
     if inv_t <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Invalid pressure range for boiling point calculation".to_string()
+            "Invalid pressure range for boiling point calculation".to_string(),
         ));
     }
 
@@ -537,9 +540,10 @@ pub fn water_vapor_pressure(temperature: f64) -> Result<f64, PhysicsError> {
     validate_temperature_kelvin(temperature)?;
 
     if temperature < 273.15 || temperature > 473.15 {
-        return Err(PhysicsError::CalculationError(
-            format!("Temperature {} K out of valid range (273-473 K)", temperature)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Temperature {} K out of valid range (273-473 K)",
+            temperature
+        )));
     }
 
     // Antoine equation constants for water (T in Celsius, P in mmHg)
@@ -572,12 +576,12 @@ pub fn relative_humidity(
 ) -> Result<f64, PhysicsError> {
     if saturation_vapor_pressure <= 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Saturation vapor pressure must be positive".to_string()
+            "Saturation vapor pressure must be positive".to_string(),
         ));
     }
     if actual_vapor_pressure < 0.0 {
         return Err(PhysicsError::CalculationError(
-            "Actual vapor pressure cannot be negative".to_string()
+            "Actual vapor pressure cannot be negative".to_string(),
         ));
     }
 
@@ -599,9 +603,10 @@ pub fn dew_point(temperature: f64, relative_humidity_pct: f64) -> Result<f64, Ph
     validate_temperature_kelvin(temperature)?;
 
     if relative_humidity_pct <= 0.0 || relative_humidity_pct > 100.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Relative humidity must be 0-100%, got {}%", relative_humidity_pct)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Relative humidity must be 0-100%, got {}%",
+            relative_humidity_pct
+        )));
     }
 
     let t_celsius = temperature - 273.15;
@@ -640,24 +645,21 @@ mod tests {
 
     #[test]
     fn test_custom_phase_data_valid() {
-        let data = PhaseTransitionData::new(
-            300.0, 400.0, 100000.0, 500000.0, 1000.0, 2000.0, 1500.0
-        );
+        let data =
+            PhaseTransitionData::new(300.0, 400.0, 100000.0, 500000.0, 1000.0, 2000.0, 1500.0);
         assert!(data.is_ok());
     }
 
     #[test]
     fn test_custom_phase_data_invalid() {
         // Boiling point < melting point
-        let data = PhaseTransitionData::new(
-            400.0, 300.0, 100000.0, 500000.0, 1000.0, 2000.0, 1500.0
-        );
+        let data =
+            PhaseTransitionData::new(400.0, 300.0, 100000.0, 500000.0, 1000.0, 2000.0, 1500.0);
         assert!(data.is_err());
 
         // Negative latent heat
-        let data2 = PhaseTransitionData::new(
-            300.0, 400.0, -100000.0, 500000.0, 1000.0, 2000.0, 1500.0
-        );
+        let data2 =
+            PhaseTransitionData::new(300.0, 400.0, -100000.0, 500000.0, 1000.0, 2000.0, 1500.0);
         assert!(data2.is_err());
     }
 
@@ -754,18 +756,22 @@ mod tests {
 
         // Heat 1 kg from -10°C to +10°C (through melting)
         let t_initial = 263.15; // -10°C
-        let t_final = 283.15;   // +10°C
+        let t_final = 283.15; // +10°C
 
         let heat = total_heat_for_temperature_range(1.0, t_initial, t_final, &water).unwrap();
 
         // Expected: solid heating + melting + liquid heating
-        let expected_solid = 2090.0 * 10.0;  // Heat ice from -10 to 0°C
-        let expected_melt = 334000.0;        // Melt the ice
+        let expected_solid = 2090.0 * 10.0; // Heat ice from -10 to 0°C
+        let expected_melt = 334000.0; // Melt the ice
         let expected_liquid = 4186.0 * 10.0; // Heat water from 0 to 10°C
         let expected_total = expected_solid + expected_melt + expected_liquid;
 
-        assert!((heat - expected_total).abs() < 1000.0,
-            "Expected {} J, got {} J", expected_total, heat);
+        assert!(
+            (heat - expected_total).abs() < 1000.0,
+            "Expected {} J, got {} J",
+            expected_total,
+            heat
+        );
     }
 
     #[test]
@@ -774,12 +780,15 @@ mod tests {
 
         // Heat 1 kg from 90°C to 110°C (through boiling)
         let t_initial = 363.15; // 90°C
-        let t_final = 383.15;   // 110°C
+        let t_final = 383.15; // 110°C
 
         let heat = total_heat_for_temperature_range(1.0, t_initial, t_final, &water).unwrap();
 
         // Should include vaporization heat
-        assert!(heat > 2000000.0, "Heat should be > 2 MJ due to vaporization");
+        assert!(
+            heat > 2000000.0,
+            "Heat should be > 2 MJ due to vaporization"
+        );
     }
 
     // ======================= Vapor Pressure Tests =======================
@@ -790,7 +799,13 @@ mod tests {
         let molar_mass = 0.018; // kg/mol for water
 
         // At boiling point, vapor pressure should be ~1 atm
-        let p = vapor_pressure(373.15, (373.15, 101325.0), water.latent_heat_vaporization, molar_mass).unwrap();
+        let p = vapor_pressure(
+            373.15,
+            (373.15, 101325.0),
+            water.latent_heat_vaporization,
+            molar_mass,
+        )
+        .unwrap();
         assert!((p - 101325.0).abs() < 100.0);
     }
 
@@ -799,8 +814,20 @@ mod tests {
         let water = PhaseTransitionData::water();
         let molar_mass = 0.018;
 
-        let p_low = vapor_pressure(350.0, (373.15, 101325.0), water.latent_heat_vaporization, molar_mass).unwrap();
-        let p_high = vapor_pressure(400.0, (373.15, 101325.0), water.latent_heat_vaporization, molar_mass).unwrap();
+        let p_low = vapor_pressure(
+            350.0,
+            (373.15, 101325.0),
+            water.latent_heat_vaporization,
+            molar_mass,
+        )
+        .unwrap();
+        let p_high = vapor_pressure(
+            400.0,
+            (373.15, 101325.0),
+            water.latent_heat_vaporization,
+            molar_mass,
+        )
+        .unwrap();
 
         assert!(p_high > p_low);
     }

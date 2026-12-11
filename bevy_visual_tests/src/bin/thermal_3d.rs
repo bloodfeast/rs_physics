@@ -16,8 +16,10 @@
 //! - Escape: Exit
 
 use bevy::prelude::*;
-use bevy_visual_tests::{spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText};
-use rs_physics::thermodynamics::{ThermalGrid3D, ThermalBoundaryCondition, GridFace};
+use bevy_visual_tests::{
+    spawn_info_text, spawn_orbit_camera, OrbitCameraPlugin, SimulationInfoText,
+};
+use rs_physics::thermodynamics::{GridFace, ThermalBoundaryCondition, ThermalGrid3D};
 
 const GRID_SIZE: usize = 20;
 const CELL_SIZE: f32 = 1.0;
@@ -167,7 +169,11 @@ fn setup(
     ));
 
     // Create mesh for cells
-    let cube_mesh = meshes.add(Cuboid::new(CELL_SIZE * 0.9, CELL_SIZE * 0.9, CELL_SIZE * 0.9));
+    let cube_mesh = meshes.add(Cuboid::new(
+        CELL_SIZE * 0.9,
+        CELL_SIZE * 0.9,
+        CELL_SIZE * 0.9,
+    ));
 
     // Create a gradient of materials from blue (cold) to red (hot)
     let num_materials = 64;
@@ -184,8 +190,12 @@ fn setup(
         material_handles.push(material);
     }
 
-    commands.insert_resource(ThermalMeshes { cube_mesh: cube_mesh.clone() });
-    commands.insert_resource(ThermalMaterials { materials: material_handles.clone() });
+    commands.insert_resource(ThermalMeshes {
+        cube_mesh: cube_mesh.clone(),
+    });
+    commands.insert_resource(ThermalMaterials {
+        materials: material_handles.clone(),
+    });
 
     // Create grid cells
     let offset = -(GRID_SIZE as f32 * CELL_SIZE) / 2.0;
@@ -258,8 +268,12 @@ fn setup_scenario_gradient(sim_state: &mut SimulationState) {
     sim_state.grid.reset(T_AMBIENT);
 
     // Hot bottom, cold top
-    sim_state.grid.set_boundary_condition(GridFace::Bottom, ThermalBoundaryCondition::Dirichlet(T_MAX));
-    sim_state.grid.set_boundary_condition(GridFace::Top, ThermalBoundaryCondition::Dirichlet(T_MIN));
+    sim_state
+        .grid
+        .set_boundary_condition(GridFace::Bottom, ThermalBoundaryCondition::Dirichlet(T_MAX));
+    sim_state
+        .grid
+        .set_boundary_condition(GridFace::Top, ThermalBoundaryCondition::Dirichlet(T_MIN));
 
     sim_state.scenario = Scenario::HotColdGradient;
     sim_state.step_count = 0;
@@ -327,7 +341,12 @@ fn simulation_step(mut sim_state: ResMut<SimulationState>) {
 fn update_visualization(
     sim_state: Res<SimulationState>,
     thermal_materials: Res<ThermalMaterials>,
-    mut query: Query<(&ThermalCell3D, &mut Visibility, &mut MeshMaterial3d<StandardMaterial>, &mut Transform)>,
+    mut query: Query<(
+        &ThermalCell3D,
+        &mut Visibility,
+        &mut MeshMaterial3d<StandardMaterial>,
+        &mut Transform,
+    )>,
 ) {
     let num_materials = thermal_materials.materials.len();
 
@@ -345,7 +364,10 @@ fn update_visualization(
             continue;
         }
 
-        let temperature = sim_state.grid.get_temperature(cell.x, cell.y, cell.z).unwrap_or(T_AMBIENT);
+        let temperature = sim_state
+            .grid
+            .get_temperature(cell.x, cell.y, cell.z)
+            .unwrap_or(T_AMBIENT);
 
         // Normalize temperature to 0-1 range
         let t_norm = ((temperature - T_MIN) / (T_MAX - T_MIN)).clamp(0.0, 1.0);
@@ -378,7 +400,11 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f64 * DT;
 
         let avg_temp = sim_state.grid.average_temperature();

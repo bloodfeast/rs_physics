@@ -1,8 +1,10 @@
 // src/thermodynamics.rs
 
-use crate::utils::PhysicsError;
 use super::constants::R;
-use super::validation::{validate_temperature_kelvin, validate_pressure, validate_volume, validate_moles};
+use super::validation::{
+    validate_moles, validate_pressure, validate_temperature_kelvin, validate_volume,
+};
+use crate::utils::PhysicsError;
 
 /// Type of ideal gas based on degrees of freedom
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,10 +92,14 @@ impl Thermodynamic {
     /// ```
     pub fn new(temperature: f64, pressure: f64, volume: f64) -> Result<Self, PhysicsError> {
         if temperature <= 0.0 {
-            return Err(PhysicsError::CalculationError("Temperature must be positive".to_string()));
+            return Err(PhysicsError::CalculationError(
+                "Temperature must be positive".to_string(),
+            ));
         }
         if pressure <= 0.0 {
-            return Err(PhysicsError::CalculationError("Pressure must be positive".to_string()));
+            return Err(PhysicsError::CalculationError(
+                "Pressure must be positive".to_string(),
+            ));
         }
         if volume <= 0.0 {
             return Err(PhysicsError::InvalidVolume);
@@ -129,7 +135,12 @@ impl Thermodynamic {
 ///
 /// let heat_transfer = calculate_heat_transfer(0.5, 1.0, 10.0, 0.1).unwrap();
 /// ```
-pub fn calculate_heat_transfer(thermal_conductivity: f64, area: f64, temperature_difference: f64, thickness: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_heat_transfer(
+    thermal_conductivity: f64,
+    area: f64,
+    temperature_difference: f64,
+    thickness: f64,
+) -> Result<f64, PhysicsError> {
     if thermal_conductivity <= 0.0 {
         return Err(PhysicsError::InvalidCoefficient);
     }
@@ -137,7 +148,9 @@ pub fn calculate_heat_transfer(thermal_conductivity: f64, area: f64, temperature
         return Err(PhysicsError::InvalidArea);
     }
     if temperature_difference < 0.0 {
-        return Err(PhysicsError::CalculationError("Temperature difference cannot be negative".to_string()));
+        return Err(PhysicsError::CalculationError(
+            "Temperature difference cannot be negative".to_string(),
+        ));
     }
     Ok(thermal_conductivity * area * temperature_difference / thickness)
 }
@@ -164,9 +177,15 @@ pub fn calculate_heat_transfer(thermal_conductivity: f64, area: f64, temperature
 /// let final_state = Thermodynamic::new(350.0, 101325.0, 1.2).unwrap();
 /// let entropy_change = calculate_entropy_change(&initial, &final_state, 1000.0).unwrap();
 /// ```
-pub fn calculate_entropy_change(initial_state: &Thermodynamic, final_state: &Thermodynamic, heat_added: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_entropy_change(
+    initial_state: &Thermodynamic,
+    final_state: &Thermodynamic,
+    heat_added: f64,
+) -> Result<f64, PhysicsError> {
     if initial_state.temperature <= 0.0 || final_state.temperature <= 0.0 {
-        return Err(PhysicsError::CalculationError("Temperature must be positive".to_string()));
+        return Err(PhysicsError::CalculationError(
+            "Temperature must be positive".to_string(),
+        ));
     }
     // TODO: Maybe add a check for heat_added < 0.0 here? or should it be allowed to calculate a negative entropy change in this function?
     // TODO: Maybe it would be better to have a increase_entropy and decrease_entropy function instead?
@@ -195,14 +214,21 @@ pub fn calculate_entropy_change(initial_state: &Thermodynamic, final_state: &The
 /// let final_state = Thermodynamic::new(300.0, 101325.0, 1.2).unwrap();
 /// let work = calculate_work_done(&initial, &final_state).unwrap();
 /// ```
-pub fn calculate_work_done(initial_state: &Thermodynamic, final_state: &Thermodynamic) -> Result<f64, PhysicsError> {
+pub fn calculate_work_done(
+    initial_state: &Thermodynamic,
+    final_state: &Thermodynamic,
+) -> Result<f64, PhysicsError> {
     if initial_state.pressure <= 0.0 || final_state.pressure <= 0.0 {
-        return Err(PhysicsError::CalculationError("Pressure must be positive".to_string()));
+        return Err(PhysicsError::CalculationError(
+            "Pressure must be positive".to_string(),
+        ));
     }
     if initial_state.volume <= 0.0 || final_state.volume <= 0.0 {
         return Err(PhysicsError::InvalidArea);
     }
-    Ok(0.5 * (initial_state.pressure + final_state.pressure) * (final_state.volume - initial_state.volume))
+    Ok(0.5
+        * (initial_state.pressure + final_state.pressure)
+        * (final_state.volume - initial_state.volume))
 }
 
 /// Calculates the thermal efficiency of a heat engine.
@@ -226,7 +252,9 @@ pub fn calculate_work_done(initial_state: &Thermodynamic, final_state: &Thermody
 /// ```
 pub fn calculate_efficiency(work_output: f64, heat_input: f64) -> Result<f64, PhysicsError> {
     if heat_input <= 0.0 {
-        return Err(PhysicsError::CalculationError("Heat input must be positive".to_string()));
+        return Err(PhysicsError::CalculationError(
+            "Heat input must be positive".to_string(),
+        ));
     }
     Ok(work_output / heat_input)
 }
@@ -252,12 +280,18 @@ pub fn calculate_efficiency(work_output: f64, heat_input: f64) -> Result<f64, Ph
 ///
 /// let specific_heat = calculate_specific_heat_capacity(1.0, 10.0, 4180.0).unwrap();
 /// ```
-pub fn calculate_specific_heat_capacity(mass: f64, temperature_change: f64, heat_added: f64) -> Result<f64, PhysicsError> {
+pub fn calculate_specific_heat_capacity(
+    mass: f64,
+    temperature_change: f64,
+    heat_added: f64,
+) -> Result<f64, PhysicsError> {
     if mass <= 0.0 {
         return Err(PhysicsError::InvalidMass);
     }
     if temperature_change == 0.0 {
-        return Err(PhysicsError::CalculationError("Temperature change cannot be zero".to_string()));
+        return Err(PhysicsError::CalculationError(
+            "Temperature change cannot be zero".to_string(),
+        ));
     }
     Ok(heat_added / (mass * temperature_change))
 }
@@ -340,9 +374,10 @@ pub fn ideal_gas_temperature(pressure: f64, volume: f64, n: f64) -> Result<f64, 
     validate_volume(volume)?;
 
     if n <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Number of moles must be positive for temperature calculation, got {} mol", n)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Number of moles must be positive for temperature calculation, got {} mol",
+            n
+        )));
     }
 
     Ok(pressure * volume / (n * R))
@@ -432,7 +467,11 @@ pub fn internal_energy(n: f64, temperature: f64, gas_type: GasType) -> Result<f6
 /// // ΔU = (5/2) * 1 * 8.314 * 50 ≈ 1039 J
 /// assert!((delta_u - 1039.0).abs() < 10.0);
 /// ```
-pub fn internal_energy_change(n: f64, delta_t: f64, gas_type: GasType) -> Result<f64, PhysicsError> {
+pub fn internal_energy_change(
+    n: f64,
+    delta_t: f64,
+    gas_type: GasType,
+) -> Result<f64, PhysicsError> {
     validate_moles(n)?;
 
     let cv = gas_type.molar_cv();
@@ -513,7 +552,11 @@ pub fn enthalpy_change(n: f64, delta_t: f64, gas_type: GasType) -> Result<f64, P
 ///
 /// # Returns
 /// Enthalpy in Joules
-pub fn enthalpy_from_state(state: &Thermodynamic, n: f64, gas_type: GasType) -> Result<f64, PhysicsError> {
+pub fn enthalpy_from_state(
+    state: &Thermodynamic,
+    n: f64,
+    gas_type: GasType,
+) -> Result<f64, PhysicsError> {
     validate_moles(n)?;
 
     let u = internal_energy(n, state.temperature, gas_type)?;

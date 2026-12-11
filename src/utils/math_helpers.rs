@@ -11,13 +11,21 @@ pub fn fast_atan(x: f32) -> f32 {
     let z = if abs_x > 1.0 { 1.0 / abs_x } else { abs_x };
 
     // Polynomial approximation
-    let result = (A*z*z*z + B*z*z + C*z) / (z*z + D*z*z + 1.0);
+    let result = (A * z * z * z + B * z * z + C * z) / (z * z + D * z * z + 1.0);
 
     // Adjust for input range
-    let result = if abs_x > 1.0 { std::f32::consts::FRAC_PI_2 - result } else { result };
+    let result = if abs_x > 1.0 {
+        std::f32::consts::FRAC_PI_2 - result
+    } else {
+        result
+    };
 
     // Handle sign
-    if x < 0.0 { -result } else { result }
+    if x < 0.0 {
+        -result
+    } else {
+        result
+    }
 }
 
 /// Fast atan2 implementation using the optimized arctangent
@@ -56,7 +64,6 @@ pub fn fast_atan2(y: f32, x: f32) -> f32 {
     z
 }
 
-
 /// Even faster but less accurate arctangent approximation
 /// Max error ~0.01 radians (0.57 degrees)
 #[inline]
@@ -72,7 +79,11 @@ pub fn fastest_atan(x: f32) -> f32 {
         result = HALF_PI - result;
     }
 
-    if x < 0.0 { -result } else { result }
+    if x < 0.0 {
+        -result
+    } else {
+        result
+    }
 }
 
 /// Minimax polynomial approximation with better accuracy
@@ -88,13 +99,19 @@ pub fn minimax_atan(x: f32) -> f32 {
     let z4 = z2 * z2;
     let z6 = z4 * z2;
 
-    let mut result = z * (0.99997726 + z2 * (-0.33262347 + z2 * (0.19354346 + z2 * (-0.11643287 + z6 * 0.05265332))));
+    let mut result = z
+        * (0.99997726
+            + z2 * (-0.33262347 + z2 * (0.19354346 + z2 * (-0.11643287 + z6 * 0.05265332))));
 
     if inv {
         result = std::f32::consts::FRAC_PI_2 - result;
     }
 
-    if x < 0.0 { -result } else { result }
+    if x < 0.0 {
+        -result
+    } else {
+        result
+    }
 }
 
 /// CORDIC-inspired arctangent approximation
@@ -181,7 +198,11 @@ impl AtanLookupTable {
             result
         };
 
-        if x < 0.0 { -result } else { result }
+        if x < 0.0 {
+            -result
+        } else {
+            result
+        }
     }
 
     #[inline]
@@ -220,7 +241,6 @@ impl AtanLookupTable {
             -std::f32::consts::FRAC_PI_2
         }
     }
-
 }
 
 // NOTE: dot_product is now in crate::utils::vector3
@@ -233,7 +253,10 @@ pub fn vector_magnitude(v: (f64, f64, f64)) -> f64 {
 
 /// Vector utility: normalization
 #[inline]
-#[allow(dead_code, reason = "kept: unused private helper; removing it is outside an attribute-only pass")]
+#[allow(
+    dead_code,
+    reason = "kept: unused private helper; removing it is outside an attribute-only pass"
+)]
 fn normalize_vector(v: (f64, f64, f64)) -> (f64, f64, f64) {
     let mag = crate::interactions::vector_magnitude(v);
     if mag > 1e-10 {

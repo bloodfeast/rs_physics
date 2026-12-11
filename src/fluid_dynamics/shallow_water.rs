@@ -641,7 +641,12 @@ impl ShallowWater {
 
     /// Set the depth-averaged velocity `[u, v]` in cell `(i, j)`, m/s. Ignored where
     /// the cell is dry.
-    pub fn set_velocity(&mut self, i: usize, j: usize, velocity: [f64; 2]) -> Result<(), PhysicsError> {
+    pub fn set_velocity(
+        &mut self,
+        i: usize,
+        j: usize,
+        velocity: [f64; 2],
+    ) -> Result<(), PhysicsError> {
         let k = self.checked_index(i, j)?;
         if !(velocity[0].is_finite() && velocity[1].is_finite()) {
             return Err(PhysicsError::InvalidVelocity);
@@ -698,7 +703,11 @@ impl ShallowWater {
                 )));
             }
             let used = self.substep(remaining)?;
-            remaining = if used >= remaining { 0.0 } else { remaining - used };
+            remaining = if used >= remaining {
+                0.0
+            } else {
+                remaining - used
+            };
             substeps += 1;
         }
         Ok(substeps)
@@ -826,8 +835,12 @@ impl ShallowWater {
                 .map(|(j, ((h, hu), hv))| update.row(j, h, hu, hv))
                 .reduce(|| true, |a, b| a && b)
         } else {
-            #[allow(clippy::unnecessary_fold, reason = "each row's update is a side effect; `all` would stop at the first false")]
-            let all_rows = self.h
+            #[allow(
+                clippy::unnecessary_fold,
+                reason = "each row's update is a side effect; `all` would stop at the first false"
+            )]
+            let all_rows = self
+                .h
                 .chunks_mut(nx)
                 .zip(self.hu.chunks_mut(nx))
                 .zip(self.hv.chunks_mut(nx))
@@ -883,7 +896,12 @@ impl State<'_> {
         let k = j * self.nx + i;
         let (u, v) = velocity_of(self.h[k], self.hu[k], self.hv[k]);
         let (normal, tangential) = if along_x { (u, v) } else { (v, u) };
-        Column { h: self.h[k], normal, tangential, bed: self.bed[k] }
+        Column {
+            h: self.h[k],
+            normal,
+            tangential,
+            bed: self.bed[k],
+        }
     }
 
     /// Row `j` of the faces normal to `x`: face `i` lies between cells `(i − 1, j)` and
@@ -924,7 +942,11 @@ impl State<'_> {
                 let kind = self.edges[Edge::MaxZ.slot()][i];
                 boundary_face(self.g, kind, self.column(i, nz - 1, false), beyond, true)
             } else {
-                interior_face(self.g, self.column(i, j - 1, false), self.column(i, j, false))
+                interior_face(
+                    self.g,
+                    self.column(i, j - 1, false),
+                    self.column(i, j, false),
+                )
             };
             *slot = flux;
             fastest = nan_max(fastest, speed);
@@ -1074,7 +1096,10 @@ fn boundary_face(
     inside_is_lo: bool,
 ) -> (FaceFlux, f64) {
     let ghost = match kind {
-        EdgeCell::Wall => Column { normal: -inside.normal, ..inside },
+        EdgeCell::Wall => Column {
+            normal: -inside.normal,
+            ..inside
+        },
         EdgeCell::Open => {
             // Carry the surface's slope across the edge, but never above the inside
             // surface. Copying the edge cell instead (a flat continuation) is not a
@@ -1176,7 +1201,11 @@ fn hll(
             (s_r * normal_l - s_l * normal_r + s_l * s_r * (mass_r - mass_l)) * inv,
         )
     };
-    let tangential = if mass >= 0.0 { mass * ut_l } else { mass * ut_r };
+    let tangential = if mass >= 0.0 {
+        mass * ut_l
+    } else {
+        mass * ut_r
+    };
     (mass, normal, tangential, s_l.abs().max(s_r.abs()))
 }
 

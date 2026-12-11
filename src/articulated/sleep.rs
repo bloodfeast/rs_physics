@@ -248,8 +248,6 @@
 //! window falls back to standard gravity. Both are visible as a pile that stops moving
 //! slightly too early rather than as an error.
 
-
-
 /// How far a body may drift over a settling window and still be called still, as a
 /// fraction of its own radius. See the module header for why it is a fraction.
 pub(super) const STILL_FRACTION: f64 = 0.02;
@@ -579,7 +577,11 @@ impl Islands {
 /// enormous body in weak gravity does not become un-sleepable.
 #[inline]
 pub(super) fn settling_steps(reach: f64, gravity: f64, dt: f64) -> u32 {
-    let g = if gravity > 1e-6 { gravity } else { STANDARD_GRAVITY };
+    let g = if gravity > 1e-6 {
+        gravity
+    } else {
+        STANDARD_GRAVITY
+    };
     let seconds = (2.0 * reach.max(1e-6) / g).sqrt();
     ((seconds / dt).ceil() as u32).clamp(1, 600)
 }

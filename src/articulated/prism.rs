@@ -247,12 +247,10 @@ impl Feature {
 
     /// The axis this feature names, built from where the two prisms are **now**.
     fn axis(self, a: &Shape, b: &Shape) -> Option<(f64, f64, f64)> {
-        let rim = |shape: &Shape, k: usize| {
-            sub(shape.corners[(k + 1) % shape.facets], shape.corners[k])
-        };
-        let face = |shape: &Shape, k: usize| {
-            add(shape.corners[k], shape.corners[(k + 1) % shape.facets])
-        };
+        let rim =
+            |shape: &Shape, k: usize| sub(shape.corners[(k + 1) % shape.facets], shape.corners[k]);
+        let face =
+            |shape: &Shape, k: usize| add(shape.corners[k], shape.corners[(k + 1) % shape.facets]);
         let within = |shape: &Shape, k: usize| k < shape.facets;
         match self {
             Feature::None => None,
@@ -421,7 +419,14 @@ impl Shape {
             }
             // A cap: the whole cross-section at whichever end faces that way.
             None => {
-                let cap = scale(self.axis, if along >= 0.0 { self.half_length } else { -self.half_length });
+                let cap = scale(
+                    self.axis,
+                    if along >= 0.0 {
+                        self.half_length
+                    } else {
+                        -self.half_length
+                    },
+                );
                 for (slot, corner) in out.iter_mut().zip(self.corners.iter()).take(self.facets) {
                     *slot = add(add(self.at, cap), *corner);
                 }
@@ -477,12 +482,7 @@ pub(super) fn touch(a: &Shape, b: &Shape) -> Option<Touch> {
 ///
 /// **The held axis is not free**: if the pair is genuinely separated along it, they are
 /// separated, and the whole test ends there exactly as it would for any other axis.
-pub(super) fn touch_keeping(
-    a: &Shape,
-    b: &Shape,
-    held: Feature,
-    decisive: f64,
-) -> Option<Touch> {
+pub(super) fn touch_keeping(a: &Shape, b: &Shape, held: Feature, decisive: f64) -> Option<Touch> {
     let between = sub(b.at, a.at);
 
     // The least-penetrating axis is the one to separate along: any deeper one is a
@@ -674,11 +674,7 @@ fn clipped(
 /// one depth -- the same tolerance on the arithmetic that admits a flush corner -- and
 /// among them the second point is the one furthest from the first, because the arm is
 /// what the pair exists for. Outside that band the ranking is by depth, as before.
-fn deepest_two(
-    a: &Shape,
-    b: &Shape,
-    normal: (f64, f64, f64),
-) -> [Option<DepthPoint>; 2] {
+fn deepest_two(a: &Shape, b: &Shape, normal: (f64, f64, f64)) -> [Option<DepthPoint>; 2] {
     // The region the two share, taken from each side. `a` as the reference finds a face
     // of `b` lying on `a`; `b` as the reference finds the other way round; and an edge
     // across a face is only seen from one of them, so both are asked.
@@ -758,7 +754,10 @@ fn deepest_two(
 /// The `span` both contacts carry is the arm between them, which is what tells the
 /// friction solve how far this patch reaches. For a prism that is not a guess: it is the
 /// distance between the two clipped points, which is a real length on a real face.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 pub(super) fn prism_contact(
     a: usize,
     b: usize,
@@ -773,8 +772,20 @@ pub(super) fn prism_contact(
     held: u32,
     decisive: f64,
 ) -> [Option<super::contacts::Contact>; 2] {
-    let first = Shape::of(position[a], orientation[a], radius[a], half_length[a], facets[a]);
-    let second = Shape::of(position[b], orientation[b], radius[b], half_length[b], facets[b]);
+    let first = Shape::of(
+        position[a],
+        orientation[a],
+        radius[a],
+        half_length[a],
+        facets[a],
+    );
+    let second = Shape::of(
+        position[b],
+        orientation[b],
+        radius[b],
+        half_length[b],
+        facets[b],
+    );
 
     let Some(hit) = touch_keeping(&first, &second, Feature::of(held), decisive) else {
         // Clear of each other. A pair that was carrying load last step still wants its
@@ -792,17 +803,17 @@ pub(super) fn prism_contact(
         // the pair forgets what it was resting on every time it comes momentarily clear --
         // measured on a heap of twenty, only forty-four of two hundred and twelve contacts
         // carried a feature at all.
-        if let Some(axis) = Feature::of(held)
-            .axis(&first, &second)
-            .and_then(normalized)
-        {
+        if let Some(axis) = Feature::of(held).axis(&first, &second).and_then(normalized) {
             let normal = if dot(sub(second.at, first.at), axis) < 0.0 {
                 scale(axis, -1.0)
             } else {
                 axis
             };
             let surface_a = add(first.at, scale(normal, first.reach_along(normal)));
-            let surface_b = sub(second.at, scale(normal, second.reach_along(scale(normal, -1.0))));
+            let surface_b = sub(
+                second.at,
+                scale(normal, second.reach_along(scale(normal, -1.0))),
+            );
             return [
                 Some(super::contacts::Contact {
                     a,

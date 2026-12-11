@@ -28,9 +28,10 @@ pub const ABSOLUTE_ZERO_CELSIUS: f64 = -273.15;
 #[inline]
 pub fn validate_temperature_kelvin(temperature: f64) -> Result<(), PhysicsError> {
     if temperature <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Temperature must be positive in Kelvin (> 0 K), got {} K", temperature)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Temperature must be positive in Kelvin (> 0 K), got {} K",
+            temperature
+        )));
     }
     Ok(())
 }
@@ -55,9 +56,10 @@ pub fn validate_temperature_kelvin(temperature: f64) -> Result<(), PhysicsError>
 #[inline]
 pub fn validate_temperature_celsius(temperature: f64) -> Result<(), PhysicsError> {
     if temperature < ABSOLUTE_ZERO_CELSIUS {
-        return Err(PhysicsError::CalculationError(
-            format!("Temperature cannot be below absolute zero (-273.15°C), got {}°C", temperature)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Temperature cannot be below absolute zero (-273.15°C), got {}°C",
+            temperature
+        )));
     }
     Ok(())
 }
@@ -82,9 +84,10 @@ pub fn validate_temperature_celsius(temperature: f64) -> Result<(), PhysicsError
 #[inline]
 pub fn validate_pressure(pressure: f64) -> Result<(), PhysicsError> {
     if pressure <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Pressure must be positive, got {} Pa", pressure)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Pressure must be positive, got {} Pa",
+            pressure
+        )));
     }
     Ok(())
 }
@@ -109,9 +112,10 @@ pub fn validate_pressure(pressure: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_volume(volume: f64) -> Result<(), PhysicsError> {
     if volume <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Volume must be positive, got {} m³", volume)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Volume must be positive, got {} m³",
+            volume
+        )));
     }
     Ok(())
 }
@@ -136,9 +140,10 @@ pub fn validate_volume(volume: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_moles(moles: f64) -> Result<(), PhysicsError> {
     if moles < 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Number of moles must be non-negative, got {} mol", moles)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Number of moles must be non-negative, got {} mol",
+            moles
+        )));
     }
     Ok(())
 }
@@ -163,9 +168,10 @@ pub fn validate_moles(moles: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_heat_capacity(heat_capacity: f64) -> Result<(), PhysicsError> {
     if heat_capacity <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Heat capacity must be positive, got {}", heat_capacity)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Heat capacity must be positive, got {}",
+            heat_capacity
+        )));
     }
     Ok(())
 }
@@ -181,9 +187,10 @@ pub fn validate_heat_capacity(heat_capacity: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_thermal_conductivity(conductivity: f64) -> Result<(), PhysicsError> {
     if conductivity <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Thermal conductivity must be positive, got {} W/(m·K)", conductivity)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Thermal conductivity must be positive, got {} W/(m·K)",
+            conductivity
+        )));
     }
     Ok(())
 }
@@ -215,9 +222,10 @@ pub fn validate_area(area: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_length(length: f64) -> Result<(), PhysicsError> {
     if length <= 0.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Length/thickness must be positive, got {} m", length)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Length/thickness must be positive, got {} m",
+            length
+        )));
     }
     Ok(())
 }
@@ -233,9 +241,10 @@ pub fn validate_length(length: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_emissivity(emissivity: f64) -> Result<(), PhysicsError> {
     if emissivity <= 0.0 || emissivity > 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Emissivity must be between 0 (exclusive) and 1 (inclusive), got {}", emissivity)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Emissivity must be between 0 (exclusive) and 1 (inclusive), got {}",
+            emissivity
+        )));
     }
     Ok(())
 }
@@ -251,9 +260,10 @@ pub fn validate_emissivity(emissivity: f64) -> Result<(), PhysicsError> {
 #[inline]
 pub fn validate_efficiency(efficiency: f64) -> Result<(), PhysicsError> {
     if efficiency < 0.0 || efficiency > 1.0 {
-        return Err(PhysicsError::CalculationError(
-            format!("Efficiency must be between 0 and 1, got {}", efficiency)
-        ));
+        return Err(PhysicsError::CalculationError(format!(
+            "Efficiency must be between 0 and 1, got {}",
+            efficiency
+        )));
     }
     Ok(())
 }
@@ -302,13 +312,16 @@ pub fn validate_grid_dimensions_2d(width: usize, height: usize) -> Result<(), Ph
 /// * `Ok(())` if all dimensions are at least 1
 /// * `Err(PhysicsError::InvalidArea)` if any dimension is zero
 #[inline]
-pub fn validate_grid_dimensions_3d(width: usize, height: usize, depth: usize) -> Result<(), PhysicsError> {
+pub fn validate_grid_dimensions_3d(
+    width: usize,
+    height: usize,
+    depth: usize,
+) -> Result<(), PhysicsError> {
     if width == 0 || height == 0 || depth == 0 {
         return Err(PhysicsError::InvalidArea);
     }
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests {

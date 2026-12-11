@@ -122,8 +122,7 @@ impl Ears {
         // `r(θ + sin θ)`. It peaks at the sides and vanishes dead ahead and behind, which
         // is also why front and back are famously hard to tell apart by timing alone.
         let lateral = beside.clamp(-1.0, 1.0).asin().abs();
-        let interaural_delay =
-            HEAD_RADIUS_M * (lateral + lateral.sin()) / air.speed_of_sound();
+        let interaural_delay = HEAD_RADIUS_M * (lateral + lateral.sin()) / air.speed_of_sound();
 
         // **The shadow, and only where there is one.**
         //
@@ -180,16 +179,29 @@ mod tests {
     fn a_source_in_front_is_centred() {
         let h = ears().hear([0.0, 0.0, -10.0], &Air::standard(), 1_000.0);
         assert!(h.azimuth.abs() < 1e-9, "azimuth {} was not zero", h.azimuth);
-        assert!(h.interaural_delay < 1e-9, "a centred source arrived at the ears late");
-        assert!((h.left_gain - h.right_gain).abs() < 1e-9, "a centred source was panned");
+        assert!(
+            h.interaural_delay < 1e-9,
+            "a centred source arrived at the ears late"
+        );
+        assert!(
+            (h.left_gain - h.right_gain).abs() < 1e-9,
+            "a centred source was panned"
+        );
     }
 
     /// To the right is to the right, in both cues.
     #[test]
     fn a_source_to_the_side_leads_in_the_near_ear() {
         let h = ears().hear([10.0, 0.0, 0.0], &Air::standard(), 4_000.0);
-        assert!(h.azimuth > 1.5, "a source dead right had azimuth {}", h.azimuth);
-        assert!(h.right_gain > h.left_gain, "the near ear was not the louder one");
+        assert!(
+            h.azimuth > 1.5,
+            "a source dead right had azimuth {}",
+            h.azimuth
+        );
+        assert!(
+            h.right_gain > h.left_gain,
+            "the near ear was not the louder one"
+        );
         assert!(h.interaural_delay > 0.0);
     }
 
@@ -198,8 +210,12 @@ mod tests {
     #[test]
     fn the_interaural_delay_peaks_where_it_should_and_at_the_right_size() {
         let air = Air::standard();
-        let side = ears().hear([10.0, 0.0, 0.0], &air, 1_000.0).interaural_delay;
-        let front = ears().hear([0.0, 0.0, -10.0], &air, 1_000.0).interaural_delay;
+        let side = ears()
+            .hear([10.0, 0.0, 0.0], &air, 1_000.0)
+            .interaural_delay;
+        let front = ears()
+            .hear([0.0, 0.0, -10.0], &air, 1_000.0)
+            .interaural_delay;
 
         assert!(
             (0.0005..0.0009).contains(&side),

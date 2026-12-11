@@ -19,10 +19,10 @@ impl Quad {
     /// assert!(!quad.contains(1.0, 0.0)); // 1.0 is not included
     /// ```
     pub fn contains(&self, x: f64, y: f64) -> bool {
-        x >= self.cx - self.half_size &&
-            x <  self.cx + self.half_size &&
-            y >= self.cy - self.half_size &&
-            y <  self.cy + self.half_size
+        x >= self.cx - self.half_size
+            && x < self.cx + self.half_size
+            && y >= self.cy - self.half_size
+            && y < self.cy + self.half_size
     }
 
     /// Closed-interval containment, edges included. The opening test uses this
@@ -47,10 +47,26 @@ impl Quad {
     pub fn subdivide(&self) -> (Quad, Quad, Quad, Quad) {
         let hs = self.half_size / 2.0;
         (
-            Quad { cx: self.cx - hs, cy: self.cy + hs, half_size: hs }, // NW
-            Quad { cx: self.cx + hs, cy: self.cy + hs, half_size: hs }, // NE
-            Quad { cx: self.cx - hs, cy: self.cy - hs, half_size: hs }, // SW
-            Quad { cx: self.cx + hs, cy: self.cy - hs, half_size: hs }, // SE
+            Quad {
+                cx: self.cx - hs,
+                cy: self.cy + hs,
+                half_size: hs,
+            }, // NW
+            Quad {
+                cx: self.cx + hs,
+                cy: self.cy + hs,
+                half_size: hs,
+            }, // NE
+            Quad {
+                cx: self.cx - hs,
+                cy: self.cy - hs,
+                half_size: hs,
+            }, // SW
+            Quad {
+                cx: self.cx + hs,
+                cy: self.cy - hs,
+                half_size: hs,
+            }, // SE
         )
     }
 }
@@ -160,7 +176,16 @@ impl BarnesHutNode {
                 internal.insert_at(p, depth);
                 *self = internal;
             }
-            BarnesHutNode::Internal { quad, mass, com_x, com_y, nw, ne, sw, se } => {
+            BarnesHutNode::Internal {
+                quad,
+                mass,
+                com_x,
+                com_y,
+                nw,
+                ne,
+                sw,
+                se,
+            } => {
                 let total_mass = *mass + p.mass;
                 *com_x = (*com_x * *mass + p.x * p.mass) / total_mass;
                 *com_y = (*com_y * *mass + p.y * p.mass) / total_mass;
@@ -231,7 +256,16 @@ impl BarnesHutNode {
                     (force * dx / dist, force * dy / dist)
                 }
             }
-            BarnesHutNode::Internal { quad, mass, com_x, com_y, nw, ne, sw, se } => {
+            BarnesHutNode::Internal {
+                quad,
+                mass,
+                com_x,
+                com_y,
+                nw,
+                ne,
+                sw,
+                se,
+            } => {
                 let dx = *com_x - p.x;
                 let dy = *com_y - p.y;
                 let dist_sq = dx * dx + dy * dy + 1e-12;
@@ -335,11 +369,11 @@ fn build_tree_at(particles: &[ParticleData], quad: Quad, depth: u32) -> BarnesHu
 
     let (nw_tree, ne_tree) = rayon::join(
         || build_tree_at(&nw_particles, nw_quad, depth + 1),
-        || build_tree_at(&ne_particles, ne_quad, depth + 1)
+        || build_tree_at(&ne_particles, ne_quad, depth + 1),
     );
     let (sw_tree, se_tree) = rayon::join(
         || build_tree_at(&sw_particles, sw_quad, depth + 1),
-        || build_tree_at(&se_particles, se_quad, depth + 1)
+        || build_tree_at(&se_particles, se_quad, depth + 1),
     );
 
     let mut total_mass = 0.0;
@@ -389,7 +423,9 @@ fn build_tree_at(particles: &[ParticleData], quad: Quad, depth: u32) -> BarnesHu
 pub fn get_mass_com(node: &BarnesHutNode) -> Option<(f64, f64, f64)> {
     match node {
         BarnesHutNode::Leaf(_, p) => Some((p.mass, p.x, p.y)),
-        BarnesHutNode::Internal { mass, com_x, com_y, .. } => Some((*mass, *com_x, *com_y)),
+        BarnesHutNode::Internal {
+            mass, com_x, com_y, ..
+        } => Some((*mass, *com_x, *com_y)),
         BarnesHutNode::Empty(_) => None,
     }
 }
@@ -419,23 +455,45 @@ pub struct ApproxNode {
 /// collect_approx_nodes(&tree, target, 0.5, &mut worklist);
 /// assert!(!worklist.is_empty());
 /// ```
-pub fn collect_approx_nodes(node: &BarnesHutNode, p: ParticleData, theta: f64, worklist: &mut Vec<ApproxNode>) {
+pub fn collect_approx_nodes(
+    node: &BarnesHutNode,
+    p: ParticleData,
+    theta: f64,
+    worklist: &mut Vec<ApproxNode>,
+) {
     match node {
-        BarnesHutNode::Empty(_) => {},
+        BarnesHutNode::Empty(_) => {}
         BarnesHutNode::Leaf(_, q) => {
             if (q.x - p.x).abs() < 1e-12 && (q.y - p.y).abs() < 1e-12 {
                 return;
             }
-            worklist.push(ApproxNode { mass: q.mass, com_x: q.x, com_y: q.y });
-        },
-        BarnesHutNode::Internal { quad, mass, com_x, com_y, nw, ne, sw, se } => {
+            worklist.push(ApproxNode {
+                mass: q.mass,
+                com_x: q.x,
+                com_y: q.y,
+            });
+        }
+        BarnesHutNode::Internal {
+            quad,
+            mass,
+            com_x,
+            com_y,
+            nw,
+            ne,
+            sw,
+            se,
+        } => {
             let dx = *com_x - p.x;
             let dy = *com_y - p.y;
             let dist = (dx * dx + dy * dy).sqrt();
             // Never approximate a node that contains `p`: its mass includes `p`
             // itself, so `p` would attract itself (possible once theta > 1/√2).
             if !quad.encloses(p.x, p.y) && (quad.half_size * 2.0 / dist) < theta {
-                worklist.push(ApproxNode { mass: *mass, com_x: *com_x, com_y: *com_y });
+                worklist.push(ApproxNode {
+                    mass: *mass,
+                    com_x: *com_x,
+                    com_y: *com_y,
+                });
             } else {
                 collect_approx_nodes(nw, p, theta, worklist);
                 collect_approx_nodes(ne, p, theta, worklist);
@@ -445,7 +503,6 @@ pub fn collect_approx_nodes(node: &BarnesHutNode, p: ParticleData, theta: f64, w
         }
     }
 }
-
 
 /// Computes net force on particle `p` from a worklist of approximated nodes using AVX intrinsics.
 /// Processes the worklist in batches of 4.
@@ -476,7 +533,11 @@ pub fn collect_approx_nodes(node: &BarnesHutNode, p: ParticleData, theta: f64, w
 /// ```
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx")]
-pub unsafe fn compute_force_simd_avx(p: ParticleData, worklist: &[ApproxNode], g: f64) -> (f64, f64) {
+pub unsafe fn compute_force_simd_avx(
+    p: ParticleData,
+    worklist: &[ApproxNode],
+    g: f64,
+) -> (f64, f64) {
     use std::arch::x86_64::*;
     let mut force_x = 0.0;
     let mut force_y = 0.0;
@@ -511,10 +572,10 @@ pub unsafe fn compute_force_simd_avx(p: ParticleData, worklist: &[ApproxNode], g
         let force_x_v = _mm256_div_pd(_mm256_mul_pd(force_mag_v, dx_v), dist_v);
         let force_y_v = _mm256_div_pd(_mm256_mul_pd(force_mag_v, dy_v), dist_v);
 
-        let sum_low = _mm256_extractf128_pd::<0>(force_x_v);  // Extract lower 128 bits (2 doubles)
+        let sum_low = _mm256_extractf128_pd::<0>(force_x_v); // Extract lower 128 bits (2 doubles)
         let sum_high = _mm256_extractf128_pd::<1>(force_x_v); // Extract upper 128 bits (2 doubles)
-        let sum = _mm_add_pd(sum_low, sum_high);            // Add them together -> (sum[0], sum[1])
-        let sum_halves = _mm_hadd_pd(sum, sum);             // Horizontal add -> (sum[0]+sum[1], garbage)
+        let sum = _mm_add_pd(sum_low, sum_high); // Add them together -> (sum[0], sum[1])
+        let sum_halves = _mm_hadd_pd(sum, sum); // Horizontal add -> (sum[0]+sum[1], garbage)
         force_x += _mm_cvtsd_f64(sum_halves);
 
         let sum_low = _mm256_extractf128_pd::<0>(force_y_v);
@@ -552,7 +613,11 @@ pub unsafe fn compute_force_simd_avx(p: ParticleData, worklist: &[ApproxNode], g
 /// `is_x86_feature_detected!("avx")` has returned true.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx")]
-pub unsafe fn compute_force_simd_avx_low_precision(p: ParticleData, worklist: &[ApproxNode], g: f32) -> (f32, f32) {
+pub unsafe fn compute_force_simd_avx_low_precision(
+    p: ParticleData,
+    worklist: &[ApproxNode],
+    g: f32,
+) -> (f32, f32) {
     use std::arch::x86_64::*;
     let mut force_x = 0.0_f32;
     let mut force_y = 0.0_f32;
@@ -587,14 +652,20 @@ pub unsafe fn compute_force_simd_avx_low_precision(p: ParticleData, worklist: &[
         let force_x_v = _mm256_div_ps(_mm256_mul_ps(force_mag_v, dx_v), dist_v);
         let force_y_v = _mm256_div_ps(_mm256_mul_ps(force_mag_v, dy_v), dist_v);
 
-        let sum256 = _mm256_hadd_ps(force_x_v, force_x_v);  // Horizontal add pairs -> (a+b, c+d, a+b, c+d, e+f, g+h, e+f, g+h)
-        let sum128 = _mm_add_ps(_mm256_extractf128_ps::<0>(sum256), _mm256_extractf128_ps::<1>(sum256));
+        let sum256 = _mm256_hadd_ps(force_x_v, force_x_v); // Horizontal add pairs -> (a+b, c+d, a+b, c+d, e+f, g+h, e+f, g+h)
+        let sum128 = _mm_add_ps(
+            _mm256_extractf128_ps::<0>(sum256),
+            _mm256_extractf128_ps::<1>(sum256),
+        );
         // Now sum128 contains (a+b+e+f, c+d+g+h, a+b+e+f, c+d+g+h)
         let sum64 = _mm_hadd_ps(sum128, sum128); // Contains (a+b+c+d+e+f+g+h, a+b+c+d+e+f+g+h, ...)
         force_x += _mm_cvtss_f32(sum64); // Extract first float (contains total sum)
 
-        let sum256 = _mm256_hadd_ps(force_y_v, force_y_v);  // Horizontal add pairs -> (a+b, c+d, a+b, c+d, e+f, g+h, e+f, g+h)
-        let sum128 = _mm_add_ps(_mm256_extractf128_ps::<0>(sum256), _mm256_extractf128_ps::<1>(sum256));
+        let sum256 = _mm256_hadd_ps(force_y_v, force_y_v); // Horizontal add pairs -> (a+b, c+d, a+b, c+d, e+f, g+h, e+f, g+h)
+        let sum128 = _mm_add_ps(
+            _mm256_extractf128_ps::<0>(sum256),
+            _mm256_extractf128_ps::<1>(sum256),
+        );
         // Now sum128 contains (a+b+e+f, c+d+g+h, a+b+e+f, c+d+g+h)
         let sum64 = _mm_hadd_ps(sum128, sum128); // Contains (a+b+c+d+e+f+g+h, a+b+c+d+e+f+g+h, ...)
         force_y += _mm_cvtss_f32(sum64); // Extract first float (contains total sum)

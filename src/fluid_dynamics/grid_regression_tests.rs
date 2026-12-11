@@ -180,13 +180,20 @@ fn taylor_green_2d(n: usize, amp: f64) -> impl Fn(usize, usize) -> (f64, f64) {
 fn review_3d_diffusion_matches_the_analytic_rate_at_any_resolution_and_axis() {
     let (kappa, dt, steps) = (1e-3, 0.01, 20);
     // (width, height, depth, axis the mode varies along)
-    for &(w, h, d, axis) in &[(10, 10, 10, 0usize), (18, 18, 18, 0), (18, 10, 14, 1), (18, 10, 14, 2)] {
+    for &(w, h, d, axis) in &[
+        (10, 10, 10, 0usize),
+        (18, 18, 18, 0),
+        (18, 10, 14, 1),
+        (18, 10, 14, 2),
+    ] {
         let dx = 1.0 / w as f64;
         let n_axis = [w, h, d][axis];
         let l = fluid_length(n_axis, dx);
-        let mode = move |i: usize, j: usize, k: usize| (PI * from_wall([i, j, k][axis], dx) / l).cos();
+        let mode =
+            move |i: usize, j: usize, k: usize| (PI * from_wall([i, j, k][axis], dx) / l).cos();
 
-        let mut g = FluidGrid3D::with_solver(w, h, d, kappa, 0.0, dt, SolverConfig::new(50)).unwrap();
+        let mut g =
+            FluidGrid3D::with_solver(w, h, d, kappa, 0.0, dt, SolverConfig::new(50)).unwrap();
         set_density_3d(&mut g, |i, j, k| 1.0 + mode(i, j, k));
         for _ in 0..steps {
             g.step();
@@ -264,7 +271,13 @@ fn review_3d_viscosity_matches_taylor_green_decay() {
 #[test]
 fn review_2d_diffusion_rate_does_not_depend_on_the_aspect_ratio() {
     let (kappa, dt, steps) = (1e-3, 0.01, 100);
-    for &(w, h, axis) in &[(34, 34, 0usize), (34, 18, 0), (34, 18, 1), (18, 34, 0), (34, 66, 0)] {
+    for &(w, h, axis) in &[
+        (34, 34, 0usize),
+        (34, 18, 0),
+        (34, 18, 1),
+        (18, 34, 0),
+        (34, 66, 0),
+    ] {
         let dx = 1.0 / w as f64;
         let n_axis = [w, h][axis];
         let l = fluid_length(n_axis, dx);
@@ -336,16 +349,32 @@ fn review_total_mass_is_conserved_by_pure_diffusion() {
     for _ in 0..100 {
         g.step();
     }
-    assert!((fluid_mass_2d(&g) - 1.0).abs() < 1e-6, "oracle self-check: fluid mass {}", fluid_mass_2d(&g));
-    assert!((g.get_total_mass() - 1.0).abs() < 1e-6, "2D reported {} for 1.0 injected", g.get_total_mass());
+    assert!(
+        (fluid_mass_2d(&g) - 1.0).abs() < 1e-6,
+        "oracle self-check: fluid mass {}",
+        fluid_mass_2d(&g)
+    );
+    assert!(
+        (g.get_total_mass() - 1.0).abs() < 1e-6,
+        "2D reported {} for 1.0 injected",
+        g.get_total_mass()
+    );
 
     let mut g = FluidGrid3D::with_solver(8, 8, 8, 0.1, 0.0, 0.1, SolverConfig::new(100)).unwrap();
     g.add_density(4, 4, 4, 1.0).unwrap();
     for _ in 0..100 {
         g.step();
     }
-    assert!((fluid_mass_3d(&g) - 1.0).abs() < 1e-6, "oracle self-check: fluid mass {}", fluid_mass_3d(&g));
-    assert!((g.get_total_mass() - 1.0).abs() < 1e-6, "3D reported {} for 1.0 injected", g.get_total_mass());
+    assert!(
+        (fluid_mass_3d(&g) - 1.0).abs() < 1e-6,
+        "oracle self-check: fluid mass {}",
+        fluid_mass_3d(&g)
+    );
+    assert!(
+        (g.get_total_mass() - 1.0).abs() < 1e-6,
+        "3D reported {} for 1.0 injected",
+        g.get_total_mass()
+    );
 }
 
 /// Kinetic energy is `sum of 1/2 d |v|^2` over the fluid. The base also summed the
@@ -433,39 +462,87 @@ fn review_one_cell_thick_grids_do_not_panic() {
 #[test]
 fn review_non_finite_parameters_are_rejected() {
     for bad in [f64::NAN, f64::INFINITY] {
-        assert!(FluidGrid::new(8, 8, 0.0, 0.0, bad).is_err(), "2D new accepted dt = {bad}");
-        assert!(FluidGrid::new(8, 8, 0.0, bad, 0.1).is_err(), "2D new accepted viscosity = {bad}");
-        assert!(FluidGrid::new(8, 8, bad, 0.0, 0.1).is_err(), "2D new accepted diffusion = {bad}");
-        assert!(FluidGrid3D::new(8, 8, 8, 0.0, 0.0, bad).is_err(), "3D new accepted dt = {bad}");
-        assert!(FluidGrid3D::new(8, 8, 8, 0.0, bad, 0.1).is_err(), "3D new accepted viscosity = {bad}");
-        assert!(FluidGrid3D::new(8, 8, 8, bad, 0.0, 0.1).is_err(), "3D new accepted diffusion = {bad}");
+        assert!(
+            FluidGrid::new(8, 8, 0.0, 0.0, bad).is_err(),
+            "2D new accepted dt = {bad}"
+        );
+        assert!(
+            FluidGrid::new(8, 8, 0.0, bad, 0.1).is_err(),
+            "2D new accepted viscosity = {bad}"
+        );
+        assert!(
+            FluidGrid::new(8, 8, bad, 0.0, 0.1).is_err(),
+            "2D new accepted diffusion = {bad}"
+        );
+        assert!(
+            FluidGrid3D::new(8, 8, 8, 0.0, 0.0, bad).is_err(),
+            "3D new accepted dt = {bad}"
+        );
+        assert!(
+            FluidGrid3D::new(8, 8, 8, 0.0, bad, 0.1).is_err(),
+            "3D new accepted viscosity = {bad}"
+        );
+        assert!(
+            FluidGrid3D::new(8, 8, 8, bad, 0.0, 0.1).is_err(),
+            "3D new accepted diffusion = {bad}"
+        );
 
         let mut g = FluidGrid::new(8, 8, 0.0, 0.0, 0.1).unwrap();
         assert!(g.set_dt(bad).is_err(), "2D set_dt accepted {bad}");
-        assert!(g.set_viscosity(bad).is_err(), "2D set_viscosity accepted {bad}");
-        assert!(g.set_diffusion(bad).is_err(), "2D set_diffusion accepted {bad}");
-        assert_eq!((g.get_dt(), g.get_viscosity(), g.get_diffusion()), (0.1, 0.0, 0.0));
+        assert!(
+            g.set_viscosity(bad).is_err(),
+            "2D set_viscosity accepted {bad}"
+        );
+        assert!(
+            g.set_diffusion(bad).is_err(),
+            "2D set_diffusion accepted {bad}"
+        );
+        assert_eq!(
+            (g.get_dt(), g.get_viscosity(), g.get_diffusion()),
+            (0.1, 0.0, 0.0)
+        );
 
         let mut g = FluidGrid3D::new(8, 8, 8, 0.0, 0.0, 0.1).unwrap();
         assert!(g.set_dt(bad).is_err(), "3D set_dt accepted {bad}");
-        assert!(g.set_viscosity(bad).is_err(), "3D set_viscosity accepted {bad}");
-        assert!(g.set_diffusion(bad).is_err(), "3D set_diffusion accepted {bad}");
-        assert_eq!((g.get_dt(), g.get_viscosity(), g.get_diffusion()), (0.1, 0.0, 0.0));
+        assert!(
+            g.set_viscosity(bad).is_err(),
+            "3D set_viscosity accepted {bad}"
+        );
+        assert!(
+            g.set_diffusion(bad).is_err(),
+            "3D set_diffusion accepted {bad}"
+        );
+        assert_eq!(
+            (g.get_dt(), g.get_viscosity(), g.get_diffusion()),
+            (0.1, 0.0, 0.0)
+        );
     }
 
     // Zero iterations: refused, or clamped to the setter's documented minimum of 1.
     if let Ok(g) = FluidGrid::with_solver(8, 8, 0.0, 0.0, 0.1, SolverConfig::new(0)) {
-        assert!(g.get_solver_iterations() >= 1, "2D with_solver kept 0 iterations");
+        assert!(
+            g.get_solver_iterations() >= 1,
+            "2D with_solver kept 0 iterations"
+        );
     }
     if let Ok(g) = FluidGrid3D::with_solver(8, 8, 8, 0.0, 0.0, 0.1, SolverConfig::new(0)) {
-        assert!(g.get_solver_iterations() >= 1, "3D with_solver kept 0 iterations");
+        assert!(
+            g.get_solver_iterations() >= 1,
+            "3D with_solver kept 0 iterations"
+        );
     }
     let mut g = FluidGrid::new(8, 8, 0.0, 0.0, 0.1).unwrap();
     g.set_solver_config(SolverConfig::new(0)).unwrap();
-    assert!(g.get_solver_iterations() >= 1, "2D set_solver_config kept 0 iterations");
+    assert!(
+        g.get_solver_iterations() >= 1,
+        "2D set_solver_config kept 0 iterations"
+    );
     let mut g = FluidGrid3D::new(8, 8, 8, 0.0, 0.0, 0.1).unwrap();
     g.set_solver_config(SolverConfig::new(0)).unwrap();
-    assert!(g.get_solver_iterations() >= 1, "3D set_solver_config kept 0 iterations");
+    assert!(
+        g.get_solver_iterations() >= 1,
+        "3D set_solver_config kept 0 iterations"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -479,20 +556,44 @@ fn review_non_finite_parameters_are_rejected() {
 fn review_non_finite_sources_are_rejected() {
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let mut g = FluidGrid::new(16, 16, 0.0, 0.0, 0.1).unwrap();
-        assert!(g.add_density(8, 8, bad).is_err(), "2D add_density accepted {bad}");
-        assert!(g.add_velocity(8, 8, bad, 0.0).is_err(), "2D add_velocity accepted vx = {bad}");
-        assert!(g.add_velocity(8, 8, 0.0, bad).is_err(), "2D add_velocity accepted vy = {bad}");
+        assert!(
+            g.add_density(8, 8, bad).is_err(),
+            "2D add_density accepted {bad}"
+        );
+        assert!(
+            g.add_velocity(8, 8, bad, 0.0).is_err(),
+            "2D add_velocity accepted vx = {bad}"
+        );
+        assert!(
+            g.add_velocity(8, 8, 0.0, bad).is_err(),
+            "2D add_velocity accepted vy = {bad}"
+        );
         for _ in 0..5 {
             g.step();
         }
-        assert!(g.validate_state().is_ok(), "2D grid was poisoned by a refused source");
+        assert!(
+            g.validate_state().is_ok(),
+            "2D grid was poisoned by a refused source"
+        );
 
         let mut g = FluidGrid3D::new(8, 8, 8, 0.0, 0.0, 0.1).unwrap();
-        assert!(g.add_density(4, 4, 4, bad).is_err(), "3D add_density accepted {bad}");
-        assert!(g.add_velocity(4, 4, 4, bad, 0.0, 0.0).is_err(), "3D add_velocity accepted vx = {bad}");
-        assert!(g.add_velocity(4, 4, 4, 0.0, 0.0, bad).is_err(), "3D add_velocity accepted vz = {bad}");
+        assert!(
+            g.add_density(4, 4, 4, bad).is_err(),
+            "3D add_density accepted {bad}"
+        );
+        assert!(
+            g.add_velocity(4, 4, 4, bad, 0.0, 0.0).is_err(),
+            "3D add_velocity accepted vx = {bad}"
+        );
+        assert!(
+            g.add_velocity(4, 4, 4, 0.0, 0.0, bad).is_err(),
+            "3D add_velocity accepted vz = {bad}"
+        );
         g.step();
-        assert!(g.validate_state().is_ok(), "3D grid was poisoned by a refused source");
+        assert!(
+            g.validate_state().is_ok(),
+            "3D grid was poisoned by a refused source"
+        );
     }
 }
 
@@ -514,7 +615,8 @@ fn relaxation_pressure(config: SolverConfig) -> SolverConfig {
 fn review_solver_type_selects_the_solver() {
     let n = 34;
     let left_after = |config: SolverConfig| {
-        let mut g = FluidGrid::with_solver(n, n, 0.0, 0.0, 1e-9, relaxation_pressure(config)).unwrap();
+        let mut g =
+            FluidGrid::with_solver(n, n, 0.0, 0.0, 1e-9, relaxation_pressure(config)).unwrap();
         set_velocity_2d(&mut g, discrete_gradient_2d(n, n));
         let before = fluid_speed_sq_2d(&g);
         g.step();
@@ -524,7 +626,10 @@ fn review_solver_type_selects_the_solver() {
     let sor = left_after(SolverConfig::sor(30, 1.9));
     let jacobi = left_after(SolverConfig::jacobi(30));
     assert!(sor < 0.1 * gs, "SOR left {sor:.4e}, Gauss-Seidel {gs:.4e}");
-    assert!(jacobi > gs, "Jacobi left {jacobi:.4e}, Gauss-Seidel {gs:.4e}");
+    assert!(
+        jacobi > gs,
+        "Jacobi left {jacobi:.4e}, Gauss-Seidel {gs:.4e}"
+    );
 }
 
 /// Jacobi's contraction of one Fourier mode is known exactly. The diffusion system is
@@ -567,7 +672,8 @@ fn review_jacobi_contracts_a_mode_at_its_exact_rate() {
     );
 
     // Gauss-Seidel on the same problem is closer to the converged 1/(1 + aμ).
-    let mut g = FluidGrid::with_solver(n, h, 0.0, 0.0, dt, SolverConfig::gauss_seidel(sweeps)).unwrap();
+    let mut g =
+        FluidGrid::with_solver(n, h, 0.0, 0.0, dt, SolverConfig::gauss_seidel(sweeps)).unwrap();
     set_density_2d(&mut g, |i, _| 1.0 + mode(i));
     g.step();
     g.set_diffusion(kappa).unwrap();
@@ -591,30 +697,47 @@ fn review_jacobi_contracts_a_mode_at_its_exact_rate() {
 #[test]
 fn review_sor_with_unit_relaxation_is_gauss_seidel() {
     let run_2d = |config: SolverConfig| {
-        let mut g = FluidGrid::with_solver(20, 14, 0.02, 0.01, 0.05, relaxation_pressure(config)).unwrap();
+        let mut g =
+            FluidGrid::with_solver(20, 14, 0.02, 0.01, 0.05, relaxation_pressure(config)).unwrap();
         set_velocity_2d(&mut g, taylor_green_2d(20, 0.3));
         set_density_2d(&mut g, |i, j| (i * j) as f64 * 0.01);
         for _ in 0..5 {
             g.step();
         }
-        (0..20).flat_map(|i| (0..14).map(move |j| (i, j))).map(|(i, j)| g.get_velocity(i, j).unwrap().0 + g.get_density(i, j).unwrap()).collect::<Vec<_>>()
+        (0..20)
+            .flat_map(|i| (0..14).map(move |j| (i, j)))
+            .map(|(i, j)| g.get_velocity(i, j).unwrap().0 + g.get_density(i, j).unwrap())
+            .collect::<Vec<_>>()
     };
-    let (gs, sor) = (run_2d(SolverConfig::gauss_seidel(6)), run_2d(SolverConfig::sor(6, 1.0)));
+    let (gs, sor) = (
+        run_2d(SolverConfig::gauss_seidel(6)),
+        run_2d(SolverConfig::sor(6, 1.0)),
+    );
     for (a, b) in gs.iter().zip(&sor) {
         assert!((a - b).abs() <= 1e-12 * a.abs().max(1.0), "2D: {a} vs {b}");
     }
 
     let run_3d = |config: SolverConfig| {
-        let mut g = FluidGrid3D::with_solver(10, 9, 8, 0.02, 0.01, 0.05, relaxation_pressure(config)).unwrap();
-        set_velocity_3d(&mut g, |i, j, k| ((j * k) as f64 * 0.01, (i + k) as f64 * 0.01, 0.0));
+        let mut g =
+            FluidGrid3D::with_solver(10, 9, 8, 0.02, 0.01, 0.05, relaxation_pressure(config))
+                .unwrap();
+        set_velocity_3d(&mut g, |i, j, k| {
+            ((j * k) as f64 * 0.01, (i + k) as f64 * 0.01, 0.0)
+        });
         for _ in 0..3 {
             g.step();
         }
         let (u, v, w) = g.get_velocity(4, 4, 4).unwrap();
         u + v + w
     };
-    let (gs, sor) = (run_3d(SolverConfig::gauss_seidel(6)), run_3d(SolverConfig::sor(6, 1.0)));
-    assert!((gs - sor).abs() <= 1e-12 * gs.abs().max(1.0), "3D: {gs} vs {sor}");
+    let (gs, sor) = (
+        run_3d(SolverConfig::gauss_seidel(6)),
+        run_3d(SolverConfig::sor(6, 1.0)),
+    );
+    assert!(
+        (gs - sor).abs() <= 1e-12 * gs.abs().max(1.0),
+        "3D: {gs} vs {sor}"
+    );
 }
 
 /// `SolverConfig::sor` asserted its factor, a panic in library code. It now builds
@@ -624,20 +747,46 @@ fn review_sor_with_unit_relaxation_is_gauss_seidel() {
 fn review_invalid_solver_configs_are_rejected_not_panicking() {
     for bad in [0.0, 2.0, -0.5, 2.5, f64::NAN, f64::INFINITY] {
         let config = SolverConfig::sor(4, bad);
-        assert!(FluidGrid::with_solver(8, 8, 0.0, 0.0, 0.1, config).is_err(), "2D accepted relaxation {bad}");
-        assert!(FluidGrid3D::with_solver(8, 8, 8, 0.0, 0.0, 0.1, config).is_err(), "3D accepted relaxation {bad}");
+        assert!(
+            FluidGrid::with_solver(8, 8, 0.0, 0.0, 0.1, config).is_err(),
+            "2D accepted relaxation {bad}"
+        );
+        assert!(
+            FluidGrid3D::with_solver(8, 8, 8, 0.0, 0.0, 0.1, config).is_err(),
+            "3D accepted relaxation {bad}"
+        );
 
         let mut g = FluidGrid::new(8, 8, 0.0, 0.0, 0.1).unwrap();
-        assert!(g.set_solver_config(config).is_err(), "2D set_solver_config accepted relaxation {bad}");
-        assert_eq!(g.get_solver_config().solver_type, SolverType::GaussSeidel, "2D config changed on error");
+        assert!(
+            g.set_solver_config(config).is_err(),
+            "2D set_solver_config accepted relaxation {bad}"
+        );
+        assert_eq!(
+            g.get_solver_config().solver_type,
+            SolverType::GaussSeidel,
+            "2D config changed on error"
+        );
         let mut g = FluidGrid3D::new(8, 8, 8, 0.0, 0.0, 0.1).unwrap();
-        assert!(g.set_solver_config(config).is_err(), "3D set_solver_config accepted relaxation {bad}");
-        assert_eq!(g.get_solver_config().solver_type, SolverType::GaussSeidel, "3D config changed on error");
+        assert!(
+            g.set_solver_config(config).is_err(),
+            "3D set_solver_config accepted relaxation {bad}"
+        );
+        assert_eq!(
+            g.get_solver_config().solver_type,
+            SolverType::GaussSeidel,
+            "3D config changed on error"
+        );
     }
     for bad in [0.0, 1.0, -1e-6, f64::NAN, f64::INFINITY] {
         let config = SolverConfig::default().with_pressure_tolerance(bad, 50);
-        assert!(FluidGrid::with_solver(8, 8, 0.0, 0.0, 0.1, config).is_err(), "2D accepted tolerance {bad}");
-        assert!(FluidGrid3D::with_solver(8, 8, 8, 0.0, 0.0, 0.1, config).is_err(), "3D accepted tolerance {bad}");
+        assert!(
+            FluidGrid::with_solver(8, 8, 0.0, 0.0, 0.1, config).is_err(),
+            "2D accepted tolerance {bad}"
+        );
+        assert!(
+            FluidGrid3D::with_solver(8, 8, 8, 0.0, 0.0, 0.1, config).is_err(),
+            "3D accepted tolerance {bad}"
+        );
     }
     let mut g = FluidGrid::new(8, 8, 0.0, 0.0, 0.1).unwrap();
     assert!(g.set_solver_config(SolverConfig::sor(4, 1.5)).is_ok());
@@ -664,11 +813,21 @@ fn review_default_projection_removes_most_of_a_smooth_divergence() {
         fluid_speed_sq_2d(&g) / before
     };
     let left = left_after(SolverConfig::default());
-    assert!(left < 0.01, "one default step left {:.2}% of a gradient field's energy", 100.0 * left);
-    assert!(left < 1e-6, "one default step left {left:.3e} of a gradient field's energy");
+    assert!(
+        left < 0.01,
+        "one default step left {:.2}% of a gradient field's energy",
+        100.0 * left
+    );
+    assert!(
+        left < 1e-6,
+        "one default step left {left:.3e} of a gradient field's energy"
+    );
     // The collocated scheme's floor for this mode, which only a converged solve reaches.
     let tight = left_after(SolverConfig::default().with_pressure_tolerance(1e-8, 400));
-    assert!(tight < 10.0 * collocated_residual_2d(n, n) + 1e-12, "left {tight:.3e}");
+    assert!(
+        tight < 10.0 * collocated_residual_2d(n, n) + 1e-12,
+        "left {tight:.3e}"
+    );
 }
 
 /// Same, 3D: one default step at 34³ removes all but about 5e-8 of a gradient field
@@ -680,7 +839,9 @@ fn review_3d_default_projection_removes_most_of_a_smooth_divergence() {
     let dx = 1.0 / n as f64;
     let l = fluid_length(n, dx);
     let phi = move |i: f64, j: f64, k: f64| {
-        (PI * (i - 0.5) * dx / l).cos() * (PI * (j - 0.5) * dx / l).cos() * (PI * (k - 0.5) * dx / l).cos()
+        (PI * (i - 0.5) * dx / l).cos()
+            * (PI * (j - 0.5) * dx / l).cos()
+            * (PI * (k - 0.5) * dx / l).cos()
     };
     let field = move |i: usize, j: usize, k: usize| {
         let (x, y, z) = (i as f64, j as f64, k as f64);
@@ -715,7 +876,10 @@ fn review_3d_default_projection_removes_most_of_a_smooth_divergence() {
     let t = PI / (n - 2) as f64;
     let floor = (1.0 - (t.sin().powi(2)) / (4.0 * (t / 2.0).sin().powi(2))).powi(4);
     let tight = left_after(SolverConfig::default().with_pressure_tolerance(1e-8, 400));
-    assert!(tight < 10.0 * floor + 1e-12, "a converged 3D step left {tight:.3e}; floor {floor:.3e}");
+    assert!(
+        tight < 10.0 * floor + 1e-12,
+        "a converged 3D step left {tight:.3e}; floor {floor:.3e}"
+    );
 }
 
 /// Independent reference: the conjugate gradient and 20 000 Gauss-Seidel sweeps
@@ -726,20 +890,36 @@ fn review_conjugate_gradient_matches_a_many_sweep_reference() {
     let (w, h) = (26usize, 18usize);
     let field = |i: usize, j: usize| {
         let (x, y) = (i as f64, j as f64);
-        ((0.37 * x).sin() * (0.23 * y).cos() + 0.1 * ((i * 7 + j * 3) % 5) as f64, (0.19 * x * y).cos() * 0.5)
+        (
+            (0.37 * x).sin() * (0.23 * y).cos() + 0.1 * ((i * 7 + j * 3) % 5) as f64,
+            (0.19 * x * y).cos() * 0.5,
+        )
     };
     let project = |config: SolverConfig| {
         let mut g = FluidGrid::with_solver(w, h, 0.0, 0.0, 1e-9, config).unwrap();
         set_velocity_2d(&mut g, field);
         g.step();
-        (0..w).flat_map(|i| (0..h).map(move |j| (i, j))).map(|(i, j)| g.get_velocity(i, j).unwrap()).collect::<Vec<_>>()
+        (0..w)
+            .flat_map(|i| (0..h).map(move |j| (i, j)))
+            .map(|(i, j)| g.get_velocity(i, j).unwrap())
+            .collect::<Vec<_>>()
     };
     let reference = project(relaxation_pressure(SolverConfig::gauss_seidel(20_000)));
-    let scale = reference.iter().map(|(u, v)| u.abs().max(v.abs())).fold(0.0, f64::max);
+    let scale = reference
+        .iter()
+        .map(|(u, v)| u.abs().max(v.abs()))
+        .fold(0.0, f64::max);
     for (tolerance, agree) in [(1e-10, 1e-8), (1e-4, 2e-3)] {
         let cg = project(SolverConfig::default().with_pressure_tolerance(tolerance, 10_000));
-        let worst = reference.iter().zip(&cg).map(|(a, b)| (a.0 - b.0).abs().max((a.1 - b.1).abs())).fold(0.0, f64::max);
-        assert!(worst < agree * scale, "2D, tolerance {tolerance:e}: max difference {worst:.3e} of {scale:.3e}");
+        let worst = reference
+            .iter()
+            .zip(&cg)
+            .map(|(a, b)| (a.0 - b.0).abs().max((a.1 - b.1).abs()))
+            .fold(0.0, f64::max);
+        assert!(
+            worst < agree * scale,
+            "2D, tolerance {tolerance:e}: max difference {worst:.3e} of {scale:.3e}"
+        );
     }
 
     let n = 10;
@@ -747,18 +927,43 @@ fn review_conjugate_gradient_matches_a_many_sweep_reference() {
         let mut g = FluidGrid3D::with_solver(n, n + 2, n - 1, 0.0, 0.0, 1e-9, config).unwrap();
         set_velocity_3d(&mut g, |i, j, k| {
             let (x, y, z) = (i as f64, j as f64, k as f64);
-            ((0.4 * y).sin() + 0.3 * x, (0.3 * z * x).cos(), 0.2 * ((i + 2 * j + k) % 3) as f64)
+            (
+                (0.4 * y).sin() + 0.3 * x,
+                (0.3 * z * x).cos(),
+                0.2 * ((i + 2 * j + k) % 3) as f64,
+            )
         });
         g.step();
         let mut out = vec![];
-        for i in 0..n { for j in 0..n + 2 { for k in 0..n - 1 { out.push(g.get_velocity(i, j, k).unwrap()); } } }
+        for i in 0..n {
+            for j in 0..n + 2 {
+                for k in 0..n - 1 {
+                    out.push(g.get_velocity(i, j, k).unwrap());
+                }
+            }
+        }
         out
     };
     let reference = project_3d(relaxation_pressure(SolverConfig::gauss_seidel(5_000)));
     let cg = project_3d(SolverConfig::default().with_pressure_tolerance(1e-10, 10_000));
-    let scale = reference.iter().map(|v| v.0.abs().max(v.1.abs()).max(v.2.abs())).fold(0.0, f64::max);
-    let worst = reference.iter().zip(&cg).map(|(a, b)| (a.0 - b.0).abs().max((a.1 - b.1).abs()).max((a.2 - b.2).abs())).fold(0.0, f64::max);
-    assert!(worst < 1e-8 * scale, "3D: max difference {worst:.3e} of {scale:.3e}");
+    let scale = reference
+        .iter()
+        .map(|v| v.0.abs().max(v.1.abs()).max(v.2.abs()))
+        .fold(0.0, f64::max);
+    let worst = reference
+        .iter()
+        .zip(&cg)
+        .map(|(a, b)| {
+            (a.0 - b.0)
+                .abs()
+                .max((a.1 - b.1).abs())
+                .max((a.2 - b.2).abs())
+        })
+        .fold(0.0, f64::max);
+    assert!(
+        worst < 1e-8 * scale,
+        "3D: max difference {worst:.3e} of {scale:.3e}"
+    );
 }
 
 /// The pressure is kept between steps, one field per projection: once a forced
@@ -777,13 +982,20 @@ fn review_pressure_warm_start_and_cap() {
         counts.push(g.get_last_pressure_iterations());
     }
     let (cold, settled) = (counts[0], *counts.last().unwrap());
-    assert!(cold > 0 && 2 * settled < cold, "iterations per step: cold {cold}, settled {settled} ({counts:?})");
+    assert!(
+        cold > 0 && 2 * settled < cold,
+        "iterations per step: cold {cold}, settled {settled} ({counts:?})"
+    );
 
     let capped = SolverConfig::default().with_pressure_tolerance(1e-12, 3);
     let mut g = FluidGrid::with_solver(n, n, 0.0, 0.0, 1e-9, capped).unwrap();
     set_velocity_2d(&mut g, discrete_gradient_2d(n, n));
     g.step();
-    assert_eq!(g.get_last_pressure_iterations(), 6, "two projections, three iterations each");
+    assert_eq!(
+        g.get_last_pressure_iterations(),
+        6,
+        "two projections, three iterations each"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -803,27 +1015,46 @@ fn review_walls_are_no_slip_when_asked() {
     g.step();
     for t in 1..n - 1 {
         // (ghost, fluid) pairs across the left, right, bottom and top walls.
-        for (ghost, fluid) in [((0, t), (1, t)), ((n - 1, t), (n - 2, t)), ((t, 0), (t, 1)), ((t, n - 1), (t, n - 2))] {
+        for (ghost, fluid) in [
+            ((0, t), (1, t)),
+            ((n - 1, t), (n - 2, t)),
+            ((t, 0), (t, 1)),
+            ((t, n - 1), (t, n - 2)),
+        ] {
             let (gu, gv) = g.get_velocity(ghost.0, ghost.1).unwrap();
             let (fu, fv) = g.get_velocity(fluid.0, fluid.1).unwrap();
-            assert!((gu + fu).abs() <= 1e-15 && (gv + fv).abs() <= 1e-15, "wall at {ghost:?}: u {gu:e}/{fu:e}, v {gv:e}/{fv:e}");
+            assert!(
+                (gu + fu).abs() <= 1e-15 && (gv + fv).abs() <= 1e-15,
+                "wall at {ghost:?}: u {gu:e}/{fu:e}, v {gv:e}/{fv:e}"
+            );
         }
     }
 
     let mut g = FluidGrid3D::with_solver(10, 10, 10, 0.0, 1e-3, 0.01, no_slip).unwrap();
-    set_velocity_3d(&mut g, |i, j, k| ((j * k) as f64 * 1e-3, (i * k) as f64 * 1e-3, (i * j) as f64 * 1e-3));
+    set_velocity_3d(&mut g, |i, j, k| {
+        (
+            (j * k) as f64 * 1e-3,
+            (i * k) as f64 * 1e-3,
+            (i * j) as f64 * 1e-3,
+        )
+    });
     g.step();
     for a in 1..9 {
         for b in 1..9 {
             for (ghost, fluid) in [
-                ((0, a, b), (1, a, b)), ((9, a, b), (8, a, b)),
-                ((a, 0, b), (a, 1, b)), ((a, 9, b), (a, 8, b)),
-                ((a, b, 0), (a, b, 1)), ((a, b, 9), (a, b, 8)),
+                ((0, a, b), (1, a, b)),
+                ((9, a, b), (8, a, b)),
+                ((a, 0, b), (a, 1, b)),
+                ((a, 9, b), (a, 8, b)),
+                ((a, b, 0), (a, b, 1)),
+                ((a, b, 9), (a, b, 8)),
             ] {
                 let gv = g.get_velocity(ghost.0, ghost.1, ghost.2).unwrap();
                 let fv = g.get_velocity(fluid.0, fluid.1, fluid.2).unwrap();
                 assert!(
-                    (gv.0 + fv.0).abs() <= 1e-15 && (gv.1 + fv.1).abs() <= 1e-15 && (gv.2 + fv.2).abs() <= 1e-15,
+                    (gv.0 + fv.0).abs() <= 1e-15
+                        && (gv.1 + fv.1).abs() <= 1e-15
+                        && (gv.2 + fv.2).abs() <= 1e-15,
                     "3D wall at {ghost:?}: {gv:?} / {fv:?}"
                 );
             }
@@ -845,7 +1076,9 @@ fn review_no_slip_shear_mode_decays_at_the_dirichlet_rate() {
     let mode = move |i: usize| (2.0 * PI * from_wall(i, dx) / l).sin();
     let middle = (h / 2 - 8)..(h / 2 + 8);
     let amplitude_after = |wall: WallCondition| {
-        let config = SolverConfig::gauss_seidel(40).with_pressure_tolerance(1e-10, 2000).with_wall_condition(wall);
+        let config = SolverConfig::gauss_seidel(40)
+            .with_pressure_tolerance(1e-10, 2000)
+            .with_wall_condition(wall);
         let mut g = FluidGrid::with_solver(w, h, 0.0, nu, dt, config).unwrap();
         set_velocity_2d(&mut g, |i, _| (0.0, 1e-6 * mode(i)));
         for _ in 0..steps {
@@ -863,9 +1096,15 @@ fn review_no_slip_shear_mode_decays_at_the_dirichlet_rate() {
     let a = dt * nu * (w * w) as f64;
     let exact = (1.0 / (1.0 + a * (2.0 - 2.0 * (2.0 * PI / (w - 2) as f64).cos()))).powi(steps);
     let no_slip = amplitude_after(WallCondition::NoSlip);
-    assert!((no_slip - exact).abs() < 1e-6, "no-slip amplitude {no_slip:.8}, Dirichlet mode {exact:.8}");
+    assert!(
+        (no_slip - exact).abs() < 1e-6,
+        "no-slip amplitude {no_slip:.8}, Dirichlet mode {exact:.8}"
+    );
     let free_slip = amplitude_after(WallCondition::FreeSlip);
-    assert!((free_slip - exact).abs() > 1e-3, "free-slip amplitude {free_slip:.8} should not match {exact:.8}");
+    assert!(
+        (free_slip - exact).abs() > 1e-3,
+        "free-slip amplitude {free_slip:.8} should not match {exact:.8}"
+    );
 }
 
 /// The default is free-slip, as the docs now say: the ghost cell copies the
@@ -885,16 +1124,31 @@ fn review_walls_are_free_slip_by_default() {
         let ((gu, gv), (fu, fv)) = (g.get_velocity(t, 0).unwrap(), g.get_velocity(t, 1).unwrap());
         assert_eq!((gu, gv), (fu, -fv), "bottom wall at x = {t}");
     }
-    assert!(g.get_velocity(0, n / 3).unwrap().1.abs() > 1e-4, "the tangential flow at the wall is not zero");
+    assert!(
+        g.get_velocity(0, n / 3).unwrap().1.abs() > 1e-4,
+        "the tangential flow at the wall is not zero"
+    );
 
     let mut g = FluidGrid3D::new(10, 10, 10, 0.0, 1e-3, 0.01).unwrap();
-    set_velocity_3d(&mut g, |i, j, k| ((j * k) as f64 * 1e-3, (i * k) as f64 * 1e-3, (i * j) as f64 * 1e-3));
+    set_velocity_3d(&mut g, |i, j, k| {
+        (
+            (j * k) as f64 * 1e-3,
+            (i * k) as f64 * 1e-3,
+            (i * j) as f64 * 1e-3,
+        )
+    });
     g.step();
     for a in 1..9 {
         for b in 1..9 {
-            let (gv, fv) = (g.get_velocity(0, a, b).unwrap(), g.get_velocity(1, a, b).unwrap());
+            let (gv, fv) = (
+                g.get_velocity(0, a, b).unwrap(),
+                g.get_velocity(1, a, b).unwrap(),
+            );
             assert_eq!(gv, (-fv.0, fv.1, fv.2), "3D left wall at ({a}, {b})");
-            let (gv, fv) = (g.get_velocity(a, b, 9).unwrap(), g.get_velocity(a, b, 8).unwrap());
+            let (gv, fv) = (
+                g.get_velocity(a, b, 9).unwrap(),
+                g.get_velocity(a, b, 8).unwrap(),
+            );
             assert_eq!(gv, (fv.0, fv.1, -fv.2), "3D back wall at ({a}, {b})");
         }
     }
@@ -915,15 +1169,31 @@ fn review_sources_on_the_boundary_ring_are_refused() {
     for x in 0..w {
         for y in 0..h {
             let ring = x == 0 || y == 0 || x == w - 1 || y == h - 1;
-            assert_eq!(g.add_density(x, y, 1.0).is_err(), ring, "add_density({x}, {y})");
-            assert_eq!(g.add_velocity(x, y, 0.0, 0.0).is_err(), ring, "add_velocity({x}, {y})");
+            assert_eq!(
+                g.add_density(x, y, 1.0).is_err(),
+                ring,
+                "add_density({x}, {y})"
+            );
+            assert_eq!(
+                g.add_velocity(x, y, 0.0, 0.0).is_err(),
+                ring,
+                "add_velocity({x}, {y})"
+            );
         }
     }
     // Every fluid cell got 1.0 above; nothing moves, nothing diffuses, nothing is lost.
     g.step();
     let fluid_cells = ((w - 2) * (h - 2)) as f64;
-    assert!((g.get_total_mass() - fluid_cells).abs() < 1e-12, "kept {} of {fluid_cells}", g.get_total_mass());
-    assert_eq!(g.get_density(1, 3).unwrap(), 1.0, "a cell against the wall keeps its dye");
+    assert!(
+        (g.get_total_mass() - fluid_cells).abs() < 1e-12,
+        "kept {} of {fluid_cells}",
+        g.get_total_mass()
+    );
+    assert_eq!(
+        g.get_density(1, 3).unwrap(),
+        1.0,
+        "a cell against the wall keeps its dye"
+    );
 
     let (w, h, d) = (6usize, 5usize, 4usize);
     let mut g = FluidGrid3D::new(w, h, d, 0.0, 0.0, 0.1).unwrap();
@@ -931,14 +1201,26 @@ fn review_sources_on_the_boundary_ring_are_refused() {
         for y in 0..h {
             for z in 0..d {
                 let ring = x == 0 || y == 0 || z == 0 || x == w - 1 || y == h - 1 || z == d - 1;
-                assert_eq!(g.add_density(x, y, z, 1.0).is_err(), ring, "3D add_density({x}, {y}, {z})");
-                assert_eq!(g.add_velocity(x, y, z, 0.0, 0.0, 0.0).is_err(), ring, "3D add_velocity({x}, {y}, {z})");
+                assert_eq!(
+                    g.add_density(x, y, z, 1.0).is_err(),
+                    ring,
+                    "3D add_density({x}, {y}, {z})"
+                );
+                assert_eq!(
+                    g.add_velocity(x, y, z, 0.0, 0.0, 0.0).is_err(),
+                    ring,
+                    "3D add_velocity({x}, {y}, {z})"
+                );
             }
         }
     }
     g.step();
     let fluid_cells = ((w - 2) * (h - 2) * (d - 2)) as f64;
-    assert!((g.get_total_mass() - fluid_cells).abs() < 1e-12, "3D kept {} of {fluid_cells}", g.get_total_mass());
+    assert!(
+        (g.get_total_mass() - fluid_cells).abs() < 1e-12,
+        "3D kept {} of {fluid_cells}",
+        g.get_total_mass()
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -971,8 +1253,14 @@ fn review_2d_viscosity_matches_taylor_green_decay() {
         let amplitude = num / den;
         let exact = discrete_step_factor(2.0 * lowest_mode_eigenvalue(n, dx), nu, dt).powi(steps);
         let analytic = (-nu * 2.0 * (PI / l).powi(2) * dt * steps as f64).exp();
-        assert!((amplitude - exact).abs() < 1e-6, "{n}²: amplitude {amplitude:.6}, exact {exact:.6}");
-        assert!((amplitude - analytic).abs() < 1e-4, "{n}²: amplitude {amplitude:.6}, analytic {analytic:.6}");
+        assert!(
+            (amplitude - exact).abs() < 1e-6,
+            "{n}²: amplitude {amplitude:.6}, exact {exact:.6}"
+        );
+        assert!(
+            (amplitude - analytic).abs() < 1e-4,
+            "{n}²: amplitude {amplitude:.6}, analytic {analytic:.6}"
+        );
     }
 }
 
@@ -998,7 +1286,10 @@ fn review_2d_is_symmetric_under_axis_swap() {
             let (_, v) = g.get_velocity(j, i).unwrap();
             assert!((u - v).abs() < 1e-12, "u({i},{j}) = {u}, v({j},{i}) = {v}");
             let (a, b) = (g.get_density(i, j).unwrap(), g.get_density(j, i).unwrap());
-            assert!((a - b).abs() < 1e-12, "density ({i},{j}) = {a}, ({j},{i}) = {b}");
+            assert!(
+                (a - b).abs() < 1e-12,
+                "density ({i},{j}) = {a}, ({j},{i}) = {b}"
+            );
         }
     }
 }
@@ -1016,12 +1307,13 @@ fn review_large_timestep_stays_bounded() {
         g.step();
         assert!(g.validate_state().is_ok());
         let now = fluid_speed_sq_2d(&g);
-        assert!(now <= energy * (1.0 + 1e-9), "energy grew from {energy} to {now}");
+        assert!(
+            now <= energy * (1.0 + 1e-9),
+            "energy grew from {energy} to {now}"
+        );
         energy = now;
     }
 }
-
-
 
 /// Why the default tolerance is 1e-2. A forced plume with a swirl, run for a second at
 /// 60 Hz: the default's velocity field stays within 1% of a converged solve's, while
@@ -1058,8 +1350,17 @@ fn review_default_pressure_tolerance_matches_a_converged_flow() {
         (num / den).sqrt()
     };
     let default = off(&run(SolverConfig::default()));
-    let old = off(&run(SolverConfig::default().with_pressure_solver(PressureSolver::Relaxation)));
-    assert!(default < 0.01, "the default tolerance's flow is {:.2}% off a converged solve", 100.0 * default);
-    assert!(old > 0.1, "the old relaxation's flow is only {:.2}% off", 100.0 * old);
+    let old = off(&run(
+        SolverConfig::default().with_pressure_solver(PressureSolver::Relaxation)
+    ));
+    assert!(
+        default < 0.01,
+        "the default tolerance's flow is {:.2}% off a converged solve",
+        100.0 * default
+    );
+    assert!(
+        old > 0.1,
+        "the old relaxation's flow is only {:.2}% off",
+        100.0 * old
+    );
 }
-

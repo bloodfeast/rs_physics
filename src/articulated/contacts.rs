@@ -287,9 +287,18 @@ pub(super) fn pair_memory_debt(
 ) -> ((f64, f64, f64), (f64, f64, f64)) {
     let flat = |v: (f64, f64, f64)| sub(v, scale(normal, dot(v, normal)));
     let slid = if memory.hold > 0.0 {
-        let was_a = add(first.prev_position, rotate(first.prev_orientation, memory.local_a));
-        let was_b = add(second.prev_position, rotate(second.prev_orientation, memory.local_b));
-        flat(sub(sub(was_a, was_b), rotate(first.prev_orientation, memory.offset)))
+        let was_a = add(
+            first.prev_position,
+            rotate(first.prev_orientation, memory.local_a),
+        );
+        let was_b = add(
+            second.prev_position,
+            rotate(second.prev_orientation, memory.local_b),
+        );
+        flat(sub(
+            sub(was_a, was_b),
+            rotate(first.prev_orientation, memory.offset),
+        ))
     } else {
         (0.0, 0.0, 0.0)
     };
@@ -330,7 +339,10 @@ pub(super) fn pair_memory_debt(
 /// limit cycle with the body spinning at 0.16 to 0.45 rad/s about the normal and its centre
 /// swinging by 3e-4 m, held in place and never dissipated. The law is
 /// [`crate::forces::friction::twist_friction`].
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 fn untwist(
     out: Correction,
     body: &Gathered,
@@ -358,7 +370,10 @@ fn untwist(
         let turn = Quaternion::from_axis_angle(normal, applied * ease);
         out.rotation = renormalized(turn.multiply(&out.rotation));
     }
-    let owed = dot(turned_since(body.prev_orientation, roll.orientation), normal);
+    let owed = dot(
+        turned_since(body.prev_orientation, roll.orientation),
+        normal,
+    );
     let (applied, total) = twist_friction(owed, ease, *taken, limit);
     *taken = total;
     if applied != 0.0 {
@@ -707,8 +722,8 @@ pub(super) fn capsule_contact(
             let span = scale(axis_a, high - low);
             let end = |s: f64, revive: bool| {
                 let point_a = add(position[a], scale(axis_a, s));
-                let t = dot(sub(point_a, position[b]), axis_b)
-                    .clamp(-half_length[b], half_length[b]);
+                let t =
+                    dot(sub(point_a, position[b]), axis_b).clamp(-half_length[b], half_length[b]);
                 let point_b = add(position[b], scale(axis_b, t));
                 touching(
                     a,
@@ -872,7 +887,11 @@ pub(super) fn pair_patch(
 
     // A tangent basis. Any will do: the eigenvector found in it is a direction in the
     // plane, not a coordinate.
-    let seed = if normal.0.abs() < 0.9 { (1.0, 0.0, 0.0) } else { (0.0, 1.0, 0.0) };
+    let seed = if normal.0.abs() < 0.9 {
+        (1.0, 0.0, 0.0)
+    } else {
+        (0.0, 1.0, 0.0)
+    };
     let first = normalized(cross(normal, seed))?;
     let second = cross(normal, first);
 
@@ -919,7 +938,10 @@ pub(super) struct PairPatch {
 /// One contact from a pair of points on the two axes, or `None` if the capsules are clear
 /// of one another there. The surface points are carried into each body's own frame so
 /// that a later pass can ask where they have moved to.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 fn touching(
     a: usize,
     b: usize,
@@ -1305,7 +1327,10 @@ pub(super) fn ground_contacts(
 /// a sphere's two ends coincide, which makes `K` singular and sends it to the one-end
 /// branch; an upright capsule's second end is above the plane, which gives it a
 /// non-positive depth and no load.
-#[allow(clippy::too_many_arguments, reason = "kept: stale, the fn takes fewer than 8 arguments so the lint does not fire; dropping it is outside an attribute-only pass")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "kept: stale, the fn takes fewer than 8 arguments so the lint does not fire; dropping it is outside an attribute-only pass"
+)]
 pub(super) fn solve_ground_normal(
     contact: GroundContact,
     body: &Gathered,
@@ -1316,18 +1341,20 @@ pub(super) fn solve_ground_normal(
     let mut out = Correction::none();
     let mut patch = patch;
     let spent = &mut patch.spent;
-    let GroundContact { body: index, local, .. } = contact;
+    let GroundContact {
+        body: index, local, ..
+    } = contact;
     out.body = index;
 
     let arm = [
         rotate(body.now.orientation, local[0]),
         rotate(body.now.orientation, local[1]),
     ];
-    let at = [add(body.now.position, arm[0]), add(body.now.position, arm[1])];
-    let depth = [
-        distance - dot(normal, at[0]),
-        distance - dot(normal, at[1]),
+    let at = [
+        add(body.now.position, arm[0]),
+        add(body.now.position, arm[1]),
     ];
+    let depth = [distance - dot(normal, at[0]), distance - dot(normal, at[1])];
     if depth[0] <= 0.0 && depth[1] <= 0.0 {
         return (out, patch);
     }
@@ -1360,7 +1387,8 @@ pub(super) fn solve_ground_normal(
     );
     patch.local_load = rotate_inv(body.now.orientation, load);
 
-    let was = |local: (f64, f64, f64)| add(body.prev_position, rotate(body.prev_orientation, local));
+    let was =
+        |local: (f64, f64, f64)| add(body.prev_position, rotate(body.prev_orientation, local));
     for end in 0..2 {
         if share[end] <= 0.0 {
             continue;
@@ -1370,7 +1398,11 @@ pub(super) fn solve_ground_normal(
         // `Correction::free_translation`.
         let slid = sub(at[end], was(local[end]));
         let driven = (-dot(slid, normal)).clamp(0.0, depth[end]);
-        let part = if depth[end] > 0.0 { driven / depth[end] } else { 0.0 };
+        let part = if depth[end] > 0.0 {
+            driven / depth[end]
+        } else {
+            0.0
+        };
         spent.normal += share[end];
         spent.driven += share[end] * part;
         for (fraction, charge) in [(part, Charge::Moving), (1.0 - part, Charge::Free)] {
@@ -1396,7 +1428,10 @@ pub(super) fn solve_ground_normal(
 /// See [`solve_contact_friction`] for why the gate is the normal impulse this step spent
 /// rather than the overlap that is left, and the module header on [`super`] for why the
 /// two halves are separate sub-passes.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 pub(super) fn solve_ground_friction(
     contact: GroundContact,
     body: &Gathered,
@@ -1434,7 +1469,10 @@ pub(super) fn solve_ground_friction(
 
 /// The body of the above, with the running totals borrowed rather than moved through, so
 /// that its half-dozen early returns have one thing to return.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 fn ground_friction(
     contact: GroundContact,
     body: &Gathered,
@@ -1450,7 +1488,9 @@ fn ground_friction(
     roll: Option<RollMemory>,
 ) -> Correction {
     let mut out = Correction::none();
-    let GroundContact { body: index, local, .. } = contact;
+    let GroundContact {
+        body: index, local, ..
+    } = contact;
     out.body = index;
 
     let arm = [
@@ -1503,13 +1543,19 @@ fn ground_friction(
         // risen off the plane, because then the body has rolled and the memory is about
         // somewhere else. See [`Anchor`].
         let anchor = anchor.filter(|anchor| {
-            let at = add(body.now.position, rotate(body.now.orientation, anchor.local));
+            let at = add(
+                body.now.position,
+                rotate(body.now.orientation, anchor.local),
+            );
             distance - dot(normal, at) > 0.0
         });
         let stored = match anchor {
             Some(anchor) => {
                 let stuck = add(anchor.position, rotate(anchor.orientation, anchor.local));
-                let then = add(body.prev_position, rotate(body.prev_orientation, anchor.local));
+                let then = add(
+                    body.prev_position,
+                    rotate(body.prev_orientation, anchor.local),
+                );
                 flat(sub(then, stuck))
             }
             None => (0.0, 0.0, 0.0),
@@ -1577,7 +1623,16 @@ fn ground_friction(
     // slide anchor's stuck point and so came back as velocity: measured on a capsule laid
     // across a 10 degree slope, a two-step cycle at 2e-3 to 7e-3 rad/s and 3e-3 m/s.
     if let Some(roll) = roll {
-        out = untwist(out, body, normal, sub(arm[1], arm[0]), friction, spent.normal, twist, roll);
+        out = untwist(
+            out,
+            body,
+            normal,
+            sub(arm[1], arm[0]),
+            friction,
+            spent.normal,
+            twist,
+            roll,
+        );
     }
     out
 }
@@ -1610,7 +1665,10 @@ fn ground_friction(
 ///
 /// Reads only; the caller applies. Writes no running total, because the pass runs once a
 /// step and there is nothing for a second one to carry.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 pub(super) fn solve_contact_velocity_normal(
     contact: Contact,
     first: &Gathered,
@@ -1666,7 +1724,13 @@ pub(super) fn solve_contact_velocity_normal(
     // missing whatever this sibling half just applied.
     spent.driven = (spent.driven + lambda).max(0.0);
     let push = scale(normal, lambda);
-    accumulate(&mut out[0], &first.now, ra, scale(push, -1.0), Charge::Still);
+    accumulate(
+        &mut out[0],
+        &first.now,
+        ra,
+        scale(push, -1.0),
+        Charge::Still,
+    );
     accumulate(&mut out[1], &second.now, rb, push, Charge::Still);
     (out, spent)
 }
@@ -1784,7 +1848,10 @@ pub(super) fn solve_contact_velocity_friction(
 /// The arm is where the patch's load stands, which the normal sub-pass worked out and
 /// [`Patch`] carried: the plane pushes where the load is, so that is where taking some of
 /// the push back has to act.
-#[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+)]
 pub(super) fn solve_ground_velocity_normal(
     contact: GroundContact,
     body: &Gathered,

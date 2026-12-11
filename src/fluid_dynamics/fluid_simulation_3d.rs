@@ -3,12 +3,18 @@
 //! This module extends the 2D fluid simulation to three dimensions,
 //! implementing Jos Stam's stable fluid solver for volumetric simulations.
 
-use crate::utils::PhysicsError;
-use super::validation::{validate_dimensions_3d, validate_finite, validate_non_negative, validate_positive, validate_position_3d};
-use super::solver::{
-    pcg_solve, AdvectionScheme, BoundaryType, PressureSolver, SolverConfig, SolverType, VorticityConfinement,
+use super::fluid_simulation::{
+    cell_offset, confinement_scale, fit, SolveScratch, MIC_SIGMA, MIC_TAU,
 };
-use super::fluid_simulation::{cell_offset, confinement_scale, fit, SolveScratch, MIC_SIGMA, MIC_TAU};
+use super::solver::{
+    pcg_solve, AdvectionScheme, BoundaryType, PressureSolver, SolverConfig, SolverType,
+    VorticityConfinement,
+};
+use super::validation::{
+    validate_dimensions_3d, validate_finite, validate_non_negative, validate_position_3d,
+    validate_positive,
+};
+use crate::utils::PhysicsError;
 
 /// Buffers `step` reuses, so a step allocates nothing once the first has sized them.
 /// The option buffers are sized the first time their option runs.
@@ -113,7 +119,15 @@ impl FluidGrid3D {
         viscosity: f64,
         dt: f64,
     ) -> Result<Self, PhysicsError> {
-        Self::with_solver(width, height, depth, diffusion, viscosity, dt, SolverConfig::default())
+        Self::with_solver(
+            width,
+            height,
+            depth,
+            diffusion,
+            viscosity,
+            dt,
+            SolverConfig::default(),
+        )
     }
 
     /// Creates a new 3D fluid simulation grid with custom solver configuration.
@@ -169,8 +183,12 @@ impl FluidGrid3D {
     /// layer, which every step overwrites.
     fn validate_fluid_cell(&self, x: usize, y: usize, z: usize) -> Result<(), PhysicsError> {
         validate_position_3d(x, y, z, self.width, self.height, self.depth)?;
-        if x == 0 || y == 0 || z == 0
-            || x == self.width - 1 || y == self.height - 1 || z == self.depth - 1
+        if x == 0
+            || y == 0
+            || z == 0
+            || x == self.width - 1
+            || y == self.height - 1
+            || z == self.depth - 1
         {
             return Err(PhysicsError::CalculationError(format!(
                 "({x}, {y}, {z}) is in the boundary layer, which every step overwrites; \
@@ -188,7 +206,13 @@ impl FluidGrid3D {
     ///
     /// Returns an error if the position is out of bounds or in the boundary layer
     /// (which the next step would overwrite), or `amount` is not finite.
-    pub fn add_density(&mut self, x: usize, y: usize, z: usize, amount: f64) -> Result<(), PhysicsError> {
+    pub fn add_density(
+        &mut self,
+        x: usize,
+        y: usize,
+        z: usize,
+        amount: f64,
+    ) -> Result<(), PhysicsError> {
         self.validate_fluid_cell(x, y, z)?;
         validate_finite(amount, "amount")?;
         let idx = self.get_index(x, y, z);
@@ -201,7 +225,15 @@ impl FluidGrid3D {
     ///
     /// Returns an error if the position is out of bounds or in the boundary layer,
     /// or a component is not finite.
-    pub fn add_velocity(&mut self, x: usize, y: usize, z: usize, vx: f64, vy: f64, vz: f64) -> Result<(), PhysicsError> {
+    pub fn add_velocity(
+        &mut self,
+        x: usize,
+        y: usize,
+        z: usize,
+        vx: f64,
+        vy: f64,
+        vz: f64,
+    ) -> Result<(), PhysicsError> {
         self.validate_fluid_cell(x, y, z)?;
         if !vx.is_finite() || !vy.is_finite() || !vz.is_finite() {
             return Err(PhysicsError::InvalidVelocity);
@@ -231,7 +263,12 @@ impl FluidGrid3D {
         let mut velocity_z = std::mem::take(&mut self.velocity_z);
         let mut density = std::mem::take(&mut self.density);
         let size = self.width * self.height * self.depth;
-        for v in [&mut ws.velocity_x0, &mut ws.velocity_y0, &mut ws.velocity_z0, &mut ws.density0] {
+        for v in [
+            &mut ws.velocity_x0,
+            &mut ws.velocity_y0,
+            &mut ws.velocity_z0,
+            &mut ws.density0,
+        ] {
             fit(v, size);
         }
 
@@ -250,14 +287,40 @@ impl FluidGrid3D {
         // Diffuse velocity
         {
             let a = self.dt * self.viscosity * inv_h_sq;
-            self.lin_solve(BoundaryType::VelocityX, &mut ws.velocity_x0, &velocity_x, a, 1.0 + 6.0 * a, &mut ws.solve.jacobi);
-            self.lin_solve(BoundaryType::VelocityY, &mut ws.velocity_y0, &velocity_y, a, 1.0 + 6.0 * a, &mut ws.solve.jacobi);
-            self.lin_solve(BoundaryType::VelocityZ, &mut ws.velocity_z0, &velocity_z, a, 1.0 + 6.0 * a, &mut ws.solve.jacobi);
+            self.lin_solve(
+                BoundaryType::VelocityX,
+                &mut ws.velocity_x0,
+                &velocity_x,
+                a,
+                1.0 + 6.0 * a,
+                &mut ws.solve.jacobi,
+            );
+            self.lin_solve(
+                BoundaryType::VelocityY,
+                &mut ws.velocity_y0,
+                &velocity_y,
+                a,
+                1.0 + 6.0 * a,
+                &mut ws.solve.jacobi,
+            );
+            self.lin_solve(
+                BoundaryType::VelocityZ,
+                &mut ws.velocity_z0,
+                &velocity_z,
+                a,
+                1.0 + 6.0 * a,
+                &mut ws.solve.jacobi,
+            );
         }
 
         // Project velocity
-        let mut pressure_iterations =
-            self.project(&mut ws.velocity_x0, &mut ws.velocity_y0, &mut ws.velocity_z0, &mut pressure, &mut ws.solve);
+        let mut pressure_iterations = self.project(
+            &mut ws.velocity_x0,
+            &mut ws.velocity_y0,
+            &mut ws.velocity_z0,
+            &mut pressure,
+            &mut ws.solve,
+        );
 
         // Advect velocity, into the buffers the old velocity held
         match self.solver_config.advection {
@@ -268,7 +331,15 @@ impl FluidGrid3D {
                 self.advect(BoundaryType::VelocityZ, &mut velocity_z, w, u, v, w);
             }
             AdvectionScheme::MacCormack => {
-                let Workspace { velocity_x0: u, velocity_y0: v, velocity_z0: w, back, low, high, .. } = &mut ws;
+                let Workspace {
+                    velocity_x0: u,
+                    velocity_y0: v,
+                    velocity_z0: w,
+                    back,
+                    low,
+                    high,
+                    ..
+                } = &mut ws;
                 let (u, v, w): (&[f64], &[f64], &[f64]) = (u, v, w);
                 for (bt, out, source) in [
                     (BoundaryType::VelocityX, &mut velocity_x, u),
@@ -280,7 +351,9 @@ impl FluidGrid3D {
             }
         }
 
-        if self.solver_config.vorticity_confinement == VorticityConfinement::MatchNumericalDissipation {
+        if self.solver_config.vorticity_confinement
+            == VorticityConfinement::MatchNumericalDissipation
+        {
             self.confine_vorticity(
                 [&mut velocity_x, &mut velocity_y, &mut velocity_z],
                 [&ws.velocity_x0, &ws.velocity_y0, &ws.velocity_z0],
@@ -289,22 +362,47 @@ impl FluidGrid3D {
         }
 
         // Project again
-        pressure_iterations +=
-            self.project(&mut velocity_x, &mut velocity_y, &mut velocity_z, &mut pressure_after_advection, &mut ws.solve);
+        pressure_iterations += self.project(
+            &mut velocity_x,
+            &mut velocity_y,
+            &mut velocity_z,
+            &mut pressure_after_advection,
+            &mut ws.solve,
+        );
 
         // Diffuse density
         {
             let a = self.dt * self.diffusion * inv_h_sq;
-            self.lin_solve(BoundaryType::Density, &mut ws.density0, &density, a, 1.0 + 6.0 * a, &mut ws.solve.jacobi);
+            self.lin_solve(
+                BoundaryType::Density,
+                &mut ws.density0,
+                &density,
+                a,
+                1.0 + 6.0 * a,
+                &mut ws.solve.jacobi,
+            );
         }
 
         // Advect density
         match self.solver_config.advection {
             AdvectionScheme::SemiLagrangian => {
-                self.advect(BoundaryType::Density, &mut density, &ws.density0, &velocity_x, &velocity_y, &velocity_z);
+                self.advect(
+                    BoundaryType::Density,
+                    &mut density,
+                    &ws.density0,
+                    &velocity_x,
+                    &velocity_y,
+                    &velocity_z,
+                );
             }
             AdvectionScheme::MacCormack => {
-                let Workspace { density0, back, low, high, .. } = &mut ws;
+                let Workspace {
+                    density0,
+                    back,
+                    low,
+                    high,
+                    ..
+                } = &mut ws;
                 self.advect_maccormack(
                     BoundaryType::Density,
                     &mut density,
@@ -339,12 +437,28 @@ impl FluidGrid3D {
         let ws = &self.workspace;
         let s = &ws.solve;
         let vecs: [&Vec<f64>; 22] = [
-            &self.density, &self.velocity_x, &self.velocity_y, &self.velocity_z,
-            &self.pressure[0], &self.pressure[1], &self.precon,
-            &s.jacobi, &s.rhs, &s.relax_pressure, &s.relax_divergence,
-            &ws.velocity_x0, &ws.velocity_y0, &ws.velocity_z0, &ws.density0,
-            &ws.back, &ws.low, &ws.high,
-            &ws.omega[0], &ws.omega[1], &ws.omega[2], &ws.omega[3],
+            &self.density,
+            &self.velocity_x,
+            &self.velocity_y,
+            &self.velocity_z,
+            &self.pressure[0],
+            &self.pressure[1],
+            &self.precon,
+            &s.jacobi,
+            &s.rhs,
+            &s.relax_pressure,
+            &s.relax_divergence,
+            &ws.velocity_x0,
+            &ws.velocity_y0,
+            &ws.velocity_z0,
+            &ws.density0,
+            &ws.back,
+            &ws.low,
+            &ws.high,
+            &ws.omega[0],
+            &ws.omega[1],
+            &ws.omega[2],
+            &ws.omega[3],
         ];
         let fields: usize = vecs.iter().map(|v| v.capacity()).sum();
         (fields + s.pcg.capacity()) * std::mem::size_of::<f64>()
@@ -370,10 +484,19 @@ impl FluidGrid3D {
     }
 
     /// Gets the velocity components at a specific grid position.
-    pub fn get_velocity(&self, x: usize, y: usize, z: usize) -> Result<(f64, f64, f64), PhysicsError> {
+    pub fn get_velocity(
+        &self,
+        x: usize,
+        y: usize,
+        z: usize,
+    ) -> Result<(f64, f64, f64), PhysicsError> {
         validate_position_3d(x, y, z, self.width, self.height, self.depth)?;
         let idx = self.get_index(x, y, z);
-        Ok((self.velocity_x[idx], self.velocity_y[idx], self.velocity_z[idx]))
+        Ok((
+            self.velocity_x[idx],
+            self.velocity_y[idx],
+            self.velocity_z[idx],
+        ))
     }
 
     /// Converts 3D coordinates to a 1D array index.
@@ -448,31 +571,49 @@ impl FluidGrid3D {
     }
 
     /// Writes `-h/2 · (central-difference divergence)` into the fluid cells of `div`.
-    fn divergence(&self, velocity_x: &[f64], velocity_y: &[f64], velocity_z: &[f64], div: &mut [f64]) {
+    fn divergence(
+        &self,
+        velocity_x: &[f64],
+        velocity_y: &[f64],
+        velocity_z: &[f64],
+        div: &mut [f64],
+    ) {
         let h = 1.0 / self.width as f64;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     let idx = self.get_index(i, j, k);
-                    div[idx] = -0.5 * h * (
-                        velocity_x[self.get_index(i+1, j, k)] - velocity_x[self.get_index(i-1, j, k)] +
-                        velocity_y[self.get_index(i, j+1, k)] - velocity_y[self.get_index(i, j-1, k)] +
-                        velocity_z[self.get_index(i, j, k+1)] - velocity_z[self.get_index(i, j, k-1)]
-                    );
+                    div[idx] = -0.5
+                        * h
+                        * (velocity_x[self.get_index(i + 1, j, k)]
+                            - velocity_x[self.get_index(i - 1, j, k)]
+                            + velocity_y[self.get_index(i, j + 1, k)]
+                            - velocity_y[self.get_index(i, j - 1, k)]
+                            + velocity_z[self.get_index(i, j, k + 1)]
+                            - velocity_z[self.get_index(i, j, k - 1)]);
                 }
             }
         }
     }
 
-    fn subtract_pressure_gradient(&self, velocity_x: &mut [f64], velocity_y: &mut [f64], velocity_z: &mut [f64], p: &[f64]) {
+    fn subtract_pressure_gradient(
+        &self,
+        velocity_x: &mut [f64],
+        velocity_y: &mut [f64],
+        velocity_z: &mut [f64],
+        p: &[f64],
+    ) {
         let h = 1.0 / self.width as f64;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     let idx = self.get_index(i, j, k);
-                    velocity_x[idx] -= 0.5 * (p[self.get_index(i+1, j, k)] - p[self.get_index(i-1, j, k)]) / h;
-                    velocity_y[idx] -= 0.5 * (p[self.get_index(i, j+1, k)] - p[self.get_index(i, j-1, k)]) / h;
-                    velocity_z[idx] -= 0.5 * (p[self.get_index(i, j, k+1)] - p[self.get_index(i, j, k-1)]) / h;
+                    velocity_x[idx] -=
+                        0.5 * (p[self.get_index(i + 1, j, k)] - p[self.get_index(i - 1, j, k)]) / h;
+                    velocity_y[idx] -=
+                        0.5 * (p[self.get_index(i, j + 1, k)] - p[self.get_index(i, j - 1, k)]) / h;
+                    velocity_z[idx] -=
+                        0.5 * (p[self.get_index(i, j, k + 1)] - p[self.get_index(i, j, k - 1)]) / h;
                 }
             }
         }
@@ -483,9 +624,9 @@ impl FluidGrid3D {
     }
 
     fn for_each_fluid_cell(&self, mut f: impl FnMut(usize)) {
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     f(self.get_index(i, j, k));
                 }
             }
@@ -503,8 +644,8 @@ impl FluidGrid3D {
     fn apply_pressure_matrix(&self, x: &[f64], out: &mut [f64]) {
         let (w, h, d) = (self.width, self.height, self.depth);
         let (si, sj) = (h * d, d);
-        for i in 1..w-1 {
-            for j in 1..h-1 {
+        for i in 1..w - 1 {
+            for j in 1..h - 1 {
                 let row = self.get_index(i, j, 0);
                 // A missing neighbour row at a wall is the row itself: decided once
                 // per row rather than per cell.
@@ -512,7 +653,7 @@ impl FluidGrid3D {
                 let xp = if i < w - 2 { row + si } else { row };
                 let ym = if j > 1 { row - sj } else { row };
                 let yp = if j < h - 2 { row + sj } else { row };
-                for k in 1..d-1 {
+                for k in 1..d - 1 {
                     let idx = row + k;
                     let c = x[idx];
                     let zm = if k > 1 { x[idx - 1] } else { c };
@@ -530,11 +671,16 @@ impl FluidGrid3D {
         let (si, sj) = (h * d, d);
         let mut inv = std::mem::take(&mut self.precon);
         let has = |b: bool| if b { 1.0 } else { 0.0 };
-        for i in 1..w-1 {
-            for j in 1..h-1 {
-                for k in 1..d-1 {
+        for i in 1..w - 1 {
+            for j in 1..h - 1 {
+                for k in 1..d - 1 {
                     let idx = self.get_index(i, j, k);
-                    let diag = has(i > 1) + has(i < w - 2) + has(j > 1) + has(j < h - 2) + has(k > 1) + has(k < d - 2);
+                    let diag = has(i > 1)
+                        + has(i < w - 2)
+                        + has(j > 1)
+                        + has(j < h - 2)
+                        + has(k > 1)
+                        + has(k < d - 2);
                     let mut e = diag;
                     if i > 1 {
                         let q = inv[idx - si];
@@ -564,9 +710,9 @@ impl FluidGrid3D {
         let (w, h, d) = (self.width, self.height, self.depth);
         let (si, sj) = (h * d, d);
         let inv = &self.precon;
-        for i in 1..w-1 {
-            for j in 1..h-1 {
-                for k in 1..d-1 {
+        for i in 1..w - 1 {
+            for j in 1..h - 1 {
+                for k in 1..d - 1 {
                     let idx = self.get_index(i, j, k);
                     let mut t = r[idx];
                     if i > 1 {
@@ -582,9 +728,9 @@ impl FluidGrid3D {
                 }
             }
         }
-        for i in (1..w-1).rev() {
-            for j in (1..h-1).rev() {
-                for k in (1..d-1).rev() {
+        for i in (1..w - 1).rev() {
+            for j in (1..h - 1).rev() {
+                for k in (1..d - 1).rev() {
                     let idx = self.get_index(i, j, k);
                     let mut t = z[idx];
                     if i < w - 2 {
@@ -615,8 +761,8 @@ impl FluidGrid3D {
         let flip_left_right = boundary_type.flips_at_wall(BoundaryType::VelocityX, wall);
 
         // Handle faces (6 faces)
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 // Front face (k=0)
                 x[self.get_index(i, j, 0)] = if flip_front_back {
                     -x[self.get_index(i, j, 1)]
@@ -624,16 +770,16 @@ impl FluidGrid3D {
                     x[self.get_index(i, j, 1)]
                 };
                 // Back face (k=depth-1)
-                x[self.get_index(i, j, self.depth-1)] = if flip_front_back {
-                    -x[self.get_index(i, j, self.depth-2)]
+                x[self.get_index(i, j, self.depth - 1)] = if flip_front_back {
+                    -x[self.get_index(i, j, self.depth - 2)]
                 } else {
-                    x[self.get_index(i, j, self.depth-2)]
+                    x[self.get_index(i, j, self.depth - 2)]
                 };
             }
         }
 
-        for i in 1..self.width-1 {
-            for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for k in 1..self.depth - 1 {
                 // Bottom face (j=0)
                 x[self.get_index(i, 0, k)] = if flip_top_bottom {
                     -x[self.get_index(i, 1, k)]
@@ -641,16 +787,16 @@ impl FluidGrid3D {
                     x[self.get_index(i, 1, k)]
                 };
                 // Top face (j=height-1)
-                x[self.get_index(i, self.height-1, k)] = if flip_top_bottom {
-                    -x[self.get_index(i, self.height-2, k)]
+                x[self.get_index(i, self.height - 1, k)] = if flip_top_bottom {
+                    -x[self.get_index(i, self.height - 2, k)]
                 } else {
-                    x[self.get_index(i, self.height-2, k)]
+                    x[self.get_index(i, self.height - 2, k)]
                 };
             }
         }
 
-        for j in 1..self.height-1 {
-            for k in 1..self.depth-1 {
+        for j in 1..self.height - 1 {
+            for k in 1..self.depth - 1 {
                 // Left face (i=0)
                 x[self.get_index(0, j, k)] = if flip_left_right {
                     -x[self.get_index(1, j, k)]
@@ -658,10 +804,10 @@ impl FluidGrid3D {
                     x[self.get_index(1, j, k)]
                 };
                 // Right face (i=width-1)
-                x[self.get_index(self.width-1, j, k)] = if flip_left_right {
-                    -x[self.get_index(self.width-2, j, k)]
+                x[self.get_index(self.width - 1, j, k)] = if flip_left_right {
+                    -x[self.get_index(self.width - 2, j, k)]
                 } else {
-                    x[self.get_index(self.width-2, j, k)]
+                    x[self.get_index(self.width - 2, j, k)]
                 };
             }
         }
@@ -705,67 +851,112 @@ impl FluidGrid3D {
         }
 
         // Handle edges (12 edges) - average of adjacent face values
-        for i in 1..self.width-1 {
-            x[self.get_index(i, 0, 0)] = 0.5 * (x[self.get_index(i, 1, 0)] + x[self.get_index(i, 0, 1)]);
-            x[self.get_index(i, self.height-1, 0)] = 0.5 * (x[self.get_index(i, self.height-2, 0)] + x[self.get_index(i, self.height-1, 1)]);
-            x[self.get_index(i, 0, self.depth-1)] = 0.5 * (x[self.get_index(i, 1, self.depth-1)] + x[self.get_index(i, 0, self.depth-2)]);
-            x[self.get_index(i, self.height-1, self.depth-1)] = 0.5 * (x[self.get_index(i, self.height-2, self.depth-1)] + x[self.get_index(i, self.height-1, self.depth-2)]);
+        for i in 1..self.width - 1 {
+            x[self.get_index(i, 0, 0)] =
+                0.5 * (x[self.get_index(i, 1, 0)] + x[self.get_index(i, 0, 1)]);
+            x[self.get_index(i, self.height - 1, 0)] = 0.5
+                * (x[self.get_index(i, self.height - 2, 0)]
+                    + x[self.get_index(i, self.height - 1, 1)]);
+            x[self.get_index(i, 0, self.depth - 1)] = 0.5
+                * (x[self.get_index(i, 1, self.depth - 1)]
+                    + x[self.get_index(i, 0, self.depth - 2)]);
+            x[self.get_index(i, self.height - 1, self.depth - 1)] = 0.5
+                * (x[self.get_index(i, self.height - 2, self.depth - 1)]
+                    + x[self.get_index(i, self.height - 1, self.depth - 2)]);
         }
 
-        for j in 1..self.height-1 {
-            x[self.get_index(0, j, 0)] = 0.5 * (x[self.get_index(1, j, 0)] + x[self.get_index(0, j, 1)]);
-            x[self.get_index(self.width-1, j, 0)] = 0.5 * (x[self.get_index(self.width-2, j, 0)] + x[self.get_index(self.width-1, j, 1)]);
-            x[self.get_index(0, j, self.depth-1)] = 0.5 * (x[self.get_index(1, j, self.depth-1)] + x[self.get_index(0, j, self.depth-2)]);
-            x[self.get_index(self.width-1, j, self.depth-1)] = 0.5 * (x[self.get_index(self.width-2, j, self.depth-1)] + x[self.get_index(self.width-1, j, self.depth-2)]);
+        for j in 1..self.height - 1 {
+            x[self.get_index(0, j, 0)] =
+                0.5 * (x[self.get_index(1, j, 0)] + x[self.get_index(0, j, 1)]);
+            x[self.get_index(self.width - 1, j, 0)] = 0.5
+                * (x[self.get_index(self.width - 2, j, 0)]
+                    + x[self.get_index(self.width - 1, j, 1)]);
+            x[self.get_index(0, j, self.depth - 1)] = 0.5
+                * (x[self.get_index(1, j, self.depth - 1)]
+                    + x[self.get_index(0, j, self.depth - 2)]);
+            x[self.get_index(self.width - 1, j, self.depth - 1)] = 0.5
+                * (x[self.get_index(self.width - 2, j, self.depth - 1)]
+                    + x[self.get_index(self.width - 1, j, self.depth - 2)]);
         }
 
-        for k in 1..self.depth-1 {
-            x[self.get_index(0, 0, k)] = 0.5 * (x[self.get_index(1, 0, k)] + x[self.get_index(0, 1, k)]);
-            x[self.get_index(self.width-1, 0, k)] = 0.5 * (x[self.get_index(self.width-2, 0, k)] + x[self.get_index(self.width-1, 1, k)]);
-            x[self.get_index(0, self.height-1, k)] = 0.5 * (x[self.get_index(1, self.height-1, k)] + x[self.get_index(0, self.height-2, k)]);
-            x[self.get_index(self.width-1, self.height-1, k)] = 0.5 * (x[self.get_index(self.width-2, self.height-1, k)] + x[self.get_index(self.width-1, self.height-2, k)]);
+        for k in 1..self.depth - 1 {
+            x[self.get_index(0, 0, k)] =
+                0.5 * (x[self.get_index(1, 0, k)] + x[self.get_index(0, 1, k)]);
+            x[self.get_index(self.width - 1, 0, k)] = 0.5
+                * (x[self.get_index(self.width - 2, 0, k)]
+                    + x[self.get_index(self.width - 1, 1, k)]);
+            x[self.get_index(0, self.height - 1, k)] = 0.5
+                * (x[self.get_index(1, self.height - 1, k)]
+                    + x[self.get_index(0, self.height - 2, k)]);
+            x[self.get_index(self.width - 1, self.height - 1, k)] = 0.5
+                * (x[self.get_index(self.width - 2, self.height - 1, k)]
+                    + x[self.get_index(self.width - 1, self.height - 2, k)]);
         }
 
         // Handle corners (8 corners) - average of 3 adjacent edge values
-        x[self.get_index(0, 0, 0)] = (
-            x[self.get_index(1, 0, 0)] + x[self.get_index(0, 1, 0)] + x[self.get_index(0, 0, 1)]
-        ) / 3.0;
-        x[self.get_index(self.width-1, 0, 0)] = (
-            x[self.get_index(self.width-2, 0, 0)] + x[self.get_index(self.width-1, 1, 0)] + x[self.get_index(self.width-1, 0, 1)]
-        ) / 3.0;
-        x[self.get_index(0, self.height-1, 0)] = (
-            x[self.get_index(1, self.height-1, 0)] + x[self.get_index(0, self.height-2, 0)] + x[self.get_index(0, self.height-1, 1)]
-        ) / 3.0;
-        x[self.get_index(self.width-1, self.height-1, 0)] = (
-            x[self.get_index(self.width-2, self.height-1, 0)] + x[self.get_index(self.width-1, self.height-2, 0)] + x[self.get_index(self.width-1, self.height-1, 1)]
-        ) / 3.0;
-        x[self.get_index(0, 0, self.depth-1)] = (
-            x[self.get_index(1, 0, self.depth-1)] + x[self.get_index(0, 1, self.depth-1)] + x[self.get_index(0, 0, self.depth-2)]
-        ) / 3.0;
-        x[self.get_index(self.width-1, 0, self.depth-1)] = (
-            x[self.get_index(self.width-2, 0, self.depth-1)] + x[self.get_index(self.width-1, 1, self.depth-1)] + x[self.get_index(self.width-1, 0, self.depth-2)]
-        ) / 3.0;
-        x[self.get_index(0, self.height-1, self.depth-1)] = (
-            x[self.get_index(1, self.height-1, self.depth-1)] + x[self.get_index(0, self.height-2, self.depth-1)] + x[self.get_index(0, self.height-1, self.depth-2)]
-        ) / 3.0;
-        x[self.get_index(self.width-1, self.height-1, self.depth-1)] = (
-            x[self.get_index(self.width-2, self.height-1, self.depth-1)] + x[self.get_index(self.width-1, self.height-2, self.depth-1)] + x[self.get_index(self.width-1, self.height-1, self.depth-2)]
-        ) / 3.0;
+        x[self.get_index(0, 0, 0)] =
+            (x[self.get_index(1, 0, 0)] + x[self.get_index(0, 1, 0)] + x[self.get_index(0, 0, 1)])
+                / 3.0;
+        x[self.get_index(self.width - 1, 0, 0)] = (x[self.get_index(self.width - 2, 0, 0)]
+            + x[self.get_index(self.width - 1, 1, 0)]
+            + x[self.get_index(self.width - 1, 0, 1)])
+            / 3.0;
+        x[self.get_index(0, self.height - 1, 0)] = (x[self.get_index(1, self.height - 1, 0)]
+            + x[self.get_index(0, self.height - 2, 0)]
+            + x[self.get_index(0, self.height - 1, 1)])
+            / 3.0;
+        x[self.get_index(self.width - 1, self.height - 1, 0)] = (x
+            [self.get_index(self.width - 2, self.height - 1, 0)]
+            + x[self.get_index(self.width - 1, self.height - 2, 0)]
+            + x[self.get_index(self.width - 1, self.height - 1, 1)])
+            / 3.0;
+        x[self.get_index(0, 0, self.depth - 1)] = (x[self.get_index(1, 0, self.depth - 1)]
+            + x[self.get_index(0, 1, self.depth - 1)]
+            + x[self.get_index(0, 0, self.depth - 2)])
+            / 3.0;
+        x[self.get_index(self.width - 1, 0, self.depth - 1)] = (x
+            [self.get_index(self.width - 2, 0, self.depth - 1)]
+            + x[self.get_index(self.width - 1, 1, self.depth - 1)]
+            + x[self.get_index(self.width - 1, 0, self.depth - 2)])
+            / 3.0;
+        x[self.get_index(0, self.height - 1, self.depth - 1)] = (x
+            [self.get_index(1, self.height - 1, self.depth - 1)]
+            + x[self.get_index(0, self.height - 2, self.depth - 1)]
+            + x[self.get_index(0, self.height - 1, self.depth - 2)])
+            / 3.0;
+        x[self.get_index(self.width - 1, self.height - 1, self.depth - 1)] = (x
+            [self.get_index(self.width - 2, self.height - 1, self.depth - 1)]
+            + x[self.get_index(self.width - 1, self.height - 2, self.depth - 1)]
+            + x[self.get_index(self.width - 1, self.height - 1, self.depth - 2)])
+            / 3.0;
     }
 
     /// Solves a linear system by relaxation in 3D: Gauss-Seidel, SOR or Jacobi, per
     /// [`SolverConfig::solver_type`], `iterations` sweeps from the guess in `x`.
     /// `scratch` is Jacobi's second buffer.
-    fn lin_solve(&self, boundary_type: BoundaryType, x: &mut Vec<f64>, x0: &[f64], a: f64, c: f64, scratch: &mut Vec<f64>) {
+    fn lin_solve(
+        &self,
+        boundary_type: BoundaryType,
+        x: &mut Vec<f64>,
+        x0: &[f64],
+        a: f64,
+        c: f64,
+        scratch: &mut Vec<f64>,
+    ) {
         // With no coupling every Gauss-Seidel or Jacobi sweep computes `x0 / c` (the
         // neighbours are multiplied by zero), so the sweeps are skipped and the answer
         // written once: the same values, except that `-0 + 0 * neighbours` was `+0`
         // and is now `-0`. An inviscid grid's two diffusion solves were about a
         // quarter of its step. SOR is left alone: its update mixes in the old `x`.
-        if a == 0.0 && matches!(self.solver_config.solver_type, SolverType::GaussSeidel | SolverType::Jacobi) {
-            for i in 1..self.width-1 {
-                for j in 1..self.height-1 {
-                    for k in 1..self.depth-1 {
+        if a == 0.0
+            && matches!(
+                self.solver_config.solver_type,
+                SolverType::GaussSeidel | SolverType::Jacobi
+            )
+        {
+            for i in 1..self.width - 1 {
+                for j in 1..self.height - 1 {
+                    for k in 1..self.depth - 1 {
                         let idx = self.get_index(i, j, k);
                         x[idx] = x0[idx] / c;
                     }
@@ -777,15 +968,18 @@ impl FluidGrid3D {
         match self.solver_config.solver_type {
             SolverType::GaussSeidel => {
                 for _ in 0..self.solver_config.iterations {
-                    for i in 1..self.width-1 {
-                        for j in 1..self.height-1 {
-                            for k in 1..self.depth-1 {
+                    for i in 1..self.width - 1 {
+                        for j in 1..self.height - 1 {
+                            for k in 1..self.depth - 1 {
                                 let idx = self.get_index(i, j, k);
-                                x[idx] = (x0[idx] + a * (
-                                    x[self.get_index(i+1, j, k)] + x[self.get_index(i-1, j, k)] +
-                                    x[self.get_index(i, j+1, k)] + x[self.get_index(i, j-1, k)] +
-                                    x[self.get_index(i, j, k+1)] + x[self.get_index(i, j, k-1)]
-                                )) / c;
+                                x[idx] = (x0[idx]
+                                    + a * (x[self.get_index(i + 1, j, k)]
+                                        + x[self.get_index(i - 1, j, k)]
+                                        + x[self.get_index(i, j + 1, k)]
+                                        + x[self.get_index(i, j - 1, k)]
+                                        + x[self.get_index(i, j, k + 1)]
+                                        + x[self.get_index(i, j, k - 1)]))
+                                    / c;
                             }
                         }
                     }
@@ -795,15 +989,18 @@ impl FluidGrid3D {
             SolverType::SOR => {
                 let omega = self.solver_config.relaxation;
                 for _ in 0..self.solver_config.iterations {
-                    for i in 1..self.width-1 {
-                        for j in 1..self.height-1 {
-                            for k in 1..self.depth-1 {
+                    for i in 1..self.width - 1 {
+                        for j in 1..self.height - 1 {
+                            for k in 1..self.depth - 1 {
                                 let idx = self.get_index(i, j, k);
-                                let gauss_seidel = (x0[idx] + a * (
-                                    x[self.get_index(i+1, j, k)] + x[self.get_index(i-1, j, k)] +
-                                    x[self.get_index(i, j+1, k)] + x[self.get_index(i, j-1, k)] +
-                                    x[self.get_index(i, j, k+1)] + x[self.get_index(i, j, k-1)]
-                                )) / c;
+                                let gauss_seidel = (x0[idx]
+                                    + a * (x[self.get_index(i + 1, j, k)]
+                                        + x[self.get_index(i - 1, j, k)]
+                                        + x[self.get_index(i, j + 1, k)]
+                                        + x[self.get_index(i, j - 1, k)]
+                                        + x[self.get_index(i, j, k + 1)]
+                                        + x[self.get_index(i, j, k - 1)]))
+                                    / c;
                                 x[idx] = (1.0 - omega) * x[idx] + omega * gauss_seidel;
                             }
                         }
@@ -817,15 +1014,18 @@ impl FluidGrid3D {
                     scratch.resize(x.len(), 0.0);
                 }
                 for _ in 0..self.solver_config.iterations {
-                    for i in 1..self.width-1 {
-                        for j in 1..self.height-1 {
-                            for k in 1..self.depth-1 {
+                    for i in 1..self.width - 1 {
+                        for j in 1..self.height - 1 {
+                            for k in 1..self.depth - 1 {
                                 let idx = self.get_index(i, j, k);
-                                scratch[idx] = (x0[idx] + a * (
-                                    x[self.get_index(i+1, j, k)] + x[self.get_index(i-1, j, k)] +
-                                    x[self.get_index(i, j+1, k)] + x[self.get_index(i, j-1, k)] +
-                                    x[self.get_index(i, j, k+1)] + x[self.get_index(i, j, k-1)]
-                                )) / c;
+                                scratch[idx] = (x0[idx]
+                                    + a * (x[self.get_index(i + 1, j, k)]
+                                        + x[self.get_index(i - 1, j, k)]
+                                        + x[self.get_index(i, j + 1, k)]
+                                        + x[self.get_index(i, j - 1, k)]
+                                        + x[self.get_index(i, j, k + 1)]
+                                        + x[self.get_index(i, j, k - 1)]))
+                                    / c;
                             }
                         }
                     }
@@ -839,13 +1039,20 @@ impl FluidGrid3D {
     }
 
     /// Performs semi-Lagrangian advection in 3D.
-    fn advect(&self, boundary_type: BoundaryType, d: &mut [f64], d0: &[f64],
-              velocity_x: &[f64], velocity_y: &[f64], velocity_z: &[f64]) {
+    fn advect(
+        &self,
+        boundary_type: BoundaryType,
+        d: &mut [f64],
+        d0: &[f64],
+        velocity_x: &[f64],
+        velocity_y: &[f64],
+        velocity_z: &[f64],
+    ) {
         let dt0 = self.dt * self.width as f64;
 
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     let idx = self.get_index(i, j, k);
 
                     let mut x = i as f64 - dt0 * velocity_x[idx];
@@ -871,13 +1078,17 @@ impl FluidGrid3D {
                     let u0 = 1.0 - u1;
 
                     // Trilinear interpolation
-                    d[idx] = s0 * (
-                        t0 * (u0 * d0[self.get_index(i0, j0, k0)] + u1 * d0[self.get_index(i0, j0, k1)]) +
-                        t1 * (u0 * d0[self.get_index(i0, j1, k0)] + u1 * d0[self.get_index(i0, j1, k1)])
-                    ) + s1 * (
-                        t0 * (u0 * d0[self.get_index(i1, j0, k0)] + u1 * d0[self.get_index(i1, j0, k1)]) +
-                        t1 * (u0 * d0[self.get_index(i1, j1, k0)] + u1 * d0[self.get_index(i1, j1, k1)])
-                    );
+                    d[idx] = s0
+                        * (t0
+                            * (u0 * d0[self.get_index(i0, j0, k0)]
+                                + u1 * d0[self.get_index(i0, j0, k1)])
+                            + t1 * (u0 * d0[self.get_index(i0, j1, k0)]
+                                + u1 * d0[self.get_index(i0, j1, k1)]))
+                        + s1 * (t0
+                            * (u0 * d0[self.get_index(i1, j0, k0)]
+                                + u1 * d0[self.get_index(i1, j0, k1)])
+                            + t1 * (u0 * d0[self.get_index(i1, j1, k0)]
+                                + u1 * d0[self.get_index(i1, j1, k1)]));
                 }
             }
         }
@@ -902,13 +1113,16 @@ impl FluidGrid3D {
     ) {
         let dt0 = self.dt * self.width as f64;
         let [velocity_x, velocity_y, velocity_z] = velocity;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     let idx = self.get_index(i, j, k);
-                    let x = (i as f64 + sign * dt0 * velocity_x[idx]).clamp(0.5, self.width as f64 - 1.5);
-                    let y = (j as f64 + sign * dt0 * velocity_y[idx]).clamp(0.5, self.height as f64 - 1.5);
-                    let z = (k as f64 + sign * dt0 * velocity_z[idx]).clamp(0.5, self.depth as f64 - 1.5);
+                    let x = (i as f64 + sign * dt0 * velocity_x[idx])
+                        .clamp(0.5, self.width as f64 - 1.5);
+                    let y = (j as f64 + sign * dt0 * velocity_y[idx])
+                        .clamp(0.5, self.height as f64 - 1.5);
+                    let z = (k as f64 + sign * dt0 * velocity_z[idx])
+                        .clamp(0.5, self.depth as f64 - 1.5);
 
                     let i0 = x.floor() as usize;
                     let i1 = i0 + 1;
@@ -937,8 +1151,14 @@ impl FluidGrid3D {
                     d[idx] = s0 * (t0 * (u0 * c[0] + u1 * c[1]) + t1 * (u0 * c[2] + u1 * c[3]))
                         + s1 * (t0 * (u0 * c[4] + u1 * c[5]) + t1 * (u0 * c[6] + u1 * c[7]));
                     if let Some((low, high)) = bounds.as_mut() {
-                        low[idx] = c[0].min(c[1]).min(c[2].min(c[3])).min(c[4].min(c[5]).min(c[6].min(c[7])));
-                        high[idx] = c[0].max(c[1]).max(c[2].max(c[3])).max(c[4].max(c[5]).max(c[6].max(c[7])));
+                        low[idx] = c[0]
+                            .min(c[1])
+                            .min(c[2].min(c[3]))
+                            .min(c[4].min(c[5]).min(c[6].min(c[7])));
+                        high[idx] = c[0]
+                            .max(c[1])
+                            .max(c[2].max(c[3]))
+                            .max(c[4].max(c[5]).max(c[6].max(c[7])));
                     }
                 }
             }
@@ -947,7 +1167,10 @@ impl FluidGrid3D {
 
     /// MacCormack advection of `d0` into `d` ([`AdvectionScheme::MacCormack`]); see
     /// the 2D grid's `advect_maccormack`. `back`, `low` and `high` are scratch.
-    #[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+    )]
     fn advect_maccormack(
         &self,
         boundary_type: BoundaryType,
@@ -966,8 +1189,8 @@ impl FluidGrid3D {
         // The reverse pass interpolates the forward result, boundary layer included.
         self.set_boundaries(boundary_type, d);
         self.trace_pass(back, d, velocity, 1.0, None);
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
                 let row = self.get_index(i, j, 0);
                 for idx in row + 1..row + self.depth - 1 {
                     let corrected = d[idx] + 0.5 * (d0[idx] - back[idx]);
@@ -987,7 +1210,12 @@ impl FluidGrid3D {
     /// energy than the advection took out (see [`VorticityConfinement`]). `omega` is
     /// scratch: the curl and its magnitude, and then the uncapped confinement velocity
     /// in the curl's place (a cell's curl is read only at that cell).
-    fn confine_vorticity(&self, velocity: [&mut Vec<f64>; 3], advecting: [&Vec<f64>; 3], omega: &mut [Vec<f64>; 4]) {
+    fn confine_vorticity(
+        &self,
+        velocity: [&mut Vec<f64>; 3],
+        advecting: [&Vec<f64>; 3],
+        omega: &mut [Vec<f64>; 4],
+    ) {
         let (w, hgt, dep) = (self.width, self.height, self.depth);
         let (si, sj) = (hgt * dep, dep);
         for v in omega.iter_mut() {
@@ -1003,9 +1231,9 @@ impl FluidGrid3D {
         let (mut after, mut before) = (0.0, 0.0);
         {
             let [ox, oy, oz, magnitude] = &mut *omega;
-            for i in 1..w-1 {
-                for j in 1..hgt-1 {
-                    for k in 1..dep-1 {
+            for i in 1..w - 1 {
+                for j in 1..hgt - 1 {
+                    for k in 1..dep - 1 {
                         let idx = self.get_index(i, j, k);
                         let dw_dy = velocity_z[idx + sj] - velocity_z[idx - sj];
                         let dv_dz = velocity_y[idx + 1] - velocity_y[idx - 1];
@@ -1013,7 +1241,11 @@ impl FluidGrid3D {
                         let dw_dx = velocity_z[idx + si] - velocity_z[idx - si];
                         let dv_dx = velocity_y[idx + si] - velocity_y[idx - si];
                         let du_dy = velocity_x[idx + sj] - velocity_x[idx - sj];
-                        let (x, y, z) = ((dw_dy - dv_dz) * inv_2h, (du_dz - dw_dx) * inv_2h, (dv_dx - du_dy) * inv_2h);
+                        let (x, y, z) = (
+                            (dw_dy - dv_dz) * inv_2h,
+                            (du_dz - dw_dx) * inv_2h,
+                            (dv_dx - du_dy) * inv_2h,
+                        );
                         let (p, q, r) = (velocity_x[idx], velocity_y[idx], velocity_z[idx]);
                         after += 0.5 * (p * p + q * q + r * r);
                         ox[idx] = x;
@@ -1030,9 +1262,9 @@ impl FluidGrid3D {
         let [ox, oy, oz, magnitude] = &mut *omega;
         let cells_per_velocity = self.dt * width;
         let (mut along, mut spread) = (0.0, 0.0);
-        for i in 1..w-1 {
-            for j in 1..hgt-1 {
-                for k in 1..dep-1 {
+        for i in 1..w - 1 {
+            for j in 1..hgt - 1 {
+                for k in 1..dep - 1 {
                     let idx = self.get_index(i, j, k);
                     let (p, q, r) = (ax[idx], ay[idx], az[idx]);
                     before += 0.5 * (p * p + q * q + r * r);
@@ -1046,24 +1278,30 @@ impl FluidGrid3D {
                         oz[idx] = 0.0;
                         continue;
                     }
-                    let a = [ax[idx], ay[idx], az[idx]].map(|u| cell_offset(u * cells_per_velocity));
+                    let a =
+                        [ax[idx], ay[idx], az[idx]].map(|u| cell_offset(u * cells_per_velocity));
                     let e = (a[0] * (1.0 - a[0]) + a[1] * (1.0 - a[1]) + a[2] * (1.0 - a[2])) / 6.0;
                     let s = h * e / length;
                     let (wx, wy, wz) = (ox[idx], oy[idx], oz[idx]);
                     // N x omega, with N = g / |g| folded into `s`.
-                    let c = [s * (gy * wz - gz * wy), s * (gz * wx - gx * wz), s * (gx * wy - gy * wx)];
+                    let c = [
+                        s * (gy * wz - gz * wy),
+                        s * (gz * wx - gx * wz),
+                        s * (gx * wy - gy * wx),
+                    ];
                     ox[idx] = c[0];
                     oy[idx] = c[1];
                     oz[idx] = c[2];
-                    along += velocity_x[idx] * c[0] + velocity_y[idx] * c[1] + velocity_z[idx] * c[2];
+                    along +=
+                        velocity_x[idx] * c[0] + velocity_y[idx] * c[1] + velocity_z[idx] * c[2];
                     spread += 0.5 * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
                 }
             }
         }
         let scale = confinement_scale(before - after, along, spread);
         if scale > 0.0 {
-            for i in 1..w-1 {
-                for j in 1..hgt-1 {
+            for i in 1..w - 1 {
+                for j in 1..hgt - 1 {
                     let row = self.get_index(i, j, 0);
                     for idx in row + 1..row + dep - 1 {
                         velocity_x[idx] += scale * ox[idx];
@@ -1081,28 +1319,44 @@ impl FluidGrid3D {
     // --- Accessor methods ---
 
     /// Gets the width of the simulation grid.
-    pub fn get_width(&self) -> usize { self.width }
+    pub fn get_width(&self) -> usize {
+        self.width
+    }
 
     /// Gets the height of the simulation grid.
-    pub fn get_height(&self) -> usize { self.height }
+    pub fn get_height(&self) -> usize {
+        self.height
+    }
 
     /// Gets the depth of the simulation grid.
-    pub fn get_depth(&self) -> usize { self.depth }
+    pub fn get_depth(&self) -> usize {
+        self.depth
+    }
 
     /// Gets the diffusion rate of the fluid.
-    pub fn get_diffusion(&self) -> f64 { self.diffusion }
+    pub fn get_diffusion(&self) -> f64 {
+        self.diffusion
+    }
 
     /// Gets the viscosity of the fluid.
-    pub fn get_viscosity(&self) -> f64 { self.viscosity }
+    pub fn get_viscosity(&self) -> f64 {
+        self.viscosity
+    }
 
     /// Gets the time step of the simulation.
-    pub fn get_dt(&self) -> f64 { self.dt }
+    pub fn get_dt(&self) -> f64 {
+        self.dt
+    }
 
     /// Gets the solver configuration.
-    pub fn get_solver_config(&self) -> SolverConfig { self.solver_config }
+    pub fn get_solver_config(&self) -> SolverConfig {
+        self.solver_config
+    }
 
     /// Gets the number of solver iterations.
-    pub fn get_solver_iterations(&self) -> usize { self.solver_config.iterations }
+    pub fn get_solver_iterations(&self) -> usize {
+        self.solver_config.iterations
+    }
 
     /// Sets the number of solver iterations.
     pub fn set_solver_iterations(&mut self, iterations: usize) {
@@ -1176,9 +1430,9 @@ impl FluidGrid3D {
     /// neighbours and is not mass in the simulation.
     pub fn get_total_mass(&self) -> f64 {
         let mut total = 0.0;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     total += self.density[self.get_index(i, j, k)];
                 }
             }
@@ -1192,10 +1446,15 @@ impl FluidGrid3D {
         // x fastest, so the sum is taken in the same order as it was before the
         // storage changed to z-fastest and the result is unchanged to the bit.
         let total_velocity: f64 = (0..self.depth)
-            .flat_map(|z| (0..self.height).flat_map(move |y| (0..self.width).map(move |x| (x, y, z))))
+            .flat_map(|z| {
+                (0..self.height).flat_map(move |y| (0..self.width).map(move |x| (x, y, z)))
+            })
             .map(|(x, y, z)| {
                 let i = self.get_index(x, y, z);
-                (self.velocity_x[i].powi(2) + self.velocity_y[i].powi(2) + self.velocity_z[i].powi(2)).sqrt()
+                (self.velocity_x[i].powi(2)
+                    + self.velocity_y[i].powi(2)
+                    + self.velocity_z[i].powi(2))
+                .sqrt()
             })
             .sum();
         total_velocity / size as f64
@@ -1205,12 +1464,15 @@ impl FluidGrid3D {
     /// over the fluid cells (not the boundary layer).
     pub fn get_kinetic_energy(&self) -> f64 {
         let mut energy = 0.0;
-        for i in 1..self.width-1 {
-            for j in 1..self.height-1 {
-                for k in 1..self.depth-1 {
+        for i in 1..self.width - 1 {
+            for j in 1..self.height - 1 {
+                for k in 1..self.depth - 1 {
                     let idx = self.get_index(i, j, k);
-                    energy += 0.5 * self.density[idx] *
-                        (self.velocity_x[idx].powi(2) + self.velocity_y[idx].powi(2) + self.velocity_z[idx].powi(2));
+                    energy += 0.5
+                        * self.density[idx]
+                        * (self.velocity_x[idx].powi(2)
+                            + self.velocity_y[idx].powi(2)
+                            + self.velocity_z[idx].powi(2));
                 }
             }
         }
@@ -1222,17 +1484,20 @@ impl FluidGrid3D {
         // Check density values
         if self.density.iter().any(|&d| d < 0.0 || !d.is_finite()) {
             return Err(PhysicsError::CalculationError(
-                "Invalid density values detected".to_string()
+                "Invalid density values detected".to_string(),
             ));
         }
 
         // Check velocity values
-        if self.velocity_x.iter()
+        if self
+            .velocity_x
+            .iter()
             .chain(self.velocity_y.iter())
             .chain(self.velocity_z.iter())
-            .any(|&v| !v.is_finite()) {
+            .any(|&v| !v.is_finite())
+        {
             return Err(PhysicsError::CalculationError(
-                "Invalid velocity values detected".to_string()
+                "Invalid velocity values detected".to_string(),
             ));
         }
 

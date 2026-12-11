@@ -1,13 +1,15 @@
 //! PhysicsWorld - The core simulation container
 
-use std::collections::HashMap;
-use rayon::prelude::*;
+use super::config::WorldConfig;
+use super::state::{ObjectId, ObjectState, WorldState};
+use crate::interactions::gjk_collision_3d::{
+    epa_contact_points_ex, gjk_collision_detection_ex, GjkResult,
+};
+use crate::interactions::shape_collisions_3d::apply_gravity;
 use crate::models::{PhysicalObject3D, Quaternion, Shape3D};
 use crate::utils::PhysicsConstants;
-use crate::interactions::shape_collisions_3d::apply_gravity;
-use crate::interactions::gjk_collision_3d::{gjk_collision_detection_ex, epa_contact_points_ex, GjkResult};
-use super::state::{ObjectId, ObjectState, WorldState};
-use super::config::WorldConfig;
+use rayon::prelude::*;
+use std::collections::HashMap;
 
 #[cfg(feature = "constraints")]
 use super::world_constraints::{ConstraintId, WorldConstraint};
@@ -415,7 +417,8 @@ impl BroadPhase {
             self.radius_scratch.clear();
             self.radius_scratch.extend_from_slice(&self.radius);
             let mid = n / 2;
-            self.radius_scratch.select_nth_unstable_by(mid, |a, b| a.total_cmp(b));
+            self.radius_scratch
+                .select_nth_unstable_by(mid, |a, b| a.total_cmp(b));
             self.radius_scratch[mid]
         });
 
@@ -488,8 +491,7 @@ impl BroadPhase {
                 l += 1;
             }
             self.object_level.push(l as u8);
-            let cell =
-                Self::cell_of(self.x[i], self.y[i], self.z[i], self.levels[l].inv_cell);
+            let cell = Self::cell_of(self.x[i], self.y[i], self.z[i], self.levels[l].inv_cell);
             self.cell_coords.push(cell);
             self.cell_hashes.push(Self::cell_hash(cell));
         }
@@ -531,7 +533,9 @@ impl BroadPhase {
             }
 
             level.cursor.clear();
-            level.cursor.extend_from_slice(&level.cell_start[..table_size]);
+            level
+                .cursor
+                .extend_from_slice(&level.cell_start[..table_size]);
 
             for i in 0..n {
                 if self.is_oversized[i] || self.object_level[i] as usize != l {
@@ -592,10 +596,9 @@ impl BroadPhase {
                 // `as` saturates rather than wrapping. Clamp one short of the
                 // limits so the +/-1 neighbour scan cannot overflow: an object
                 // flung to 1e12 by a bad impulse must not panic the simulation.
-                (v * inv_cell).floor().clamp(
-                    (i32::MIN + 1) as f64,
-                    (i32::MAX - 1) as f64,
-                ) as i32
+                (v * inv_cell)
+                    .floor()
+                    .clamp((i32::MIN + 1) as f64, (i32::MAX - 1) as f64) as i32
             } else {
                 0
             }
@@ -621,7 +624,16 @@ impl BroadPhase {
         // Split the field borrows so the level tables can be read while `pairs`
         // is written.
         let BroadPhase {
-            x, y, z, cell_coords, cell_hashes, object_level, is_oversized, levels, pairs, ..
+            x,
+            y,
+            z,
+            cell_coords,
+            cell_hashes,
+            object_level,
+            is_oversized,
+            levels,
+            pairs,
+            ..
         } = self;
 
         for i in 0..n {
@@ -687,18 +699,11 @@ impl BroadPhase {
                     for dy in -1..=1 {
                         for dz in -1..=1 {
                             let hash = Self::cell_hash((cx + dx, cy + dy, cz + dz));
-                            if Self::bucket_is_empty(
-                                &coarser.occupied,
-                                coarser.table_mask,
-                                hash,
-                            ) {
+                            if Self::bucket_is_empty(&coarser.occupied, coarser.table_mask, hash) {
                                 continue;
                             }
-                            let (lo, hi) = Self::bucket_range(
-                                &coarser.cell_start,
-                                coarser.table_mask,
-                                hash,
-                            );
+                            let (lo, hi) =
+                                Self::bucket_range(&coarser.cell_start, coarser.table_mask, hash);
                             for k in lo..hi {
                                 if coarser.item_keys[k] != hash {
                                     continue;
@@ -924,10 +929,7 @@ impl PhysicsWorld {
     /// }
     /// ```
     pub fn get_contacts(&self, id: ObjectId) -> Vec<ObjectId> {
-        self.active_contacts
-            .get(&id)
-            .cloned()
-            .unwrap_or_default()
+        self.active_contacts.get(&id).cloned().unwrap_or_default()
     }
 
     /// Check if two objects are currently in contact.
@@ -1028,12 +1030,7 @@ impl PhysicsWorld {
     /// * `id` - The object ID
     /// * `new_pos` - The new position (x, y, z)
     /// * `dt` - Time step (used to compute velocity from position change)
-    pub fn set_position_kinematic(
-        &mut self,
-        id: ObjectId,
-        new_pos: (f64, f64, f64),
-        dt: f64,
-    ) {
+    pub fn set_position_kinematic(&mut self, id: ObjectId, new_pos: (f64, f64, f64), dt: f64) {
         if let Some(obj) = self.get_object_mut(id) {
             // Compute velocity from position change
             if dt > 0.0 {
@@ -1079,15 +1076,25 @@ impl PhysicsWorld {
     /// Apply a force in a specific direction with given magnitude
     ///
     /// Direction is automatically normalized.
-    pub fn apply_force_directed(&mut self, id: ObjectId, magnitude: f64, direction: (f64, f64, f64)) {
-        let len = (direction.0 * direction.0 + direction.1 * direction.1 + direction.2 * direction.2).sqrt();
+    pub fn apply_force_directed(
+        &mut self,
+        id: ObjectId,
+        magnitude: f64,
+        direction: (f64, f64, f64),
+    ) {
+        let len =
+            (direction.0 * direction.0 + direction.1 * direction.1 + direction.2 * direction.2)
+                .sqrt();
         if len > 1e-10 {
             let normalized = (direction.0 / len, direction.1 / len, direction.2 / len);
-            self.apply_force(id, (
-                normalized.0 * magnitude,
-                normalized.1 * magnitude,
-                normalized.2 * magnitude,
-            ));
+            self.apply_force(
+                id,
+                (
+                    normalized.0 * magnitude,
+                    normalized.1 * magnitude,
+                    normalized.2 * magnitude,
+                ),
+            );
         }
     }
 
@@ -1129,11 +1136,14 @@ impl PhysicsWorld {
                 // Drag force opposes velocity, proportional to v²
                 let drag_magnitude = drag_coefficient * speed_sq;
                 let speed = speed_sq.sqrt();
-                self.apply_force(id, (
-                    -vx / speed * drag_magnitude,
-                    -vy / speed * drag_magnitude,
-                    -vz / speed * drag_magnitude,
-                ));
+                self.apply_force(
+                    id,
+                    (
+                        -vx / speed * drag_magnitude,
+                        -vy / speed * drag_magnitude,
+                        -vz / speed * drag_magnitude,
+                    ),
+                );
             }
         }
     }
@@ -1141,23 +1151,30 @@ impl PhysicsWorld {
     /// Apply spring force toward a rest position
     ///
     /// Uses Hooke's law: F = -k * displacement
-    pub fn apply_spring_force(&mut self, id: ObjectId, rest_position: (f64, f64, f64), stiffness: f64) {
+    pub fn apply_spring_force(
+        &mut self,
+        id: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+    ) {
         if let Some(obj) = self.get_object(id) {
             let dx = obj.object.position.x - rest_position.0;
             let dy = obj.object.position.y - rest_position.1;
             let dz = obj.object.position.z - rest_position.2;
-            self.apply_force(id, (
-                -stiffness * dx,
-                -stiffness * dy,
-                -stiffness * dz,
-            ));
+            self.apply_force(id, (-stiffness * dx, -stiffness * dy, -stiffness * dz));
         }
     }
 
     /// Apply damped spring force (spring + velocity damping)
     ///
     /// Combines spring force with damping to reduce oscillation.
-    pub fn apply_damped_spring(&mut self, id: ObjectId, rest_position: (f64, f64, f64), stiffness: f64, damping: f64) {
+    pub fn apply_damped_spring(
+        &mut self,
+        id: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+        damping: f64,
+    ) {
         if let Some(obj) = self.get_object(id) {
             let dx = obj.object.position.x - rest_position.0;
             let dy = obj.object.position.y - rest_position.1;
@@ -1165,11 +1182,14 @@ impl PhysicsWorld {
             let vx = obj.object.velocity.x;
             let vy = obj.object.velocity.y;
             let vz = obj.object.velocity.z;
-            self.apply_force(id, (
-                -stiffness * dx - damping * vx,
-                -stiffness * dy - damping * vy,
-                -stiffness * dz - damping * vz,
-            ));
+            self.apply_force(
+                id,
+                (
+                    -stiffness * dx - damping * vx,
+                    -stiffness * dy - damping * vy,
+                    -stiffness * dz - damping * vz,
+                ),
+            );
         }
     }
 
@@ -1258,17 +1278,15 @@ impl PhysicsWorld {
 
     /// Remove all continuous forces targeting a specific object
     pub fn remove_forces_on_object(&mut self, target: ObjectId) {
-        self.continuous_forces.retain(|_, force| {
-            match force {
-                ContinuousForce::Constant { target: t, .. } => *t != target,
-                ContinuousForce::Drag { target: t, .. } => *t != target,
-                ContinuousForce::Spring { target: t, .. } => *t != target,
-                ContinuousForce::DampedSpring { target: t, .. } => *t != target,
-                ContinuousForce::Attract { target: t, .. } => *t != target,
-                ContinuousForce::Repel { target: t, .. } => *t != target,
-                ContinuousForce::Buoyancy { target: t, .. } => *t != target,
-                ContinuousForce::Vortex { target: t, .. } => *t != target,
-            }
+        self.continuous_forces.retain(|_, force| match force {
+            ContinuousForce::Constant { target: t, .. } => *t != target,
+            ContinuousForce::Drag { target: t, .. } => *t != target,
+            ContinuousForce::Spring { target: t, .. } => *t != target,
+            ContinuousForce::DampedSpring { target: t, .. } => *t != target,
+            ContinuousForce::Attract { target: t, .. } => *t != target,
+            ContinuousForce::Repel { target: t, .. } => *t != target,
+            ContinuousForce::Buoyancy { target: t, .. } => *t != target,
+            ContinuousForce::Vortex { target: t, .. } => *t != target,
         });
     }
 
@@ -1289,7 +1307,12 @@ impl PhysicsWorld {
     }
 
     /// Add continuous drag with custom minimum velocity threshold
-    pub fn add_drag_with_threshold(&mut self, target: ObjectId, coefficient: f64, min_velocity: f64) -> ForceId {
+    pub fn add_drag_with_threshold(
+        &mut self,
+        target: ObjectId,
+        coefficient: f64,
+        min_velocity: f64,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::Drag {
             target,
             coefficient,
@@ -1298,7 +1321,12 @@ impl PhysicsWorld {
     }
 
     /// Add a continuous spring force (auto-removes when at rest)
-    pub fn add_spring(&mut self, target: ObjectId, rest_position: (f64, f64, f64), stiffness: f64) -> ForceId {
+    pub fn add_spring(
+        &mut self,
+        target: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::Spring {
             target,
             rest_position,
@@ -1309,7 +1337,13 @@ impl PhysicsWorld {
     }
 
     /// Add a continuous damped spring (auto-removes when at rest)
-    pub fn add_damped_spring(&mut self, target: ObjectId, rest_position: (f64, f64, f64), stiffness: f64, damping: f64) -> ForceId {
+    pub fn add_damped_spring(
+        &mut self,
+        target: ObjectId,
+        rest_position: (f64, f64, f64),
+        stiffness: f64,
+        damping: f64,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::DampedSpring {
             target,
             rest_position,
@@ -1329,7 +1363,13 @@ impl PhysicsWorld {
     }
 
     /// Add continuous attraction toward a point (persists until removed or duration expires)
-    pub fn add_attraction(&mut self, target: ObjectId, point: (f64, f64, f64), strength: f64, duration: Option<f64>) -> ForceId {
+    pub fn add_attraction(
+        &mut self,
+        target: ObjectId,
+        point: (f64, f64, f64),
+        strength: f64,
+        duration: Option<f64>,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::Attract {
             target,
             point,
@@ -1340,7 +1380,13 @@ impl PhysicsWorld {
     }
 
     /// Add continuous repulsion from a point
-    pub fn add_repulsion(&mut self, target: ObjectId, point: (f64, f64, f64), strength: f64, duration: Option<f64>) -> ForceId {
+    pub fn add_repulsion(
+        &mut self,
+        target: ObjectId,
+        point: (f64, f64, f64),
+        strength: f64,
+        duration: Option<f64>,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::Repel {
             target,
             point,
@@ -1351,7 +1397,12 @@ impl PhysicsWorld {
     }
 
     /// Add continuous buoyancy (auto-removes after being above surface for a while)
-    pub fn add_buoyancy(&mut self, target: ObjectId, surface_y: f64, fluid_density: f64) -> ForceId {
+    pub fn add_buoyancy(
+        &mut self,
+        target: ObjectId,
+        surface_y: f64,
+        fluid_density: f64,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::Buoyancy {
             target,
             surface_y,
@@ -1367,7 +1418,14 @@ impl PhysicsWorld {
     }
 
     /// Add a vortex/rotational force
-    pub fn add_vortex(&mut self, target: ObjectId, center: (f64, f64, f64), axis: (f64, f64, f64), strength: f64, duration: Option<f64>) -> ForceId {
+    pub fn add_vortex(
+        &mut self,
+        target: ObjectId,
+        center: (f64, f64, f64),
+        axis: (f64, f64, f64),
+        strength: f64,
+        duration: Option<f64>,
+    ) -> ForceId {
         self.add_continuous_force(ContinuousForce::Vortex {
             target,
             center,
@@ -1607,16 +1665,16 @@ impl PhysicsWorld {
         let dt = self.config.timestep;
         let world_gravity = self.config.constants.gravity;
         // Use the gravity Y component from config (gravity vector is (x, y, z))
-        let gravity = -self.config.gravity.1;  // Negate because apply_gravity expects positive down
+        let gravity = -self.config.gravity.1; // Negate because apply_gravity expects positive down
 
         // 1. Apply gravity to all objects (skip static objects with infinite/very high mass)
         const STATIC_MASS_THRESHOLD: f64 = 1e20; // Objects heavier than this are treated as static
         phase!(self, gravity, {
-        Self::for_each_object(&mut self.objects, |obj| {
-            if obj.object.mass < STATIC_MASS_THRESHOLD && !obj.object.mass.is_infinite() {
-                apply_gravity(obj, gravity, dt);
-            }
-        });
+            Self::for_each_object(&mut self.objects, |obj| {
+                if obj.object.mass < STATIC_MASS_THRESHOLD && !obj.object.mass.is_infinite() {
+                    apply_gravity(obj, gravity, dt);
+                }
+            });
         });
 
         // 2. Apply continuous forces and collect expired ones
@@ -1641,8 +1699,12 @@ impl PhysicsWorld {
             let pending_forces = &self.pending_forces;
 
             let apply_pending = |(idx, obj): (usize, &mut PhysicalObject3D)| {
-                let Some(&id) = index_to_id.get(&idx) else { return };
-                let Some(forces) = pending_forces.get(&id) else { return };
+                let Some(&id) = index_to_id.get(&idx) else {
+                    return;
+                };
+                let Some(forces) = pending_forces.get(&id) else {
+                    return;
+                };
 
                 let mass = obj.object.mass;
                 if mass <= 0.0 {
@@ -1686,97 +1748,109 @@ impl PhysicsWorld {
         let any_artificial = self.config.artificial_linear_damping > 0.0
             || self.config.artificial_angular_damping > 0.0;
 
-        phase!(self, damping, Self::for_each_object(&mut self.objects, |obj| {
-            // Skip static objects
-            if obj.object.mass.is_infinite() || obj.object.mass <= 0.0 {
-                return;
-            }
-
-            if aerodynamic_drag {
-                let (vx, vy, vz) = (
-                    obj.object.velocity.x,
-                    obj.object.velocity.y,
-                    obj.object.velocity.z,
-                );
-                let speed_sq = vx * vx + vy * vy + vz * vz;
-
-                if speed_sq > 1e-12 {
-                    let speed = speed_sq.sqrt();
-                    let area = obj.shape.cross_sectional_area();
-                    let cd = obj.shape.drag_coefficient();
-
-                    // dv/dt = -k v^2 integrates exactly to v / (1 + k*v*dt).
-                    //
-                    // Stepping this explicitly instead - v -= k*v^2*dt - is
-                    // unstable: quadratic drag is stiff, and once k*v*dt exceeds
-                    // 1 the step overshoots zero and accelerates the object
-                    // backwards. Clamping that overshoot only trades a reversal
-                    // for an abrupt stop. The closed form is the same cost, is
-                    // unconditionally stable at any speed or timestep, and can
-                    // neither reverse the object nor zero it outright.
-                    let k = 0.5 * air_density * cd * area / obj.object.mass;
-                    let scale = 1.0 / (1.0 + k * speed * dt);
-
-                    obj.object.velocity.x = vx * scale;
-                    obj.object.velocity.y = vy * scale;
-                    obj.object.velocity.z = vz * scale;
-                }
-            }
-
-            if !any_artificial {
-                return;
-            }
-
-            obj.object.velocity.x *= linear_decay;
-            obj.object.velocity.y *= linear_decay;
-            obj.object.velocity.z *= linear_decay;
-
-            obj.angular_velocity.0 *= angular_decay;
-            obj.angular_velocity.1 *= angular_decay;
-            obj.angular_velocity.2 *= angular_decay;
-        }));
-
-        // 5. Integrate positions
-        phase!(self, integrate, Self::for_each_object(&mut self.objects, |obj| {
-            obj.object.position.x += obj.object.velocity.x * dt;
-            obj.object.position.y += obj.object.velocity.y * dt;
-            obj.object.position.z += obj.object.velocity.z * dt;
-
-            // Update orientation from angular velocity
-            obj.orientation.roll += obj.angular_velocity.0 * dt;
-            obj.orientation.pitch += obj.angular_velocity.1 * dt;
-            obj.orientation.yaw += obj.angular_velocity.2 * dt;
-        }));
-
-        // 6. Optional implicit floor, for worlds with no ground collider.
-        //    Off by default - see WorldConfig::ground_plane for why.
-        if let Some(floor) = self.config.ground_plane {
-            phase!(self, tunneling, Self::for_each_object(&mut self.objects, |obj| {
+        phase!(
+            self,
+            damping,
+            Self::for_each_object(&mut self.objects, |obj| {
                 // Skip static objects
                 if obj.object.mass.is_infinite() || obj.object.mass <= 0.0 {
                     return;
                 }
 
-                // Lowest point of the object. Note the cuboid case ignores
-                // orientation, so a rotated box reports its unrotated extent;
-                // another reason this is a net rather than a collider.
-                let min_y = match &obj.shape {
-                    Shape3D::Sphere(radius) => obj.object.position.y - radius,
-                    Shape3D::Cuboid(_, h, _) => obj.object.position.y - h / 2.0,
-                    Shape3D::Cylinder(_radius, height) => obj.object.position.y - height / 2.0,
-                    _ => obj.object.position.y - obj.shape.bounding_radius(),
-                };
+                if aerodynamic_drag {
+                    let (vx, vy, vz) = (
+                        obj.object.velocity.x,
+                        obj.object.velocity.y,
+                        obj.object.velocity.z,
+                    );
+                    let speed_sq = vx * vx + vy * vy + vz * vz;
 
-                if min_y < floor {
-                    obj.object.position.y += floor - min_y;
+                    if speed_sq > 1e-12 {
+                        let speed = speed_sq.sqrt();
+                        let area = obj.shape.cross_sectional_area();
+                        let cd = obj.shape.drag_coefficient();
 
-                    // If moving downward, bounce with reduced restitution
-                    if obj.object.velocity.y < 0.0 {
-                        let restitution = obj.get_restitution() * 0.5; // Reduced for tunneling recovery
-                        obj.object.velocity.y = -obj.object.velocity.y * restitution;
+                        // dv/dt = -k v^2 integrates exactly to v / (1 + k*v*dt).
+                        //
+                        // Stepping this explicitly instead - v -= k*v^2*dt - is
+                        // unstable: quadratic drag is stiff, and once k*v*dt exceeds
+                        // 1 the step overshoots zero and accelerates the object
+                        // backwards. Clamping that overshoot only trades a reversal
+                        // for an abrupt stop. The closed form is the same cost, is
+                        // unconditionally stable at any speed or timestep, and can
+                        // neither reverse the object nor zero it outright.
+                        let k = 0.5 * air_density * cd * area / obj.object.mass;
+                        let scale = 1.0 / (1.0 + k * speed * dt);
+
+                        obj.object.velocity.x = vx * scale;
+                        obj.object.velocity.y = vy * scale;
+                        obj.object.velocity.z = vz * scale;
                     }
                 }
-            }));
+
+                if !any_artificial {
+                    return;
+                }
+
+                obj.object.velocity.x *= linear_decay;
+                obj.object.velocity.y *= linear_decay;
+                obj.object.velocity.z *= linear_decay;
+
+                obj.angular_velocity.0 *= angular_decay;
+                obj.angular_velocity.1 *= angular_decay;
+                obj.angular_velocity.2 *= angular_decay;
+            })
+        );
+
+        // 5. Integrate positions
+        phase!(
+            self,
+            integrate,
+            Self::for_each_object(&mut self.objects, |obj| {
+                obj.object.position.x += obj.object.velocity.x * dt;
+                obj.object.position.y += obj.object.velocity.y * dt;
+                obj.object.position.z += obj.object.velocity.z * dt;
+
+                // Update orientation from angular velocity
+                obj.orientation.roll += obj.angular_velocity.0 * dt;
+                obj.orientation.pitch += obj.angular_velocity.1 * dt;
+                obj.orientation.yaw += obj.angular_velocity.2 * dt;
+            })
+        );
+
+        // 6. Optional implicit floor, for worlds with no ground collider.
+        //    Off by default - see WorldConfig::ground_plane for why.
+        if let Some(floor) = self.config.ground_plane {
+            phase!(
+                self,
+                tunneling,
+                Self::for_each_object(&mut self.objects, |obj| {
+                    // Skip static objects
+                    if obj.object.mass.is_infinite() || obj.object.mass <= 0.0 {
+                        return;
+                    }
+
+                    // Lowest point of the object. Note the cuboid case ignores
+                    // orientation, so a rotated box reports its unrotated extent;
+                    // another reason this is a net rather than a collider.
+                    let min_y = match &obj.shape {
+                        Shape3D::Sphere(radius) => obj.object.position.y - radius,
+                        Shape3D::Cuboid(_, h, _) => obj.object.position.y - h / 2.0,
+                        Shape3D::Cylinder(_radius, height) => obj.object.position.y - height / 2.0,
+                        _ => obj.object.position.y - obj.shape.bounding_radius(),
+                    };
+
+                    if min_y < floor {
+                        obj.object.position.y += floor - min_y;
+
+                        // If moving downward, bounce with reduced restitution
+                        if obj.object.velocity.y < 0.0 {
+                            let restitution = obj.get_restitution() * 0.5; // Reduced for tunneling recovery
+                            obj.object.velocity.y = -obj.object.velocity.y * restitution;
+                        }
+                    }
+                })
+            );
         }
 
         // 6. Update time tracking
@@ -1803,7 +1877,11 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::Drag { target, coefficient, min_velocity } => {
+                ContinuousForce::Drag {
+                    target,
+                    coefficient,
+                    min_velocity,
+                } => {
                     if let Some(&idx) = self.object_ids.get(target) {
                         let obj = &self.objects[idx];
                         let vx = obj.object.velocity.x;
@@ -1828,7 +1906,13 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::Spring { target, rest_position, stiffness, min_displacement, min_velocity } => {
+                ContinuousForce::Spring {
+                    target,
+                    rest_position,
+                    stiffness,
+                    min_displacement,
+                    min_velocity,
+                } => {
                     if let Some(&idx) = self.object_ids.get(target) {
                         let obj = &self.objects[idx];
                         let dx = obj.object.position.x - rest_position.0;
@@ -1854,7 +1938,14 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::DampedSpring { target, rest_position, stiffness, damping, min_displacement, min_velocity } => {
+                ContinuousForce::DampedSpring {
+                    target,
+                    rest_position,
+                    stiffness,
+                    damping,
+                    min_displacement,
+                    min_velocity,
+                } => {
                     if let Some(&idx) = self.object_ids.get(target) {
                         let obj = &self.objects[idx];
                         let dx = obj.object.position.x - rest_position.0;
@@ -1884,7 +1975,13 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::Attract { target, point, strength, duration, elapsed } => {
+                ContinuousForce::Attract {
+                    target,
+                    point,
+                    strength,
+                    duration,
+                    elapsed,
+                } => {
                     *elapsed += dt;
                     if duration.is_some_and(|d| *elapsed >= d) {
                         to_remove.push(force_id);
@@ -1907,7 +2004,13 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::Repel { target, point, strength, duration, elapsed } => {
+                ContinuousForce::Repel {
+                    target,
+                    point,
+                    strength,
+                    duration,
+                    elapsed,
+                } => {
                     *elapsed += dt;
                     if duration.is_some_and(|d| *elapsed >= d) {
                         to_remove.push(force_id);
@@ -1930,7 +2033,13 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::Buoyancy { target, surface_y, fluid_density, time_above_surface, removal_delay } => {
+                ContinuousForce::Buoyancy {
+                    target,
+                    surface_y,
+                    fluid_density,
+                    time_above_surface,
+                    removal_delay,
+                } => {
                     if let Some(&idx) = self.object_ids.get(target) {
                         let obj = &self.objects[idx];
                         let y = obj.object.position.y;
@@ -1951,7 +2060,14 @@ impl PhysicsWorld {
                     }
                 }
 
-                ContinuousForce::Vortex { target, center, axis, strength, duration, elapsed } => {
+                ContinuousForce::Vortex {
+                    target,
+                    center,
+                    axis,
+                    strength,
+                    duration,
+                    elapsed,
+                } => {
                     *elapsed += dt;
                     if duration.is_some_and(|d| *elapsed >= d) {
                         to_remove.push(force_id);
@@ -2093,13 +2209,21 @@ impl PhysicsWorld {
                 // The normal runs from object i to object j, so i receives the
                 // impulse along -n and j along +n.
                 for (idx, sign) in [(collision.i, -1.0), (collision.j, 1.0)] {
-                    let Some(&id) = self.index_to_id.get(&idx) else { continue };
-                    let Some(targets) = self.attachments.get(&id).cloned() else { continue };
+                    let Some(&id) = self.index_to_id.get(&idx) else {
+                        continue;
+                    };
+                    let Some(targets) = self.attachments.get(&id).cloned() else {
+                        continue;
+                    };
 
                     // Mass of the body that actually hit us, for the scaling
                     // below. The attached body itself is infinite-mass by
                     // construction, so it tells us nothing.
-                    let other_idx = if idx == collision.i { collision.j } else { collision.i };
+                    let other_idx = if idx == collision.i {
+                        collision.j
+                    } else {
+                        collision.i
+                    };
                     let other_mass = self
                         .objects
                         .get(other_idx)
@@ -2166,7 +2290,6 @@ impl PhysicsWorld {
         }
     }
 
-
     /// Parallel collision detection - returns collision data without mutating objects
     ///
     /// Assumes `self.broad_phase` has already been rebuilt for the current
@@ -2206,7 +2329,10 @@ impl PhysicsWorld {
     }
 
     /// Shared narrow-phase body for both detection entry points.
-    #[allow(clippy::too_many_arguments, reason = "private solver helper; a struct for these arguments would only be built to be taken apart")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "private solver helper; a struct for these arguments would only be built to be taken apart"
+    )]
     fn detect_collision_with(
         &self,
         i: usize,
@@ -2233,8 +2359,12 @@ impl PhysicsWorld {
 
         // Run GJK collision detection
         let gjk_result = gjk_collision_detection_ex(
-            &obj1.shape, pos1, orientation1,
-            &obj2.shape, pos2, orientation2
+            &obj1.shape,
+            pos1,
+            orientation1,
+            &obj2.shape,
+            pos2,
+            orientation2,
         );
 
         match gjk_result {
@@ -2263,15 +2393,24 @@ impl PhysicsWorld {
                 let contact2 = (-normal.0 * r2, -normal.1 * r2, -normal.2 * r2);
 
                 Some(CollisionData {
-                    i, j, normal, penetration, contact1, contact2
+                    i,
+                    j,
+                    normal,
+                    penetration,
+                    contact1,
+                    contact2,
                 })
             }
             GjkResult::Collision(_) => {
                 // Use EPA to get contact information
                 if let Some(contact) = epa_contact_points_ex(
-                    &obj1.shape, pos1, orientation1,
-                    &obj2.shape, pos2, orientation2,
-                    &gjk_result
+                    &obj1.shape,
+                    pos1,
+                    orientation1,
+                    &obj2.shape,
+                    pos2,
+                    orientation2,
+                    &gjk_result,
                 ) {
                     let penetration = contact.penetration;
                     if penetration <= 0.0 {
@@ -2291,7 +2430,8 @@ impl PhysicsWorld {
                     );
 
                     Some(CollisionData {
-                        i, j,
+                        i,
+                        j,
                         normal: contact.normal,
                         penetration,
                         contact1,
@@ -2322,14 +2462,20 @@ impl PhysicsWorld {
 
         // Calculate point velocities (linear + angular contribution)
         let v1 = (
-            obj1.object.velocity.x + obj1.angular_velocity.1 * r1.2 - obj1.angular_velocity.2 * r1.1,
-            obj1.object.velocity.y + obj1.angular_velocity.2 * r1.0 - obj1.angular_velocity.0 * r1.2,
-            obj1.object.velocity.z + obj1.angular_velocity.0 * r1.1 - obj1.angular_velocity.1 * r1.0,
+            obj1.object.velocity.x + obj1.angular_velocity.1 * r1.2
+                - obj1.angular_velocity.2 * r1.1,
+            obj1.object.velocity.y + obj1.angular_velocity.2 * r1.0
+                - obj1.angular_velocity.0 * r1.2,
+            obj1.object.velocity.z + obj1.angular_velocity.0 * r1.1
+                - obj1.angular_velocity.1 * r1.0,
         );
         let v2 = (
-            obj2.object.velocity.x + obj2.angular_velocity.1 * r2.2 - obj2.angular_velocity.2 * r2.1,
-            obj2.object.velocity.y + obj2.angular_velocity.2 * r2.0 - obj2.angular_velocity.0 * r2.2,
-            obj2.object.velocity.z + obj2.angular_velocity.0 * r2.1 - obj2.angular_velocity.1 * r2.0,
+            obj2.object.velocity.x + obj2.angular_velocity.1 * r2.2
+                - obj2.angular_velocity.2 * r2.1,
+            obj2.object.velocity.y + obj2.angular_velocity.2 * r2.0
+                - obj2.angular_velocity.0 * r2.2,
+            obj2.object.velocity.z + obj2.angular_velocity.0 * r2.1
+                - obj2.angular_velocity.1 * r2.0,
         );
 
         // Relative velocity
@@ -2413,7 +2559,8 @@ impl PhysicsWorld {
             vrel.1 - vrel_n * normal.1,
             vrel.2 - vrel_n * normal.2,
         );
-        let tangent_speed = (tangent_vel.0.powi(2) + tangent_vel.1.powi(2) + tangent_vel.2.powi(2)).sqrt();
+        let tangent_speed =
+            (tangent_vel.0.powi(2) + tangent_vel.1.powi(2) + tangent_vel.2.powi(2)).sqrt();
 
         if tangent_speed > 1e-6 {
             // `vrel = v2 - v1`, so `tangent_vel` points along obj2's motion
@@ -2446,29 +2593,34 @@ impl PhysicsWorld {
             let gravity_mag = (gravity.0.powi(2) + gravity.1.powi(2) + gravity.2.powi(2)).sqrt();
 
             let weight_impulse = if gravity_mag > 1e-10 {
-                let gravity_dir = (gravity.0 / gravity_mag, gravity.1 / gravity_mag, gravity.2 / gravity_mag);
+                let gravity_dir = (
+                    gravity.0 / gravity_mag,
+                    gravity.1 / gravity_mag,
+                    gravity.2 / gravity_mag,
+                );
                 // How much is gravity pushing obj1 into obj2?
                 // normal points from obj1 to obj2, gravity pushes obj1 in gravity_dir
                 // alignment is positive when gravity pushes obj1 into obj2 (into the surface)
-                let alignment = gravity_dir.0 * normal.0 + gravity_dir.1 * normal.1 + gravity_dir.2 * normal.2;
+                let alignment =
+                    gravity_dir.0 * normal.0 + gravity_dir.1 * normal.1 + gravity_dir.2 * normal.2;
 
                 if alignment > 0.0 {
                     // Weight component pressing into surface
                     // Use the lighter object's mass contribution to normal force
                     let effective_mass = if m2_static {
-                        m1  // Ball on static ground: ball's weight creates normal force
+                        m1 // Ball on static ground: ball's weight creates normal force
                     } else if m1_static {
-                        m2  // Object on static surface from above
+                        m2 // Object on static surface from above
                     } else {
-                        (m1 * m2) / (m1 + m2)  // Reduced mass for two dynamic objects
+                        (m1 * m2) / (m1 + m2) // Reduced mass for two dynamic objects
                     };
 
                     effective_mass * gravity_mag * dt * alignment
                 } else {
-                    0.0  // Not pressing into surface (e.g., hitting from below)
+                    0.0 // Not pressing into surface (e.g., hitting from below)
                 }
             } else {
-                0.0  // No gravity
+                0.0 // No gravity
             };
 
             // Use the larger of collision impulse or weight-based impulse
@@ -2481,7 +2633,8 @@ impl PhysicsWorld {
             let friction_j = friction_impulse_needed.min(max_friction_impulse);
 
             // DEBUG: Log friction values (rate-limited to once per second at 240Hz)
-            static DEBUG_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            static DEBUG_COUNTER: std::sync::atomic::AtomicU64 =
+                std::sync::atomic::AtomicU64::new(0);
             let count = DEBUG_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if count.is_multiple_of(240) && tangent_speed > 0.01 {
                 log::info!(
@@ -2516,7 +2669,14 @@ impl PhysicsWorld {
             if !m1_static {
                 let r1_len = (r1.0.powi(2) + r1.1.powi(2) + r1.2.powi(2)).sqrt().max(0.1);
                 let moment_of_inertia1 = 0.4 * m1 * r1_len * r1_len;
-                let angular_impulse1 = cross_product(r1, (-tangent.0 * friction_j, -tangent.1 * friction_j, -tangent.2 * friction_j));
+                let angular_impulse1 = cross_product(
+                    r1,
+                    (
+                        -tangent.0 * friction_j,
+                        -tangent.1 * friction_j,
+                        -tangent.2 * friction_j,
+                    ),
+                );
 
                 // Δω = L / I
                 obj1.angular_velocity.0 += angular_impulse1.0 / moment_of_inertia1;
@@ -2526,7 +2686,14 @@ impl PhysicsWorld {
             if !m2_static {
                 let r2_len = (r2.0.powi(2) + r2.1.powi(2) + r2.2.powi(2)).sqrt().max(0.1);
                 let moment_of_inertia2 = 0.4 * m2 * r2_len * r2_len;
-                let angular_impulse2 = cross_product(r2, (tangent.0 * friction_j, tangent.1 * friction_j, tangent.2 * friction_j));
+                let angular_impulse2 = cross_product(
+                    r2,
+                    (
+                        tangent.0 * friction_j,
+                        tangent.1 * friction_j,
+                        tangent.2 * friction_j,
+                    ),
+                );
 
                 obj2.angular_velocity.0 += angular_impulse2.0 / moment_of_inertia2;
                 obj2.angular_velocity.1 += angular_impulse2.1 / moment_of_inertia2;
@@ -2550,20 +2717,38 @@ impl PhysicsWorld {
         let gravity = self.config.gravity;
         let gravity_mag = (gravity.0.powi(2) + gravity.1.powi(2) + gravity.2.powi(2)).sqrt();
         let weight_normal_force = if gravity_mag > 1e-10 {
-            let gravity_dir = (gravity.0 / gravity_mag, gravity.1 / gravity_mag, gravity.2 / gravity_mag);
+            let gravity_dir = (
+                gravity.0 / gravity_mag,
+                gravity.1 / gravity_mag,
+                gravity.2 / gravity_mag,
+            );
             // For ground contact: gravity_dir=(0,-1,0), normal=(0,-1,0) → dot=+1
             // Positive alignment means gravity is pushing object against surface
-            let alignment = gravity_dir.0 * normal.0 + gravity_dir.1 * normal.1 + gravity_dir.2 * normal.2;
+            let alignment =
+                gravity_dir.0 * normal.0 + gravity_dir.1 * normal.1 + gravity_dir.2 * normal.2;
             if alignment > 0.0 {
-                let effective_mass = if m2_static { m1 } else if m1_static { m2 } else { (m1 * m2) / (m1 + m2) };
+                let effective_mass = if m2_static {
+                    m1
+                } else if m1_static {
+                    m2
+                } else {
+                    (m1 * m2) / (m1 + m2)
+                };
                 effective_mass * gravity_mag * dt * alignment
-            } else { 0.0 }
-        } else { 0.0 };
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
         let normal_force = j.abs().max(weight_normal_force);
 
         // Apply rolling resistance torque (opposes angular velocity)
         if !m1_static && rolling_resistance > 0.0 {
-            let omega1_mag = (obj1.angular_velocity.0.powi(2) + obj1.angular_velocity.1.powi(2) + obj1.angular_velocity.2.powi(2)).sqrt();
+            let omega1_mag = (obj1.angular_velocity.0.powi(2)
+                + obj1.angular_velocity.1.powi(2)
+                + obj1.angular_velocity.2.powi(2))
+            .sqrt();
             if omega1_mag > 1e-6 {
                 // Rolling resistance: angular_impulse = Crr * N * r
                 // To convert to Δω, divide by moment of inertia
@@ -2580,14 +2765,20 @@ impl PhysicsWorld {
                 let actual_resistance = resistance_magnitude.min(max_reduction);
 
                 // Apply as impulse opposing angular velocity
-                obj1.angular_velocity.0 -= (obj1.angular_velocity.0 / omega1_mag) * actual_resistance;
-                obj1.angular_velocity.1 -= (obj1.angular_velocity.1 / omega1_mag) * actual_resistance;
-                obj1.angular_velocity.2 -= (obj1.angular_velocity.2 / omega1_mag) * actual_resistance;
+                obj1.angular_velocity.0 -=
+                    (obj1.angular_velocity.0 / omega1_mag) * actual_resistance;
+                obj1.angular_velocity.1 -=
+                    (obj1.angular_velocity.1 / omega1_mag) * actual_resistance;
+                obj1.angular_velocity.2 -=
+                    (obj1.angular_velocity.2 / omega1_mag) * actual_resistance;
             }
         }
 
         if !m2_static && rolling_resistance > 0.0 {
-            let omega2_mag = (obj2.angular_velocity.0.powi(2) + obj2.angular_velocity.1.powi(2) + obj2.angular_velocity.2.powi(2)).sqrt();
+            let omega2_mag = (obj2.angular_velocity.0.powi(2)
+                + obj2.angular_velocity.1.powi(2)
+                + obj2.angular_velocity.2.powi(2))
+            .sqrt();
             if omega2_mag > 1e-6 {
                 let r2_len = (r2.0.powi(2) + r2.1.powi(2) + r2.2.powi(2)).sqrt().max(0.1);
                 let angular_impulse = rolling_resistance * normal_force * r2_len;
@@ -2599,9 +2790,12 @@ impl PhysicsWorld {
                 let max_reduction = omega2_mag * 0.5;
                 let actual_resistance = resistance_magnitude.min(max_reduction);
 
-                obj2.angular_velocity.0 -= (obj2.angular_velocity.0 / omega2_mag) * actual_resistance;
-                obj2.angular_velocity.1 -= (obj2.angular_velocity.1 / omega2_mag) * actual_resistance;
-                obj2.angular_velocity.2 -= (obj2.angular_velocity.2 / omega2_mag) * actual_resistance;
+                obj2.angular_velocity.0 -=
+                    (obj2.angular_velocity.0 / omega2_mag) * actual_resistance;
+                obj2.angular_velocity.1 -=
+                    (obj2.angular_velocity.1 / omega2_mag) * actual_resistance;
+                obj2.angular_velocity.2 -=
+                    (obj2.angular_velocity.2 / omega2_mag) * actual_resistance;
             }
         }
 
@@ -2666,7 +2860,9 @@ impl PhysicsWorld {
 
     /// Get a snapshot of the current world state
     pub fn get_state(&self) -> WorldState {
-        let objects: Vec<ObjectState> = self.objects.iter()
+        let objects: Vec<ObjectState> = self
+            .objects
+            .iter()
             .enumerate()
             .filter_map(|(idx, obj)| {
                 self.index_to_id.get(&idx).map(|&id| {
@@ -2674,7 +2870,7 @@ impl PhysicsWorld {
                     let quat = Quaternion::from_euler(
                         obj.orientation.roll,
                         obj.orientation.pitch,
-                        obj.orientation.yaw
+                        obj.orientation.yaw,
                     );
 
                     ObjectState {
@@ -2682,20 +2878,16 @@ impl PhysicsWorld {
                         position: (
                             obj.object.position.x,
                             obj.object.position.y,
-                            obj.object.position.z
+                            obj.object.position.z,
                         ),
                         orientation: (quat.x, quat.y, quat.z, quat.w),
                         velocity: (
                             obj.object.velocity.x,
                             obj.object.velocity.y,
-                            obj.object.velocity.z
+                            obj.object.velocity.z,
                         ),
                         angular_velocity: obj.angular_velocity,
-                        contacts: self
-                            .active_contacts
-                            .get(&id)
-                            .cloned()
-                            .unwrap_or_default(),
+                        contacts: self.active_contacts.get(&id).cloned().unwrap_or_default(),
                     }
                 })
             })
@@ -2749,7 +2941,7 @@ impl PhysicsWorld {
                         particle_positions: chain.get_particle_positions(),
                         segment_length: chain.segment_lengths.first().copied().unwrap_or(0.0),
                     })
-                },
+                }
                 WorldConstraint::Hinge(hinge) => ConstraintState::Hinge(HingeState {
                     id,
                     anchor: hinge.anchor,
@@ -2792,15 +2984,18 @@ mod tests {
     use crate::models::Shape3D;
     use crate::utils::PhysicsConstants;
 
-    fn create_test_sphere(position: (f64, f64, f64), velocity: (f64, f64, f64)) -> PhysicalObject3D {
+    fn create_test_sphere(
+        position: (f64, f64, f64),
+        velocity: (f64, f64, f64),
+    ) -> PhysicalObject3D {
         PhysicalObject3D::new(
-            1.0,  // mass
+            1.0, // mass
             velocity,
             position,
             Shape3D::Sphere(0.5),
-            None,  // material
-            (0.0, 0.0, 0.0),  // angular_velocity
-            (0.0, 0.0, 0.0),  // orientation
+            None,            // material
+            (0.0, 0.0, 0.0), // angular_velocity
+            (0.0, 0.0, 0.0), // orientation
             PhysicsConstants::default(),
         )
     }
@@ -2824,14 +3019,13 @@ mod tests {
 
     #[test]
     fn test_gravity_integration() {
-        let mut world = PhysicsWorld::new(
-            WorldConfig::default().with_gravity(0.0, -10.0, 0.0)
-        );
+        let mut world = PhysicsWorld::new(WorldConfig::default().with_gravity(0.0, -10.0, 0.0));
 
         let id = world.add_object(create_test_sphere((0.0, 10.0, 0.0), (0.0, 0.0, 0.0)));
 
         // Step multiple times
-        for _ in 0..120 {  // 1 second at 120Hz
+        for _ in 0..120 {
+            // 1 second at 120Hz
             world.step();
         }
 
@@ -2857,13 +3051,19 @@ mod tests {
         }
 
         let paused_pos = world.get_state().get_position(id).unwrap();
-        assert_eq!(initial_pos, paused_pos, "Position should not change while paused");
+        assert_eq!(
+            initial_pos, paused_pos,
+            "Position should not change while paused"
+        );
 
         world.resume();
         world.step();
 
         let resumed_pos = world.get_state().get_position(id).unwrap();
-        assert_ne!(initial_pos, resumed_pos, "Position should change after resume");
+        assert_ne!(
+            initial_pos, resumed_pos,
+            "Position should change after resume"
+        );
     }
 
     #[test]
@@ -2889,11 +3089,19 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Force should be split equally between x and y (normalized direction)
-        let expected = 10.0 / 2.0_f64.sqrt() * world.timestep();  // F/m * dt
-        assert!((obj.object.velocity.x - expected).abs() < 0.001,
-            "vx={}, expected={}", obj.object.velocity.x, expected);
-        assert!((obj.object.velocity.y - expected).abs() < 0.001,
-            "vy={}, expected={}", obj.object.velocity.y, expected);
+        let expected = 10.0 / 2.0_f64.sqrt() * world.timestep(); // F/m * dt
+        assert!(
+            (obj.object.velocity.x - expected).abs() < 0.001,
+            "vx={}, expected={}",
+            obj.object.velocity.x,
+            expected
+        );
+        assert!(
+            (obj.object.velocity.y - expected).abs() < 0.001,
+            "vy={}, expected={}",
+            obj.object.velocity.y,
+            expected
+        );
     }
 
     #[test]
@@ -2921,7 +3129,10 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Spring should pull toward rest position (negative x velocity)
-        assert!(obj.object.velocity.x < 0.0, "Spring should pull toward rest");
+        assert!(
+            obj.object.velocity.x < 0.0,
+            "Spring should pull toward rest"
+        );
     }
 
     #[test]
@@ -2929,7 +3140,7 @@ mod tests {
         let mut world = PhysicsWorld::new(WorldConfig::zero_gravity());
         let id1 = world.add_object(create_test_sphere((2.0, 0.0, 0.0), (0.0, 0.0, 0.0)));
         let id2 = world.add_object(create_test_sphere((0.0, 2.0, 0.0), (0.0, 0.0, 0.0)));
-        let id3 = world.add_object(create_test_sphere((100.0, 0.0, 0.0), (0.0, 0.0, 0.0)));  // Outside radius
+        let id3 = world.add_object(create_test_sphere((100.0, 0.0, 0.0), (0.0, 0.0, 0.0))); // Outside radius
 
         // Explosion at origin with radius 10
         world.apply_explosion((0.0, 0.0, 0.0), 100.0, 10.0);
@@ -2943,7 +3154,10 @@ mod tests {
         assert!(obj1.object.velocity.x > 0.0, "Should be pushed in +x");
         assert!(obj2.object.velocity.y > 0.0, "Should be pushed in +y");
         // Object outside radius should be unaffected
-        assert!((obj3.object.velocity.x).abs() < 0.001, "Should be unaffected");
+        assert!(
+            (obj3.object.velocity.x).abs() < 0.001,
+            "Should be unaffected"
+        );
     }
 
     #[test]
@@ -2961,8 +3175,14 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Velocity should have decreased due to drag
-        assert!(obj.object.velocity.x < initial_speed, "Drag should slow object");
-        assert!(obj.object.velocity.x > 0.0, "Should still be moving forward");
+        assert!(
+            obj.object.velocity.x < initial_speed,
+            "Drag should slow object"
+        );
+        assert!(
+            obj.object.velocity.x > 0.0,
+            "Should still be moving forward"
+        );
     }
 
     // ==================== Continuous Force Tests ====================
@@ -2985,8 +3205,11 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Object should have slowed (drag is continuous, not one-shot)
-        assert!(obj.object.velocity.x < initial_velocity,
-            "Continuous drag should slow object. Got velocity: {}", obj.object.velocity.x);
+        assert!(
+            obj.object.velocity.x < initial_velocity,
+            "Continuous drag should slow object. Got velocity: {}",
+            obj.object.velocity.x
+        );
 
         // Remove the drag force
         assert!(world.remove_continuous_force(drag_id));
@@ -3011,7 +3234,11 @@ mod tests {
         }
 
         // Drag should have been auto-removed
-        assert_eq!(world.continuous_force_count(), 0, "Drag should auto-remove when velocity < threshold");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Drag should auto-remove when velocity < threshold"
+        );
     }
     #[test]
     fn test_continuous_spring() {
@@ -3029,7 +3256,10 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Should be near origin (within 0.5m after 500 steps with high damping)
-        assert!(obj.object.position.x.abs() < 0.5, "Spring should pull object toward rest position");
+        assert!(
+            obj.object.position.x.abs() < 0.5,
+            "Spring should pull object toward rest position"
+        );
 
         // Continue stepping and verify object stays near rest position (spring is working)
         for _ in 0..500 {
@@ -3038,12 +3268,22 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Should still be near origin and nearly at rest
-        assert!(obj.object.position.x.abs() < 0.1, "Spring should keep object near rest position");
-        assert!(obj.object.velocity.x.abs() < 0.5, "Object should have low velocity");
+        assert!(
+            obj.object.position.x.abs() < 0.1,
+            "Spring should keep object near rest position"
+        );
+        assert!(
+            obj.object.velocity.x.abs() < 0.5,
+            "Object should have low velocity"
+        );
 
         // Clean up spring manually (auto-removal thresholds may be too strict for unit tests)
         world.remove_continuous_force(spring_id);
-        assert_eq!(world.continuous_force_count(), 0, "Spring should be removed after manual removal");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Spring should be removed after manual removal"
+        );
     }
 
     #[test]
@@ -3059,16 +3299,27 @@ mod tests {
         for _ in 0..30 {
             world.step();
         }
-        assert_eq!(world.continuous_force_count(), 1, "Attraction should still be active");
+        assert_eq!(
+            world.continuous_force_count(),
+            1,
+            "Attraction should still be active"
+        );
 
         let obj = world.get_object(id).unwrap();
-        assert!(obj.object.velocity.x < 0.0, "Should be moving toward attractor");
+        assert!(
+            obj.object.velocity.x < 0.0,
+            "Should be moving toward attractor"
+        );
 
         // Step past duration
         for _ in 0..60 {
             world.step();
         }
-        assert_eq!(world.continuous_force_count(), 0, "Attraction should expire after duration");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Attraction should expire after duration"
+        );
     }
 
     #[test]
@@ -3086,7 +3337,10 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Should be accelerating in x direction
-        assert!(obj.object.velocity.x > 0.0, "Constant force should accelerate object");
+        assert!(
+            obj.object.velocity.x > 0.0,
+            "Constant force should accelerate object"
+        );
         assert!(obj.object.position.x > 0.0, "Object should have moved");
 
         // Constant force does NOT auto-remove
@@ -3113,7 +3367,11 @@ mod tests {
         // Remove all forces on object 1
         world.remove_forces_on_object(id1);
 
-        assert_eq!(world.continuous_force_count(), 1, "Should only have force on object 2");
+        assert_eq!(
+            world.continuous_force_count(),
+            1,
+            "Should only have force on object 2"
+        );
     }
 
     #[test]
@@ -3130,7 +3388,11 @@ mod tests {
         // Step - should detect target doesn't exist and remove force
         world.step();
 
-        assert_eq!(world.continuous_force_count(), 0, "Force should be removed when target is removed");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Force should be removed when target is removed"
+        );
     }
 
     #[test]
@@ -3150,9 +3412,17 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Should be pushed away from origin (positive x velocity)
-        assert!(obj.object.velocity.x > 0.0, "Repulsion should push object away from point. Got vx={}", obj.object.velocity.x);
+        assert!(
+            obj.object.velocity.x > 0.0,
+            "Repulsion should push object away from point. Got vx={}",
+            obj.object.velocity.x
+        );
         // Should have moved further from origin
-        assert!(obj.object.position.x > 5.0, "Object should have moved away from origin. Got x={}", obj.object.position.x);
+        assert!(
+            obj.object.position.x > 5.0,
+            "Object should have moved away from origin. Got x={}",
+            obj.object.position.x
+        );
 
         // Force should still be active (no duration)
         assert_eq!(world.continuous_force_count(), 1);
@@ -3175,13 +3445,21 @@ mod tests {
         for _ in 0..30 {
             world.step();
         }
-        assert_eq!(world.continuous_force_count(), 1, "Repulsion should still be active");
+        assert_eq!(
+            world.continuous_force_count(),
+            1,
+            "Repulsion should still be active"
+        );
 
         // Step past duration
         for _ in 0..60 {
             world.step();
         }
-        assert_eq!(world.continuous_force_count(), 0, "Repulsion should expire after duration");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Repulsion should expire after duration"
+        );
     }
 
     #[test]
@@ -3205,7 +3483,11 @@ mod tests {
         // Actually: axis × r where r = obj - center = (5,0,0)
         // (0,1,0) × (5,0,0) = (1*0 - 0*0, 0*5 - 0*0, 0*0 - 1*5) = (0, 0, -5)
         // So force should be in -Z direction
-        assert!(obj.object.velocity.z < 0.0, "Vortex should create tangential velocity. Got vz={}", obj.object.velocity.z);
+        assert!(
+            obj.object.velocity.z < 0.0,
+            "Vortex should create tangential velocity. Got vz={}",
+            obj.object.velocity.z
+        );
 
         // Force should still be active
         assert_eq!(world.continuous_force_count(), 1);
@@ -3228,7 +3510,11 @@ mod tests {
             world.step();
         }
 
-        assert_eq!(world.continuous_force_count(), 0, "Vortex should expire after duration");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Vortex should expire after duration"
+        );
     }
 
     #[test]
@@ -3248,9 +3534,17 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // Object should have upward velocity from buoyancy
-        assert!(obj.object.velocity.y > 0.0, "Buoyancy should push object up. Got vy={}", obj.object.velocity.y);
+        assert!(
+            obj.object.velocity.y > 0.0,
+            "Buoyancy should push object up. Got vy={}",
+            obj.object.velocity.y
+        );
         // Object should have moved up
-        assert!(obj.object.position.y > -5.0, "Object should have risen. Got y={}", obj.object.position.y);
+        assert!(
+            obj.object.position.y > -5.0,
+            "Object should have risen. Got y={}",
+            obj.object.position.y
+        );
 
         // Buoyancy should still be active while below surface
         assert_eq!(world.continuous_force_count(), 1);
@@ -3274,7 +3568,11 @@ mod tests {
         }
 
         // Buoyancy should auto-remove since object has been above surface
-        assert_eq!(world.continuous_force_count(), 0, "Buoyancy should auto-remove when above surface for extended time");
+        assert_eq!(
+            world.continuous_force_count(),
+            0,
+            "Buoyancy should auto-remove when above surface for extended time"
+        );
     }
 
     #[test]
@@ -3292,7 +3590,11 @@ mod tests {
 
         let obj = world.get_object(id).unwrap();
         // No force should be applied above surface
-        assert!((obj.object.velocity.y).abs() < 0.001, "No buoyancy force above surface. Got vy={}", obj.object.velocity.y);
+        assert!(
+            (obj.object.velocity.y).abs() < 0.001,
+            "No buoyancy force above surface. Got vy={}",
+            obj.object.velocity.y
+        );
     }
 
     // ==================== Parallel Collision Detection Tests ====================
@@ -3320,7 +3622,10 @@ mod tests {
         // All objects should still exist and have valid positions
         for id in &ids {
             let obj = world.get_object(*id);
-            assert!(obj.is_some(), "Object should still exist after parallel collision step");
+            assert!(
+                obj.is_some(),
+                "Object should still exist after parallel collision step"
+            );
         }
     }
 
@@ -3352,10 +3657,22 @@ mod tests {
         // Check that the simulation is stable (no NaN/Inf values)
         for id in &ids {
             let obj = world.get_object(*id).expect("Object should exist");
-            assert!(!obj.object.position.x.is_nan(), "Position should not be NaN");
-            assert!(!obj.object.velocity.x.is_nan(), "Velocity should not be NaN");
-            assert!(obj.object.position.x.is_finite(), "Position should be finite");
-            assert!(obj.object.velocity.x.is_finite(), "Velocity should be finite");
+            assert!(
+                !obj.object.position.x.is_nan(),
+                "Position should not be NaN"
+            );
+            assert!(
+                !obj.object.velocity.x.is_nan(),
+                "Velocity should not be NaN"
+            );
+            assert!(
+                obj.object.position.x.is_finite(),
+                "Position should be finite"
+            );
+            assert!(
+                obj.object.velocity.x.is_finite(),
+                "Velocity should be finite"
+            );
         }
     }
 
@@ -3394,13 +3711,26 @@ mod tests {
         let v2_after = obj2.object.velocity.x;
 
         // At minimum, velocities should have changed from the collision
-        assert!(v1_after != v1_before || v2_after != v2_before,
+        assert!(
+            v1_after != v1_before || v2_after != v2_before,
             "Collision should change velocities. Before: ({}, {}), After: ({}, {})",
-            v1_before, v2_before, v1_after, v2_after);
+            v1_before,
+            v2_before,
+            v1_after,
+            v2_after
+        );
 
         // Velocities should have reversed (approximately)
-        assert!(obj1.object.velocity.x < 0.0, "Sphere 1 should bounce back. Got vx={}", obj1.object.velocity.x);
-        assert!(obj2.object.velocity.x > 0.0, "Sphere 2 should bounce back. Got vx={}", obj2.object.velocity.x);
+        assert!(
+            obj1.object.velocity.x < 0.0,
+            "Sphere 1 should bounce back. Got vx={}",
+            obj1.object.velocity.x
+        );
+        assert!(
+            obj2.object.velocity.x > 0.0,
+            "Sphere 2 should bounce back. Got vx={}",
+            obj2.object.velocity.x
+        );
     }
 
     // ========================================================================
@@ -3417,10 +3747,7 @@ mod tests {
     // what responds rather than any implicit ground handling.
     // ========================================================================
 
-    fn static_box(
-        position: (f64, f64, f64),
-        (w, h, d): (f64, f64, f64),
-    ) -> PhysicalObject3D {
+    fn static_box(position: (f64, f64, f64), (w, h, d): (f64, f64, f64)) -> PhysicalObject3D {
         PhysicalObject3D::new(
             f64::INFINITY,
             (0.0, 0.0, 0.0),
@@ -3447,7 +3774,10 @@ mod tests {
         const RADIUS: f64 = 0.5;
 
         let mut world = contact_world();
-        world.add_object(static_box((0.0, SURFACE_TOP - 0.25, 0.0), (20.0, 0.5, 20.0)));
+        world.add_object(static_box(
+            (0.0, SURFACE_TOP - 0.25, 0.0),
+            (20.0, 0.5, 20.0),
+        ));
         world.add_object(sphere_of(RADIUS, (0.0, 8.0, 0.0)));
 
         for _ in 0..1440 {
@@ -3455,7 +3785,11 @@ mod tests {
         }
 
         let ball = &world.objects[1];
-        let (p, v, w) = (&ball.object.position, &ball.object.velocity, ball.angular_velocity);
+        let (p, v, w) = (
+            &ball.object.position,
+            &ball.object.velocity,
+            ball.angular_velocity,
+        );
         let expected_y = SURFACE_TOP + RADIUS;
 
         assert!(
@@ -3468,7 +3802,8 @@ mod tests {
             v.x.abs() < 0.05 && v.z.abs() < 0.05,
             "ball fell straight down with no lateral input; it must not acquire \
              horizontal velocity from contact. got vx={}, vz={}",
-            v.x, v.z,
+            v.x,
+            v.z,
         );
         let spin = (w.0 * w.0 + w.1 * w.1 + w.2 * w.2).sqrt();
         assert!(
@@ -3483,7 +3818,10 @@ mod tests {
         const START_VX: f64 = 5.0;
 
         let mut world = contact_world();
-        world.add_object(static_box((0.0, SURFACE_TOP - 0.25, 0.0), (400.0, 0.5, 400.0)));
+        world.add_object(static_box(
+            (0.0, SURFACE_TOP - 0.25, 0.0),
+            (400.0, 0.5, 400.0),
+        ));
 
         let mut ball = sphere_of(0.5, (0.0, SURFACE_TOP + 0.5, 0.0));
         ball.object.velocity.x = START_VX;
@@ -3519,7 +3857,10 @@ mod tests {
         const RADIUS: f64 = 0.5;
 
         let mut world = contact_world();
-        world.add_object(static_box((0.0, SURFACE_TOP - 0.25, 0.0), (400.0, 0.5, 400.0)));
+        world.add_object(static_box(
+            (0.0, SURFACE_TOP - 0.25, 0.0),
+            (400.0, 0.5, 400.0),
+        ));
 
         let mut ball = sphere_of(RADIUS, (0.0, SURFACE_TOP + RADIUS, 0.0));
         ball.object.velocity.x = 5.0;
@@ -3559,9 +3900,7 @@ mod tests {
     fn test_rope_particle_accepts_external_load() {
         use crate::constraints::RopeChain3D;
 
-        let points: Vec<(f64, f64, f64)> = (0..=8)
-            .map(|i| (i as f64 * 0.5, 5.0, 0.0))
-            .collect();
+        let points: Vec<(f64, f64, f64)> = (0..=8).map(|i| (i as f64 * 0.5, 5.0, 0.0)).collect();
         let mut rope = RopeChain3D::from_points(&points, 0.5, true).expect("valid rope");
         // Anchor both ends, as a bridge would be.
         rope.particles[0].mass = f64::INFINITY;
@@ -3617,9 +3956,7 @@ mod tests {
     fn test_rope_stays_finite_and_bounded_under_sustained_load() {
         use crate::constraints::RopeChain3D;
 
-        let points: Vec<(f64, f64, f64)> = (0..=16)
-            .map(|i| (i as f64 * 0.6, 5.0, 0.0))
-            .collect();
+        let points: Vec<(f64, f64, f64)> = (0..=16).map(|i| (i as f64 * 0.6, 5.0, 0.0)).collect();
         let mut rope = RopeChain3D::from_points(&points, 0.5, true).expect("valid rope");
         rope.particles[0].mass = f64::INFINITY;
         rope.particles[16].mass = f64::INFINITY;
@@ -3663,15 +4000,15 @@ mod tests {
     fn test_attached_proxy_transfers_load_without_exploding() {
         use crate::constraints::RopeChain3D;
 
-        let points: Vec<(f64, f64, f64)> = (0..=8)
-            .map(|i| (i as f64 * 0.5, 5.0, 0.0))
-            .collect();
+        let points: Vec<(f64, f64, f64)> = (0..=8).map(|i| (i as f64 * 0.5, 5.0, 0.0)).collect();
         let mut rope = RopeChain3D::from_points(&points, 0.08, true).expect("valid rope");
         rope.particles[0].mass = f64::INFINITY;
         rope.particles[8].mass = f64::INFINITY;
 
         let mut world = PhysicsWorld::new(
-            WorldConfig::default().with_frequency(240.0).with_gravity(0.0, -15.0, 0.0),
+            WorldConfig::default()
+                .with_frequency(240.0)
+                .with_gravity(0.0, -15.0, 0.0),
         );
         let rope_id = world.add_constraint(WorldConstraint::RopeChain(rope));
 
@@ -3727,7 +4064,9 @@ mod tests {
             .with_limits(-0.1, std::f64::consts::FRAC_PI_2);
 
         let mut world = PhysicsWorld::new(
-            WorldConfig::default().with_frequency(240.0).with_gravity(0.0, -15.0, 0.0),
+            WorldConfig::default()
+                .with_frequency(240.0)
+                .with_gravity(0.0, -15.0, 0.0),
         );
         let hinge_id = world.add_constraint(WorldConstraint::Hinge(hinge));
 
@@ -3765,15 +4104,16 @@ mod tests {
         use crate::constraints::RopeChain3D;
 
         const START_Y: f64 = 5.0;
-        let points: Vec<(f64, f64, f64)> = (0..=8)
-            .map(|i| (i as f64 * 0.5, START_Y, 0.0))
-            .collect();
+        let points: Vec<(f64, f64, f64)> =
+            (0..=8).map(|i| (i as f64 * 0.5, START_Y, 0.0)).collect();
         let mut rope = RopeChain3D::from_points(&points, 0.5, true).expect("valid rope");
         rope.particles[0].mass = f64::INFINITY;
         rope.particles[8].mass = f64::INFINITY;
 
         let mut world = PhysicsWorld::new(
-            WorldConfig::default().with_frequency(240.0).with_gravity(0.0, -9.81, 0.0),
+            WorldConfig::default()
+                .with_frequency(240.0)
+                .with_gravity(0.0, -9.81, 0.0),
         );
         let rope_id = world.add_constraint(WorldConstraint::RopeChain(rope));
 
@@ -3815,7 +4155,9 @@ mod tests {
         rope.particles[16].mass = f64::INFINITY;
 
         let mut world = PhysicsWorld::new(
-            WorldConfig::default().with_frequency(240.0).with_gravity(0.0, -15.0, 0.0),
+            WorldConfig::default()
+                .with_frequency(240.0)
+                .with_gravity(0.0, -15.0, 0.0),
         );
         let rope_id = world.add_constraint(WorldConstraint::RopeChain(rope));
 
@@ -3855,15 +4197,26 @@ mod tests {
             let p = &ball.object.position;
             let v = &ball.object.velocity;
             assert!(
-                p.x.is_finite() && p.y.is_finite() && p.z.is_finite()
-                    && v.x.is_finite() && v.y.is_finite() && v.z.is_finite(),
+                p.x.is_finite()
+                    && p.y.is_finite()
+                    && p.z.is_finite()
+                    && v.x.is_finite()
+                    && v.y.is_finite()
+                    && v.z.is_finite(),
                 "ball went non-finite at tick {tick}: pos=({}, {}, {}) vel=({}, {}, {})",
-                p.x, p.y, p.z, v.x, v.y, v.z,
+                p.x,
+                p.y,
+                p.z,
+                v.x,
+                v.y,
+                v.z,
             );
             assert!(
                 v.x.abs() < 1e4 && v.y.abs() < 1e4 && v.z.abs() < 1e4,
                 "ball velocity exploded at tick {tick}: ({}, {}, {})",
-                v.x, v.y, v.z,
+                v.x,
+                v.y,
+                v.z,
             );
         }
     }
@@ -3905,7 +4258,7 @@ mod tests {
         // Same speed, same shape, wildly different ballistic coefficient.
         let mut world = drag_world();
         world.add_object(sphere_with_mass(0.05, 10.0, 40.0)); // dense slug
-        let mut ball = sphere_with_mass(0.50, 0.2, 40.0);  // light beach ball
+        let mut ball = sphere_with_mass(0.50, 0.2, 40.0); // light beach ball
         ball.object.position.y = 5.0; // not co-located with the slug
         world.add_object(ball);
 
@@ -4004,7 +4357,10 @@ mod tests {
 
     impl Lcg {
         fn next_f64(&mut self) -> f64 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((self.0 >> 11) as f64) / ((1u64 << 53) as f64)
         }
 
@@ -4072,7 +4428,11 @@ mod tests {
         for _ in 0..400 {
             world.add_object(sphere_of(
                 0.5,
-                (rng.range(-10.0, 10.0), rng.range(-10.0, 10.0), rng.range(-10.0, 10.0)),
+                (
+                    rng.range(-10.0, 10.0),
+                    rng.range(-10.0, 10.0),
+                    rng.range(-10.0, 10.0),
+                ),
             ));
         }
         assert_broad_phase_matches_brute_force(&mut world, "uniform");
@@ -4088,7 +4448,11 @@ mod tests {
         for _ in 0..300 {
             world.add_object(sphere_of(
                 rng.range(0.2, 2.0),
-                (rng.range(-12.0, 12.0), rng.range(-12.0, 12.0), rng.range(-12.0, 12.0)),
+                (
+                    rng.range(-12.0, 12.0),
+                    rng.range(-12.0, 12.0),
+                    rng.range(-12.0, 12.0),
+                ),
             ));
         }
         assert_broad_phase_matches_brute_force(&mut world, "mixed sizes");
@@ -4107,16 +4471,19 @@ mod tests {
             let radius = if rng.next_f64() < 0.85 { 0.25 } else { 1.5 };
             world.add_object(sphere_of(
                 radius,
-                (rng.range(-8.0, 8.0), rng.range(-8.0, 8.0), rng.range(-8.0, 8.0)),
+                (
+                    rng.range(-8.0, 8.0),
+                    rng.range(-8.0, 8.0),
+                    rng.range(-8.0, 8.0),
+                ),
             ));
         }
 
         assert!(
-            world.broad_phase.levels.len() > 1
-                || {
-                    world.broad_phase.rebuild(&world.objects);
-                    world.broad_phase.levels.len() > 1
-                },
+            world.broad_phase.levels.len() > 1 || {
+                world.broad_phase.rebuild(&world.objects);
+                world.broad_phase.levels.len() > 1
+            },
             "scene should span multiple grid levels or it proves nothing",
         );
         assert_broad_phase_matches_brute_force(&mut world, "bimodal");
@@ -4153,7 +4520,11 @@ mod tests {
         for _ in 0..250 {
             world.add_object(sphere_of(
                 rng.range(0.3, 0.8),
-                (rng.range(-14.0, 14.0), rng.range(-0.5, 8.0), rng.range(-14.0, 14.0)),
+                (
+                    rng.range(-14.0, 14.0),
+                    rng.range(-0.5, 8.0),
+                    rng.range(-14.0, 14.0),
+                ),
             ));
         }
         assert_broad_phase_matches_brute_force(&mut world, "oversized");
@@ -4177,7 +4548,10 @@ mod tests {
         world.broad_phase.rebuild(&world.objects);
         let expected = brute_force_collisions(&world);
         let actual = world.detect_collisions_parallel();
-        assert_eq!(expected, actual, "degenerate placement diverged from brute force");
+        assert_eq!(
+            expected, actual,
+            "degenerate placement diverged from brute force"
+        );
     }
 
     #[test]
@@ -4268,109 +4642,124 @@ mod tests {
         //             realistic heterogeneous case, and the one a size-binned
         //             grid should actually win on.
         let scenes: [(&str, u8); 5] = [
-            ("sparse ", 0), ("dense  ", 1), ("cluster", 2), ("mixed  ", 3), ("bimodal", 4),
+            ("sparse ", 0),
+            ("dense  ", 1),
+            ("cluster", 2),
+            ("mixed  ", 3),
+            ("bimodal", 4),
         ];
 
         for (label, kind) in scenes {
-        for &count in &[64usize, 256, 1024, 2048, 4096] {
-            let mut world = PhysicsWorld::default_world();
-            let side = (count as f64).cbrt().ceil() as usize;
-            let mut rng = Lcg(0x5eed_1234);
-            let box_side = 4.0 * (count as f64).cbrt();
+            for &count in &[64usize, 256, 1024, 2048, 4096] {
+                let mut world = PhysicsWorld::default_world();
+                let side = (count as f64).cbrt().ceil() as usize;
+                let mut rng = Lcg(0x5eed_1234);
+                let box_side = 4.0 * (count as f64).cbrt();
 
-            for i in 0..count {
-                let f = i as f64;
-                let position = match kind {
-                    // Lattice at ~1.2 diameters: every object has neighbours in
-                    // range, so the grid cannot cull much.
-                    1 => {
-                        let (ix, iy, iz) = (i % side, (i / side) % side, i / (side * side));
-                        (ix as f64 * 1.2, 20.0 + iy as f64 * 1.2, iz as f64 * 1.2)
-                    }
-                    2 => (
-                        rng.range(-box_side, box_side),
-                        20.0 + rng.range(0.0, box_side),
-                        rng.range(-box_side, box_side),
-                    ),
-                    3 => {
-                        let s = 0.75 * (count as f64).cbrt();
-                        (rng.range(-s, s), 20.0 + rng.range(0.0, s), rng.range(-s, s))
-                    }
-                    4 => {
-                        let s = 0.95 * (count as f64).cbrt();
-                        (rng.range(-s, s), 20.0 + rng.range(0.0, s), rng.range(-s, s))
-                    }
-                    _ => (f * 50.0, 50.0 + f * 0.25, f * 50.0),
-                };
+                for i in 0..count {
+                    let f = i as f64;
+                    let position = match kind {
+                        // Lattice at ~1.2 diameters: every object has neighbours in
+                        // range, so the grid cannot cull much.
+                        1 => {
+                            let (ix, iy, iz) = (i % side, (i / side) % side, i / (side * side));
+                            (ix as f64 * 1.2, 20.0 + iy as f64 * 1.2, iz as f64 * 1.2)
+                        }
+                        2 => (
+                            rng.range(-box_side, box_side),
+                            20.0 + rng.range(0.0, box_side),
+                            rng.range(-box_side, box_side),
+                        ),
+                        3 => {
+                            let s = 0.75 * (count as f64).cbrt();
+                            (rng.range(-s, s), 20.0 + rng.range(0.0, s), rng.range(-s, s))
+                        }
+                        4 => {
+                            let s = 0.95 * (count as f64).cbrt();
+                            (rng.range(-s, s), 20.0 + rng.range(0.0, s), rng.range(-s, s))
+                        }
+                        _ => (f * 50.0, 50.0 + f * 0.25, f * 50.0),
+                    };
 
-                if kind == 3 {
-                    // Radii within 4x of the median, so none are classified
-                    // oversized and all go through the grid.
-                    world.add_object(sphere_of(rng.range(0.3, 1.2), position));
-                } else if kind == 4 {
-                    // 90% debris, 10% crates - a 6x size split.
-                    let radius = if rng.next_f64() < 0.9 { 0.25 } else { 1.5 };
-                    world.add_object(sphere_of(radius, position));
-                } else {
-                    world.add_object(create_test_sphere(position, (f * 0.01, 0.0, -f * 0.02)));
+                    if kind == 3 {
+                        // Radii within 4x of the median, so none are classified
+                        // oversized and all go through the grid.
+                        world.add_object(sphere_of(rng.range(0.3, 1.2), position));
+                    } else if kind == 4 {
+                        // 90% debris, 10% crates - a 6x size split.
+                        let radius = if rng.next_f64() < 0.9 { 0.25 } else { 1.5 };
+                        world.add_object(sphere_of(radius, position));
+                    } else {
+                        world.add_object(create_test_sphere(position, (f * 0.01, 0.0, -f * 0.02)));
+                    }
                 }
-            }
 
-            for _ in 0..50 {
-                world.step();
-            }
-            // Warmup must not pollute the breakdown; it is divided by the
-            // measured iteration count only.
-            world.profile = PhaseTimings::default();
-            world.broad_phase.profile = BroadPhaseTimings::default();
+                for _ in 0..50 {
+                    world.step();
+                }
+                // Warmup must not pollute the breakdown; it is divided by the
+                // measured iteration count only.
+                world.profile = PhaseTimings::default();
+                world.broad_phase.profile = BroadPhaseTimings::default();
 
-            // Narrow phase is O(n^2); keep total runtime bounded as n grows.
-            let iterations = (500 * 256 / count).max(20);
-            let started = std::time::Instant::now();
-            for _ in 0..iterations {
-                world.step();
-            }
-            let elapsed = started.elapsed();
+                // Narrow phase is O(n^2); keep total runtime bounded as n grows.
+                let iterations = (500 * 256 / count).max(20);
+                let started = std::time::Instant::now();
+                for _ in 0..iterations {
+                    world.step();
+                }
+                let elapsed = started.elapsed();
 
-            eprintln!(
+                eprintln!(
                 "{label}  n={count:5}  {:9.1} us/step  {:8.1} ns/object/step  {:8} candidate pairs",
                 elapsed.as_secs_f64() * 1e6 / iterations as f64,
                 elapsed.as_secs_f64() * 1e9 / (iterations * count) as f64,
                 world.broad_phase.pairs.len(),
             );
 
-            if count == 4096 {
-                let p = world.profile;
-                let per = |d: std::time::Duration| d.as_secs_f64() * 1e6 / iterations as f64;
-                eprintln!(
-                    "        breakdown us/step: grav {:.1}  contforce {:.1}  pending {:.1}  \
+                if count == 4096 {
+                    let p = world.profile;
+                    let per = |d: std::time::Duration| d.as_secs_f64() * 1e6 / iterations as f64;
+                    eprintln!(
+                        "        breakdown us/step: grav {:.1}  contforce {:.1}  pending {:.1}  \
                      broad {:.1}  narrow {:.1}  response {:.1}  constr {:.1}  damp {:.1}  \
                      integ {:.1}  tunnel {:.1}",
-                    per(p.gravity), per(p.continuous_forces), per(p.pending_forces),
-                    per(p.broad_rebuild), per(p.narrow_phase), per(p.response),
-                    per(p.constraints), per(p.damping), per(p.integrate), per(p.tunneling),
-                );
-                let b = world.broad_phase.profile;
-                // Objects per occupied cell decides whether hoisting work to the
-                // cell level can pay at all: at 1.0 there is nothing to amortize.
-                let occupied: u32 = world
-                    .broad_phase
-                    .levels
-                    .iter()
-                    .flat_map(|l| l.occupied.iter())
-                    .map(|w| w.count_ones())
-                    .sum();
-                let gridded: usize =
-                    world.broad_phase.levels.iter().map(|l| l.items.len()).sum();
-                eprintln!(
-                    "        broad phase us/step: fill {:.1}  median {:.1}  scatter {:.1}  \
+                        per(p.gravity),
+                        per(p.continuous_forces),
+                        per(p.pending_forces),
+                        per(p.broad_rebuild),
+                        per(p.narrow_phase),
+                        per(p.response),
+                        per(p.constraints),
+                        per(p.damping),
+                        per(p.integrate),
+                        per(p.tunneling),
+                    );
+                    let b = world.broad_phase.profile;
+                    // Objects per occupied cell decides whether hoisting work to the
+                    // cell level can pay at all: at 1.0 there is nothing to amortize.
+                    let occupied: u32 = world
+                        .broad_phase
+                        .levels
+                        .iter()
+                        .flat_map(|l| l.occupied.iter())
+                        .map(|w| w.count_ones())
+                        .sum();
+                    let gridded: usize =
+                        world.broad_phase.levels.iter().map(|l| l.items.len()).sum();
+                    eprintln!(
+                        "        broad phase us/step: fill {:.1}  median {:.1}  scatter {:.1}  \
                      collect {:.1}  sort+dedup {:.1}   [{} levels, {:.2} objects/occupied cell]",
-                    per(b.fill), per(b.median), per(b.scatter), per(b.collect), per(b.sort_dedup),
-                    world.broad_phase.levels.len(),
-                    gridded as f64 / occupied.max(1) as f64,
-                );
+                        per(b.fill),
+                        per(b.median),
+                        per(b.scatter),
+                        per(b.collect),
+                        per(b.sort_dedup),
+                        world.broad_phase.levels.len(),
+                        gridded as f64 / occupied.max(1) as f64,
+                    );
+                }
             }
-        }
         }
     }
 
@@ -4438,7 +4827,10 @@ mod tests {
         let mut control = build_parallel_sized_world();
 
         let target_idx = PhysicsWorld::LARGE_WORLD / 2 + 7;
-        let target_id = *pushed.index_to_id.get(&target_idx).expect("index should map");
+        let target_id = *pushed
+            .index_to_id
+            .get(&target_idx)
+            .expect("index should map");
 
         pushed.apply_force(target_id, (1000.0, 0.0, 0.0));
         pushed.step();

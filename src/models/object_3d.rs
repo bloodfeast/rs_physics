@@ -1,6 +1,6 @@
 use crate::forces::Force;
 use crate::materials::Material;
-use crate::models::{FromCoordinates, ObjectIn2D, To2D, ToCoordinates, Shape2DCollider};
+use crate::models::{FromCoordinates, ObjectIn2D, Shape2DCollider, To2D, ToCoordinates};
 use crate::rotational_dynamics::AngularState2D;
 
 #[derive(Debug, Clone)]
@@ -51,7 +51,7 @@ pub trait To3D<T> {
     fn to_3d(&self) -> T;
 }
 
-impl <T: FromCoordinates<(f64, f64)>>To2D<T> for Axis3D {
+impl<T: FromCoordinates<(f64, f64)>> To2D<T> for Axis3D {
     /// Converts the struct to a 2D representation.
     /// # Returns
     /// A 2D representation of the struct.
@@ -68,7 +68,7 @@ impl <T: FromCoordinates<(f64, f64)>>To2D<T> for Axis3D {
     /// ```
     fn to_2d(&self) -> T
     where
-        T: FromCoordinates<(f64, f64)>
+        T: FromCoordinates<(f64, f64)>,
     {
         T::from_coord((self.x, self.y))
     }
@@ -107,7 +107,7 @@ impl ToCoordinates<(f64, f64, f64)> for Velocity3D {
     }
 }
 
-impl <T: FromCoordinates<(f64, f64)>>To2D<T> for Velocity3D {
+impl<T: FromCoordinates<(f64, f64)>> To2D<T> for Velocity3D {
     /// Converts the 3D velocity to a 2D representation.
     /// # Returns
     /// A 2D representation of the velocity.
@@ -124,7 +124,7 @@ impl <T: FromCoordinates<(f64, f64)>>To2D<T> for Velocity3D {
     /// ```
     fn to_2d(&self) -> T
     where
-        T: FromCoordinates<(f64, f64)>
+        T: FromCoordinates<(f64, f64)>,
     {
         T::from_coord((self.x, self.y))
     }
@@ -140,7 +140,11 @@ impl Velocity3D {
     pub fn direction(&self) -> Direction3D {
         let magnitude = self.magnitude();
         if magnitude == 0.0 {
-            Direction3D { x: 0.0, y: 0.0, z: 0.0 }
+            Direction3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            }
         } else {
             Direction3D {
                 x: self.x / magnitude,
@@ -161,7 +165,7 @@ pub struct Direction3D {
     pub z: f64,
 }
 
-impl <T: FromCoordinates<(f64, f64)>>To2D<T> for Direction3D {
+impl<T: FromCoordinates<(f64, f64)>> To2D<T> for Direction3D {
     /// Converts the struct to a 2D representation.
     /// # Returns
     /// A 2D representation of the struct.
@@ -178,7 +182,7 @@ impl <T: FromCoordinates<(f64, f64)>>To2D<T> for Direction3D {
     /// ```
     fn to_2d(&self) -> T
     where
-        T: FromCoordinates<(f64, f64)>
+        T: FromCoordinates<(f64, f64)>,
     {
         let x = self.x.clamp(-1.0, 1.0);
         let y = self.y.clamp(-1.0, 1.0);
@@ -197,11 +201,7 @@ impl FromCoordinates<(f64, f64, f64)> for Direction3D {
         let x = position.0.clamp(-1.0, 1.0);
         let y = position.1.clamp(-1.0, 1.0);
         let z = position.2.clamp(-1.0, 1.0);
-        Direction3D {
-            x,
-            y,
-            z,
-        }
+        Direction3D { x, y, z }
     }
 }
 
@@ -240,8 +240,16 @@ impl Default for ObjectIn3D {
     fn default() -> Self {
         ObjectIn3D {
             mass: 1.0,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
-            position: Axis3D { x: 0.0, y: 0.0, z: 0.0 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            position: Axis3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             forces: Vec::new(),
             material: None,
         }
@@ -253,8 +261,16 @@ impl ObjectIn3D {
     pub fn with_material(mass: f64, position: (f64, f64, f64), material: Material) -> Self {
         Self {
             mass,
-            velocity: Velocity3D { x: 0.0, y: 0.0, z: 0.0 },
-            position: Axis3D { x: position.0, y: position.1, z: position.2 },
+            velocity: Velocity3D {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            position: Axis3D {
+                x: position.0,
+                y: position.1,
+                z: position.2,
+            },
             forces: Vec::new(),
             material: Some(material),
         }
@@ -263,19 +279,25 @@ impl ObjectIn3D {
     /// Get the restitution coefficient for collision response.
     /// Returns the material's restitution if available, otherwise returns a default of 0.8.
     pub fn get_restitution(&self) -> f64 {
-        self.material.as_ref().map_or(0.8, |m| m.restitution_coefficient)
+        self.material
+            .as_ref()
+            .map_or(0.8, |m| m.restitution_coefficient)
     }
 
     /// Get the friction coefficient for collision response.
     /// Returns the material's friction if available, otherwise returns a default of 0.5.
     pub fn get_friction(&self) -> f64 {
-        self.material.as_ref().map_or(0.5, |m| m.friction_coefficient)
+        self.material
+            .as_ref()
+            .map_or(0.5, |m| m.friction_coefficient)
     }
 
     /// Get the rolling resistance coefficient for collision response.
     /// Returns the material's rolling resistance if available, otherwise returns a default of 0.01.
     pub fn get_rolling_resistance(&self) -> f64 {
-        self.material.as_ref().map_or(0.01, |m| m.rolling_resistance_coefficient)
+        self.material
+            .as_ref()
+            .map_or(0.01, |m| m.rolling_resistance_coefficient)
     }
 }
 

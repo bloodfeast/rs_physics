@@ -8,7 +8,13 @@ fn lying(at: (f64, f64, f64), radius: f64, half_length: f64, facets: u32, turn: 
     // Laid along x, then rolled about its own length by `turn`.
     let down = Quaternion::from_axis_angle((0.0, 0.0, 1.0), std::f64::consts::FRAC_PI_2);
     let roll = Quaternion::from_axis_angle((1.0, 0.0, 0.0), turn);
-    Shape::of(at, roll.multiply(&down).normalized(), radius, half_length, facets)
+    Shape::of(
+        at,
+        roll.multiply(&down).normalized(),
+        radius,
+        half_length,
+        facets,
+    )
 }
 
 /// **Two prisms clear of each other touch nowhere.** The first thing a separating-axis
@@ -117,7 +123,13 @@ fn a_prism_reaches_less_than_its_capsule_across_a_flat() {
     // Between the two: closer than two circumradii, further than two inradii.
     let gap = inradius + 0.5 * (R - inradius);
     assert!(gap < R, "the fixture is not between the two reaches");
-    let b = Shape::of(scale(bisector, 2.0 * gap), Quaternion::identity(), R, 0.5, 8);
+    let b = Shape::of(
+        scale(bisector, 2.0 * gap),
+        Quaternion::identity(),
+        R,
+        0.5,
+        8,
+    );
     assert!(
         touch(&a, &b).is_none(),
         "two prisms whose bounding capsules overlap, but whose flats are {:.4} apart, \
@@ -136,13 +148,7 @@ fn a_corner_pressed_into_a_face_is_one_deep_point() {
     // One lying along x, one along z above it, so they cross at a right angle.
     let a = lying((0.0, 0.0, 0.0), R, 0.5, 8, 0.0);
     let across = Quaternion::from_axis_angle((1.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2);
-    let b = Shape::of(
-        (0.0, 2.0 * inradius - 0.02, 0.0),
-        across,
-        R,
-        0.5,
-        8,
-    );
+    let b = Shape::of((0.0, 2.0 * inradius - 0.02, 0.0), across, R, 0.5, 8);
     let hit = touch(&a, &b).expect("two crossed prisms pressed together is a contact");
     let deepest = hit.points[0].expect("a contact has a point").1;
     assert!(
@@ -241,7 +247,11 @@ fn crossed_prisms_get_an_arm_at_every_angle() {
 fn the_cross_section_table_is_the_expression_it_replaced() {
     for n in 3..=MOST_FACETS as usize {
         let table = cross_section(n);
-        assert_eq!(table.len(), n, "the table's row for {n} facets is the wrong length");
+        assert_eq!(
+            table.len(),
+            n,
+            "the table's row for {n} facets is the wrong length"
+        );
         for (k, &(across, along)) in table.iter().enumerate() {
             let turn = std::f64::consts::TAU * k as f64 / n as f64;
             assert_eq!(

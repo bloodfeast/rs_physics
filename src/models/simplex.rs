@@ -21,7 +21,9 @@ impl Default for Simplex {
 
 impl Simplex {
     pub fn new() -> Self {
-        Self { points: Vec::with_capacity(4) }
+        Self {
+            points: Vec::with_capacity(4),
+        }
     }
 
     pub fn add(&mut self, point: SupportPoint) {

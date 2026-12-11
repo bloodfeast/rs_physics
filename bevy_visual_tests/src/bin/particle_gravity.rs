@@ -10,9 +10,9 @@
 //! - Escape: Exit
 
 use bevy::prelude::*;
-use bevy_visual_tests::{spawn_info_text, particle_material, SimulationInfoText};
-use rs_physics::gpu::{GpuContext, GpuParticleSimulation, GpuParticle};
+use bevy_visual_tests::{particle_material, spawn_info_text, SimulationInfoText};
 use rand::Rng;
+use rs_physics::gpu::{GpuContext, GpuParticle, GpuParticleSimulation};
 
 const NUM_PARTICLES: usize = 5000;
 const DT: f32 = 0.016;
@@ -30,13 +30,16 @@ fn main() {
         }))
         .init_resource::<SimulationState>()
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            simulation_step,
-            sync_particles,
-            update_info_text,
-            handle_input,
-            camera_controls,
-        ))
+        .add_systems(
+            Update,
+            (
+                simulation_step,
+                sync_particles,
+                update_info_text,
+                handle_input,
+                camera_controls,
+            ),
+        )
         .run();
 }
 
@@ -216,9 +219,17 @@ fn update_info_text(
     mut query: Query<&mut Text, With<SimulationInfoText>>,
 ) {
     for mut text in query.iter_mut() {
-        let status = if sim_state.paused { "PAUSED" } else { "Running" };
+        let status = if sim_state.paused {
+            "PAUSED"
+        } else {
+            "Running"
+        };
         let sim_time = sim_state.step_count as f32 * DT;
-        let gravity_dir = if sim_state.gravity < 0.0 { "Down" } else { "Up" };
+        let gravity_dir = if sim_state.gravity < 0.0 {
+            "Down"
+        } else {
+            "Up"
+        };
 
         **text = format!(
             "GPU Particle Gravity\n\
@@ -233,12 +244,7 @@ fn update_info_text(
              G: Flip gravity\n\
              R: Reset\n\
              Esc: Exit",
-            status,
-            NUM_PARTICLES,
-            sim_state.step_count,
-            sim_time,
-            gravity_dir,
-            sim_state.gravity,
+            status, NUM_PARTICLES, sim_state.step_count, sim_time, gravity_dir, sim_state.gravity,
         );
     }
 }

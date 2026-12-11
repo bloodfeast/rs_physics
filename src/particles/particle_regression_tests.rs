@@ -14,8 +14,8 @@
 //! --nocapture --test-threads=1`.
 
 use crate::particles::{
-    build_tree, compute_net_force, Backend, BarnesHutNode, ParticleClass, ParticleData,
-    ParticleEffects, Particle, Quad, Simulation,
+    build_tree, compute_net_force, Backend, BarnesHutNode, Particle, ParticleClass, ParticleData,
+    ParticleEffects, Quad, Simulation,
 };
 #[cfg(target_arch = "x86_64")]
 use crate::particles::{
@@ -30,7 +30,10 @@ use crate::utils::PhysicsConstants;
 struct Lcg(u64);
 impl Lcg {
     fn next_f64(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((self.0 >> 11) as f64) / ((1u64 << 53) as f64)
     }
     fn range(&mut self, lo: f64, hi: f64) -> f64 {
@@ -94,7 +97,10 @@ fn leaf_mass(node: &BarnesHutNode) -> f64 {
 fn tree_depth(node: &BarnesHutNode) -> usize {
     match node {
         BarnesHutNode::Internal { nw, ne, sw, se, .. } => {
-            1 + tree_depth(nw).max(tree_depth(ne)).max(tree_depth(sw)).max(tree_depth(se))
+            1 + tree_depth(nw)
+                .max(tree_depth(ne))
+                .max(tree_depth(sw))
+                .max(tree_depth(se))
         }
         _ => 0,
     }
@@ -106,7 +112,11 @@ fn tree_depth(node: &BarnesHutNode) -> usize {
 #[test]
 fn review_bh_theta_zero_matches_direct_sum() {
     let ps = random_particles(300, 42);
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     let tree = build_tree(&ps, quad);
     assert!((tree_mass(&tree) - ps.iter().map(|p| p.mass).sum::<f64>()).abs() < 1e-12);
 
@@ -120,14 +130,21 @@ fn review_bh_theta_zero_matches_direct_sum() {
             worst = worst.max(e);
         }
     }
-    assert!(worst < 1e-12, "theta=0 disagrees with direct sum: worst normalised error {worst:e}");
+    assert!(
+        worst < 1e-12,
+        "theta=0 disagrees with direct sum: worst normalised error {worst:e}"
+    );
 }
 
 /// θ = 0.5 is an approximation; it should stay within a percent of the direct sum.
 #[test]
 fn review_bh_theta_half_is_close_to_direct_sum() {
     let ps = random_particles(2000, 7);
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     let tree = build_tree(&ps, quad);
     let mut errs: Vec<f64> = (0..ps.len())
         .map(|i| {
@@ -160,7 +177,11 @@ fn review_simd_f64_matches_scalar_for_worklist_len_1_to_17() {
                 com_y: rng.range(-3.0, 3.0),
             })
             .collect();
-        let p = ParticleData { x: 0.25, y: -0.4, mass: 1.7 };
+        let p = ParticleData {
+            x: 0.25,
+            y: -0.4,
+            mass: 1.7,
+        };
         let s = compute_force_scalar(p, &wl, 1.0);
         let v = unsafe { compute_force_simd_avx(p, &wl, 1.0) };
         let scale: f64 = wl
@@ -171,7 +192,10 @@ fn review_simd_f64_matches_scalar_for_worklist_len_1_to_17() {
             })
             .sum();
         let e = (s.0 - v.0).hypot(s.1 - v.1) / scale;
-        assert!(e < 1e-14, "n={n}: scalar {s:?} vs avx {v:?} (normalised err {e:e})");
+        assert!(
+            e < 1e-14,
+            "n={n}: scalar {s:?} vs avx {v:?} (normalised err {e:e})"
+        );
     }
 }
 
@@ -193,7 +217,11 @@ fn review_simd_f32_matches_scalar_for_worklist_len_1_to_17() {
                 com_y: rng.range(-3.0, 3.0),
             })
             .collect();
-        let p = ParticleData { x: 0.25, y: -0.4, mass: 1.7 };
+        let p = ParticleData {
+            x: 0.25,
+            y: -0.4,
+            mass: 1.7,
+        };
         let s = compute_force_scalar(p, &wl, 1.0);
         let v = unsafe { compute_force_simd_avx_low_precision(p, &wl, 1.0) };
         let scale: f64 = wl
@@ -204,7 +232,10 @@ fn review_simd_f32_matches_scalar_for_worklist_len_1_to_17() {
             })
             .sum();
         let e = (s.0 - v.0 as f64).hypot(s.1 - v.1 as f64) / scale;
-        assert!(e < 1e-5, "n={n}: scalar {s:?} vs f32 avx {v:?} (normalised err {e:e})");
+        assert!(
+            e < 1e-5,
+            "n={n}: scalar {s:?} vs f32 avx {v:?} (normalised err {e:e})"
+        );
     }
 }
 
@@ -216,11 +247,27 @@ fn review_simd_f32_matches_scalar_for_worklist_len_1_to_17() {
 #[test]
 fn review_bh_coincident_particles_vanish_from_build_tree() {
     let ps = [
-        ParticleData { x: 0.3, y: 0.3, mass: 1.0 },
-        ParticleData { x: 0.3, y: 0.3, mass: 1.0 },
-        ParticleData { x: -0.5, y: -0.5, mass: 1.0 },
+        ParticleData {
+            x: 0.3,
+            y: 0.3,
+            mass: 1.0,
+        },
+        ParticleData {
+            x: 0.3,
+            y: 0.3,
+            mass: 1.0,
+        },
+        ParticleData {
+            x: -0.5,
+            y: -0.5,
+            mass: 1.0,
+        },
     ];
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     let tree = build_tree(&ps, quad);
 
     // Force on the third particle, which is 1.131 m from the pair.
@@ -231,7 +278,11 @@ fn review_bh_coincident_particles_vanish_from_build_tree() {
         tree_mass(&tree),
         tree_depth(&tree)
     );
-    assert!((tree_mass(&tree) - 3.0).abs() < 1e-12, "root mass {} != 3", tree_mass(&tree));
+    assert!(
+        (tree_mass(&tree) - 3.0).abs() < 1e-12,
+        "root mass {} != 3",
+        tree_mass(&tree)
+    );
     assert!((tx - ex).abs() < 1e-9 * ex.abs(), "fx {tx} != {ex}");
 }
 
@@ -240,12 +291,28 @@ fn review_bh_coincident_particles_vanish_from_build_tree() {
 /// lost it.
 #[test]
 fn review_bh_coincident_particles_vanish_from_inserted_leaves() {
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     let mut root = BarnesHutNode::new(quad);
     let ps = [
-        ParticleData { x: 0.3, y: 0.3, mass: 1.0 },
-        ParticleData { x: 0.3, y: 0.3, mass: 1.0 },
-        ParticleData { x: -0.5, y: -0.5, mass: 1.0 },
+        ParticleData {
+            x: 0.3,
+            y: 0.3,
+            mass: 1.0,
+        },
+        ParticleData {
+            x: 0.3,
+            y: 0.3,
+            mass: 1.0,
+        },
+        ParticleData {
+            x: -0.5,
+            y: -0.5,
+            mass: 1.0,
+        },
     ];
     for p in ps {
         root.insert(p);
@@ -257,7 +324,11 @@ fn review_bh_coincident_particles_vanish_from_inserted_leaves() {
         tree_mass(&root),
         leaf_mass(&root)
     );
-    assert!((leaf_mass(&root) - 3.0).abs() < 1e-12, "leaves hold {} of 3", leaf_mass(&root));
+    assert!(
+        (leaf_mass(&root) - 3.0).abs() < 1e-12,
+        "leaves hold {} of 3",
+        leaf_mass(&root)
+    );
     assert!((tx - ex).abs() < 1e-9 * ex.abs(), "fx {tx} != {ex}");
 }
 
@@ -268,20 +339,47 @@ fn review_bh_coincident_particles_vanish_from_inserted_leaves() {
 #[test]
 fn review_bh_particle_on_upper_edge_of_root_is_dropped() {
     let ps = [
-        ParticleData { x: -1.0, y: -1.0, mass: 1.0 },
-        ParticleData { x: 1.0, y: 1.0, mass: 1.0 }, // on the upper edge
-        ParticleData { x: 0.2, y: -0.3, mass: 1.0 },
+        ParticleData {
+            x: -1.0,
+            y: -1.0,
+            mass: 1.0,
+        },
+        ParticleData {
+            x: 1.0,
+            y: 1.0,
+            mass: 1.0,
+        }, // on the upper edge
+        ParticleData {
+            x: 0.2,
+            y: -0.3,
+            mass: 1.0,
+        },
     ];
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 }; // the bounding square
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    }; // the bounding square
     let tree = build_tree(&ps, quad);
 
-    let lone = build_tree(&[ParticleData { x: 5.0, y: 5.0, mass: 1.0 }], quad);
+    let lone = build_tree(
+        &[ParticleData {
+            x: 5.0,
+            y: 5.0,
+            mass: 1.0,
+        }],
+        quad,
+    );
     println!(
         "bounding-square root mass {} (expected 3); lone out-of-range particle kept with mass {}",
         tree_mass(&tree),
         tree_mass(&lone)
     );
-    assert!((tree_mass(&tree) - 3.0).abs() < 1e-12, "root mass {} != 3", tree_mass(&tree));
+    assert!(
+        (tree_mass(&tree) - 3.0).abs() < 1e-12,
+        "root mass {} != 3",
+        tree_mass(&tree)
+    );
 }
 
 /// F5. With θ ≥ 1/√2 the opening test used to accept a node that *contains the
@@ -290,10 +388,22 @@ fn review_bh_particle_on_upper_edge_of_root_is_dropped() {
 /// enough.
 #[test]
 fn review_bh_node_containing_the_particle_is_accepted_self_interaction() {
-    let p = ParticleData { x: -0.99, y: -0.99, mass: 1.0 };
-    let q = ParticleData { x: 0.99, y: 0.99, mass: 9.0 };
+    let p = ParticleData {
+        x: -0.99,
+        y: -0.99,
+        mass: 1.0,
+    };
+    let q = ParticleData {
+        x: 0.99,
+        y: 0.99,
+        mass: 9.0,
+    };
     let ps = [p, q];
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     let tree = build_tree(&ps, quad);
 
     let (ex, ey, _) = direct_force(&ps, 0, 1.0);
@@ -308,8 +418,14 @@ fn review_bh_node_containing_the_particle_is_accepted_self_interaction() {
             tx.hypot(ty),
             nx.hypot(ny)
         );
-        assert!(rel_walk.abs() < 1e-9, "theta={theta}: self-interaction error {rel_walk:+.3}");
-        assert!(rel_list.abs() < 1e-9, "theta={theta}: self-interaction error {rel_list:+.3}");
+        assert!(
+            rel_walk.abs() < 1e-9,
+            "theta={theta}: self-interaction error {rel_walk:+.3}"
+        );
+        assert!(
+            rel_list.abs() < 1e-9,
+            "theta={theta}: self-interaction error {rel_list:+.3}"
+        );
     }
 }
 
@@ -324,17 +440,28 @@ fn review_bh_low_precision_path_is_non_finite_for_si_masses() {
     let mut ps = Vec::new();
     for i in 0..34 {
         for j in 0..33 {
-            ps.push(ParticleData { x: i as f64 * 1e7, y: j as f64 * 1e7, mass: 5.97e24 });
+            ps.push(ParticleData {
+                x: i as f64 * 1e7,
+                y: j as f64 * 1e7,
+                mass: 5.97e24,
+            });
         }
     }
-    let quad = Quad { cx: 1.7e8, cy: 1.7e8, half_size: 2.0e8 };
+    let quad = Quad {
+        cx: 1.7e8,
+        cy: 1.7e8,
+        half_size: 2.0e8,
+    };
     let tree = build_tree(&ps, quad);
     let p = ps[500];
     let (tx, ty) = tree.compute_force(p, 0.0, G);
     let (nx, ny) = compute_net_force(&tree, p, 0.0, G);
     println!("f64 walk ({tx:e}, {ty:e}); compute_net_force ({nx:e}, {ny:e})");
     assert!(tx.is_finite() && ty.is_finite());
-    assert!(nx.is_finite() && ny.is_finite(), "compute_net_force returned ({nx}, {ny})");
+    assert!(
+        nx.is_finite() && ny.is_finite(),
+        "compute_net_force returned ({nx}, {ny})"
+    );
 }
 
 /// F1. The same switch at unit masses: once positions are offset from the origin
@@ -350,7 +477,11 @@ fn review_bh_low_precision_path_loses_accuracy_away_from_origin() {
             mass: 1.0,
         })
         .collect();
-    let quad = Quad { cx: 1.0e4 + 0.165, cy: 1.0e4 + 0.165, half_size: 0.2 };
+    let quad = Quad {
+        cx: 1.0e4 + 0.165,
+        cy: 1.0e4 + 0.165,
+        half_size: 0.2,
+    };
     let tree = build_tree(&ps, quad);
     let mut worst = 0.0f64;
     for i in (0..ps.len()).step_by(37) {
@@ -370,14 +501,33 @@ fn review_bh_low_precision_path_loses_accuracy_away_from_origin() {
 fn review_bh_hardcoded_softening_is_not_scale_invariant() {
     let d = 1e-7; // 100 nm
     let ps = [
-        ParticleData { x: 0.0, y: 0.0, mass: 1.0 },
-        ParticleData { x: d, y: 0.0, mass: 1.0 },
+        ParticleData {
+            x: 0.0,
+            y: 0.0,
+            mass: 1.0,
+        },
+        ParticleData {
+            x: d,
+            y: 0.0,
+            mass: 1.0,
+        },
     ];
-    let tree = build_tree(&ps, Quad { cx: 0.0, cy: 0.0, half_size: 1e-6 });
+    let tree = build_tree(
+        &ps,
+        Quad {
+            cx: 0.0,
+            cy: 0.0,
+            half_size: 1e-6,
+        },
+    );
     let (fx, _) = tree.compute_force(ps[0], 0.5, 1.0);
     let newton = 1.0 / (d * d);
     println!("F = {fx:e}, Newton = {newton:e}, ratio {:e}", fx / newton);
-    assert!((fx / newton - 1.0).abs() < 0.01, "ratio to Newton {}", fx / newton);
+    assert!(
+        (fx / newton - 1.0).abs() < 0.01,
+        "ratio to Newton {}",
+        fx / newton
+    );
 }
 
 // ── Simulation ─────────────────────────────────────────────────────────────────
@@ -476,9 +626,22 @@ fn review_update_with_effects_discards_gravity_direction() {
         a.update(dt, &c).unwrap();
         b.update_with_effects(dt, &c, Some((0.0, 1.0))).unwrap(); // zero drag coefficient
     }
-    println!("update: {:?}   update_with_effects(Cd=0): {:?}", a.position, b.position);
-    assert!((a.position.0 - b.position.0).abs() < 1e-12, "x: {} vs {}", a.position.0, b.position.0);
-    assert!((a.position.1 - b.position.1).abs() < 1e-12, "y: {} vs {}", a.position.1, b.position.1);
+    println!(
+        "update: {:?}   update_with_effects(Cd=0): {:?}",
+        a.position, b.position
+    );
+    assert!(
+        (a.position.0 - b.position.0).abs() < 1e-12,
+        "x: {} vs {}",
+        a.position.0,
+        b.position.0
+    );
+    assert!(
+        (a.position.1 - b.position.1).abs() < 1e-12,
+        "y: {} vs {}",
+        a.position.1,
+        b.position.1
+    );
 }
 
 /// F8 (not fixed: the sign is an API decision). `Simulation`/`Particle` add
@@ -494,10 +657,21 @@ fn review_gravity_sign_disagrees_within_particles_module() {
     sim.step().unwrap();
 
     let mut fx = ParticleEffects::with_capacity(1);
-    fx.set_class(0, ParticleClass { gravity: c.gravity as f32, drag: 0.0, restitution: 0.0 });
+    fx.set_class(
+        0,
+        ParticleClass {
+            gravity: c.gravity as f32,
+            drag: 0.0,
+            restitution: 0.0,
+        },
+    );
     fx.emit_one([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 10.0, 1.0, 0);
     fx.integrate(0.1);
-    println!("Simulation y after one step: {:+e}; ParticleEffects y: {:+e}", sim.positions_y[0], fx.position(0)[1]);
+    println!(
+        "Simulation y after one step: {:+e}; ParticleEffects y: {:+e}",
+        sim.positions_y[0],
+        fx.position(0)[1]
+    );
     assert_eq!(
         sim.positions_y[0].signum(),
         fx.position(0)[1].signum() as f64,
@@ -511,12 +685,23 @@ fn review_gravity_sign_disagrees_within_particles_module() {
 #[test]
 fn review_effects_retire_keeps_exactly_the_live_particles() {
     let mut fx = ParticleEffects::with_capacity(64);
-    fx.set_class(0, ParticleClass { gravity: 0.0, drag: 0.0, restitution: 0.0 });
+    fx.set_class(
+        0,
+        ParticleClass {
+            gravity: 0.0,
+            drag: 0.0,
+            restitution: 0.0,
+        },
+    );
     let dt = 0.1;
     let mut expect_alive = Vec::new();
     for k in 0..40u32 {
         // Every 3rd particle and runs of adjacent ones expire this frame.
-        let life = if k % 3 == 0 || (10..14).contains(&k) || k >= 37 { 0.05 } else { 1.0 };
+        let life = if k % 3 == 0 || (10..14).contains(&k) || k >= 37 {
+            0.05
+        } else {
+            1.0
+        };
         fx.emit_one([0.0; 3], [0.0; 3], life, k as f32, 0);
         if life > dt {
             expect_alive.push(k);
@@ -535,7 +720,14 @@ fn review_effects_retire_keeps_exactly_the_live_particles() {
 fn review_effects_record_cpu_timings_as_gpu_samples() {
     let n = 200_000;
     let mut fx = ParticleEffects::with_capacity(n);
-    fx.set_class(0, ParticleClass { gravity: 9.8, drag: 0.5, restitution: 0.0 });
+    fx.set_class(
+        0,
+        ParticleClass {
+            gravity: 9.8,
+            drag: 0.5,
+            restitution: 0.0,
+        },
+    );
     for _ in 0..n {
         fx.emit_one([0.0; 3], [1.0, 2.0, 3.0], 1e6, 1.0, 0);
     }
@@ -594,7 +786,11 @@ fn review_perf_bh_force_paths() {
         return;
     }
     let ps = random_particles(20_000, 3);
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     let tree = build_tree(&ps, quad);
     let theta = 0.5;
     let ps = std::hint::black_box(ps);
@@ -639,11 +835,26 @@ fn review_perf_bh_force_paths() {
         total += wl.len();
     }
     println!("mean worklist length {:.1}", total as f64 / n);
-    println!("recursive compute_force         : {:>7.1} ns/particle", t_walk / n * 1e9);
-    println!("compute_net_force (alloc + AVX) : {:>7.1} ns/particle", t_net / n * 1e9);
-    println!("reused worklist + AVX           : {:>7.1} ns/particle", t_reuse_simd / n * 1e9);
-    println!("reused worklist + scalar        : {:>7.1} ns/particle", t_reuse_scalar / n * 1e9);
-    println!("collect_approx_nodes only       : {:>7.1} ns/particle", t_collect / n * 1e9);
+    println!(
+        "recursive compute_force         : {:>7.1} ns/particle",
+        t_walk / n * 1e9
+    );
+    println!(
+        "compute_net_force (alloc + AVX) : {:>7.1} ns/particle",
+        t_net / n * 1e9
+    );
+    println!(
+        "reused worklist + AVX           : {:>7.1} ns/particle",
+        t_reuse_simd / n * 1e9
+    );
+    println!(
+        "reused worklist + scalar        : {:>7.1} ns/particle",
+        t_reuse_scalar / n * 1e9
+    );
+    println!(
+        "collect_approx_nodes only       : {:>7.1} ns/particle",
+        t_collect / n * 1e9
+    );
 }
 
 /// F13 (not fixed). `build_tree` forks with `rayon::join` at every level down to
@@ -679,7 +890,12 @@ fn review_perf_build_tree_join_granularity() {
             );
             (ta, tb, tc, td)
         } else {
-            (build(&va, a, cutoff), build(&vb, b, cutoff), build(&vc, c, cutoff), build(&vd, d, cutoff))
+            (
+                build(&va, a, cutoff),
+                build(&vb, b, cutoff),
+                build(&vc, c, cutoff),
+                build(&vd, d, cutoff),
+            )
         };
         let (mut m, mut x, mut y) = (0.0, 0.0, 0.0);
         for t in [&ta, &tb, &tc, &td] {
@@ -694,20 +910,38 @@ fn review_perf_build_tree_join_granularity() {
             y /= m;
         }
         BarnesHutNode::Internal {
-            quad, mass: m, com_x: x, com_y: y,
-            nw: Box::new(ta), ne: Box::new(tb), sw: Box::new(tc), se: Box::new(td),
+            quad,
+            mass: m,
+            com_x: x,
+            com_y: y,
+            nw: Box::new(ta),
+            ne: Box::new(tb),
+            sw: Box::new(tc),
+            se: Box::new(td),
         }
     }
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     for n in [1_000usize, 20_000, 200_000] {
         let ps = std::hint::black_box(random_particles(n, 11));
         let iters = (2_000_000 / n).max(3);
-        let t_lib = time(iters, || { std::hint::black_box(build_tree(&ps, quad)); });
-        let t_seq = time(iters, || { std::hint::black_box(build(&ps, quad, usize::MAX)); });
-        let t_cut = time(iters, || { std::hint::black_box(build(&ps, quad, 4096)); });
+        let t_lib = time(iters, || {
+            std::hint::black_box(build_tree(&ps, quad));
+        });
+        let t_seq = time(iters, || {
+            std::hint::black_box(build(&ps, quad, usize::MAX));
+        });
+        let t_cut = time(iters, || {
+            std::hint::black_box(build(&ps, quad, 4096));
+        });
         println!(
             "n={n:>7}: build_tree {:>8.1} us | sequential {:>8.1} us | join above 4096 {:>8.1} us",
-            t_lib * 1e6, t_seq * 1e6, t_cut * 1e6
+            t_lib * 1e6,
+            t_seq * 1e6,
+            t_cut * 1e6
         );
     }
 }
@@ -718,21 +952,52 @@ fn review_perf_build_tree_join_granularity() {
 /// overflow the stack in a debug build. They must share one leaf instead.
 #[test]
 fn review_bh_coincident_particles_at_centre_overflow_build_tree() {
-    let ps = [ParticleData { x: 0.0, y: 0.0, mass: 1.0 }; 2];
-    let tree = build_tree(&ps, Quad { cx: 0.0, cy: 0.0, half_size: 1.0 });
+    let ps = [ParticleData {
+        x: 0.0,
+        y: 0.0,
+        mass: 1.0,
+    }; 2];
+    let tree = build_tree(
+        &ps,
+        Quad {
+            cx: 0.0,
+            cy: 0.0,
+            half_size: 1.0,
+        },
+    );
     assert_eq!(tree_depth(&tree), 0, "coincident pair was subdivided");
-    assert!((leaf_mass(&tree) - 2.0).abs() < 1e-12, "leaves hold {} of 2", leaf_mass(&tree));
+    assert!(
+        (leaf_mass(&tree) - 2.0).abs() < 1e-12,
+        "leaves hold {} of 2",
+        leaf_mass(&tree)
+    );
 }
 
 /// F3. The same pair through `insert` used to build a ~1075-deep chain whose
 /// leaves held mass 0 (and overflow the stack in a debug build).
 #[test]
 fn review_bh_coincident_particles_at_centre_insert_depth() {
-    let mut root = BarnesHutNode::new(Quad { cx: 0.0, cy: 0.0, half_size: 1.0 });
-    root.insert(ParticleData { x: 0.0, y: 0.0, mass: 1.0 });
-    root.insert(ParticleData { x: 0.0, y: 0.0, mass: 1.0 });
+    let mut root = BarnesHutNode::new(Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    });
+    root.insert(ParticleData {
+        x: 0.0,
+        y: 0.0,
+        mass: 1.0,
+    });
+    root.insert(ParticleData {
+        x: 0.0,
+        y: 0.0,
+        mass: 1.0,
+    });
     assert_eq!(tree_depth(&root), 0, "coincident pair was subdivided");
-    assert!((leaf_mass(&root) - 2.0).abs() < 1e-12, "leaves hold {} of 2", leaf_mass(&root));
+    assert!(
+        (leaf_mass(&root) - 2.0).abs() < 1e-12,
+        "leaves hold {} of 2",
+        leaf_mass(&root)
+    );
 }
 
 /// F13 (not fixed). Where `build_tree`'s time goes: the same tree built by partitioning one slice
@@ -773,7 +1038,12 @@ fn review_perf_build_tree_in_place_partition() {
             );
             (ta, tb, tc, td)
         } else {
-            (build(nw, a, cutoff), build(ne, b, cutoff), build(sw, c, cutoff), build(se, d, cutoff))
+            (
+                build(nw, a, cutoff),
+                build(ne, b, cutoff),
+                build(sw, c, cutoff),
+                build(se, d, cutoff),
+            )
         };
         let (mut m, mut x, mut y) = (0.0, 0.0, 0.0);
         for t in [&ta, &tb, &tc, &td] {
@@ -788,22 +1058,37 @@ fn review_perf_build_tree_in_place_partition() {
             y /= m;
         }
         BarnesHutNode::Internal {
-            quad, mass: m, com_x: x, com_y: y,
-            nw: Box::new(ta), ne: Box::new(tb), sw: Box::new(tc), se: Box::new(td),
+            quad,
+            mass: m,
+            com_x: x,
+            com_y: y,
+            nw: Box::new(ta),
+            ne: Box::new(tb),
+            sw: Box::new(tc),
+            se: Box::new(td),
         }
     }
-    let quad = Quad { cx: 0.0, cy: 0.0, half_size: 1.0 };
+    let quad = Quad {
+        cx: 0.0,
+        cy: 0.0,
+        half_size: 1.0,
+    };
     for n in [1_000usize, 20_000, 200_000] {
         let ps = std::hint::black_box(random_particles(n, 11));
         // Same answer as the library at θ = 0.5 for a spot check.
         let mut scratch = ps.clone();
         let t_ref = build_tree(&ps, quad);
         let t_new = build(&mut scratch, quad, 4096);
-        let (a, b) = (t_ref.compute_force(ps[3], 0.5, 1.0), t_new.compute_force(ps[3], 0.5, 1.0));
+        let (a, b) = (
+            t_ref.compute_force(ps[3], 0.5, 1.0),
+            t_new.compute_force(ps[3], 0.5, 1.0),
+        );
         assert!((a.0 - b.0).abs() <= 1e-12 * a.0.abs() && (a.1 - b.1).abs() <= 1e-12 * a.1.abs());
 
         let iters = (2_000_000 / n).max(3);
-        let t_lib = time(iters, || { std::hint::black_box(build_tree(&ps, quad)); });
+        let t_lib = time(iters, || {
+            std::hint::black_box(build_tree(&ps, quad));
+        });
         let t_seq = time(iters, || {
             scratch.copy_from_slice(&ps);
             std::hint::black_box(build(&mut scratch, quad, usize::MAX));
@@ -861,15 +1146,30 @@ fn review_perf_simulation_speed_direction_representation() {
 #[test]
 fn review_effects_resting_debris_velocity_parks_on_a_subnormal() {
     let mut fx = ParticleEffects::with_capacity(4);
-    fx.set_class(0, ParticleClass { gravity: 26.0, drag: 1.4, restitution: 0.32 });
+    fx.set_class(
+        0,
+        ParticleClass {
+            gravity: 26.0,
+            drag: 1.4,
+            restitution: 0.32,
+        },
+    );
     fx.emit_one([0.0, 0.0, 0.0], [5.0, 0.0, 3.0], 1e6, 1.0, 0);
     for _ in 0..2_000 {
         fx.integrate(1.0 / 60.0);
         fx.collide_ground(|_, _| 0.0);
     }
     let v = fx.velocity(0);
-    println!("after 2000 frames at rest: vx = {:e} (subnormal: {}), vz = {:e}", v[0], v[0].is_subnormal(), v[2]);
-    assert!(!v[0].is_subnormal() && !v[2].is_subnormal(), "velocity stuck at a subnormal: {v:?}");
+    println!(
+        "after 2000 frames at rest: vx = {:e} (subnormal: {}), vz = {:e}",
+        v[0],
+        v[0].is_subnormal(),
+        v[2]
+    );
+    assert!(
+        !v[0].is_subnormal() && !v[2].is_subnormal(),
+        "velocity stuck at a subnormal: {v:?}"
+    );
 }
 
 /// F7. Long-lived particles with drag reached the same state in free flight, and
@@ -880,14 +1180,33 @@ fn review_effects_resting_debris_velocity_parks_on_a_subnormal() {
 fn review_perf_effects_subnormal_velocities() {
     let n = 10_000;
     let mut fx = ParticleEffects::with_capacity(n);
-    fx.set_class(0, ParticleClass { gravity: 26.0, drag: 1.4, restitution: 0.32 });
-    fx.set_class(1, ParticleClass { gravity: 1.6, drag: 3.4, restitution: 0.0 });
+    fx.set_class(
+        0,
+        ParticleClass {
+            gravity: 26.0,
+            drag: 1.4,
+            restitution: 0.32,
+        },
+    );
+    fx.set_class(
+        1,
+        ParticleClass {
+            gravity: 1.6,
+            drag: 3.4,
+            restitution: 0.0,
+        },
+    );
     let mut rng = crate::particles::EffectRng::new(0xC0FFEE);
     for class in [0u8, 1] {
         fx.emit(
             &crate::particles::Burst {
-                origin: [0.0, 40.0, 0.0], class, count: (n / 2) as u32,
-                speed: 6.0..15.0, lifetime: 10_000.0..10_001.0, size: 0.7..1.3, lift: 0.35,
+                origin: [0.0, 40.0, 0.0],
+                class,
+                count: (n / 2) as u32,
+                speed: 6.0..15.0,
+                lifetime: 10_000.0..10_001.0,
+                size: 0.7..1.3,
+                lift: 0.35,
             },
             &mut rng,
         );
@@ -897,7 +1216,9 @@ fn review_perf_effects_subnormal_velocities() {
     for _ in 0..6_000 {
         frame(&mut fx);
     }
-    let subnormal = (0..fx.len()).filter(|&i| fx.velocity(i)[0].is_subnormal()).count();
+    let subnormal = (0..fx.len())
+        .filter(|&i| fx.velocity(i)[0].is_subnormal())
+        .count();
     let aged = time(300, || frame(&mut fx));
     println!(
         "n={n}: fresh {:.2} ns/particle | after 6000 frames {:.2} ns/particle ({subnormal} of {n} vx subnormal)",
@@ -913,22 +1234,46 @@ fn review_perf_effects_integrate_fresh() {
         let mut samples = Vec::new();
         for rep in 0..5 {
             let mut fx = ParticleEffects::with_capacity(n);
-            fx.set_class(0, ParticleClass { gravity: 26.0, drag: 1.4, restitution: 0.32 });
-            fx.set_class(1, ParticleClass { gravity: 1.6, drag: 3.4, restitution: 0.0 });
+            fx.set_class(
+                0,
+                ParticleClass {
+                    gravity: 26.0,
+                    drag: 1.4,
+                    restitution: 0.32,
+                },
+            );
+            fx.set_class(
+                1,
+                ParticleClass {
+                    gravity: 1.6,
+                    drag: 3.4,
+                    restitution: 0.0,
+                },
+            );
             let mut rng = crate::particles::EffectRng::new(0xC0FFEE + rep);
             for class in [0u8, 1] {
                 fx.emit(
                     &crate::particles::Burst {
-                        origin: [0.0, 40.0, 0.0], class, count: (n / 2) as u32,
-                        speed: 6.0..15.0, lifetime: 10_000.0..10_001.0, size: 0.7..1.3, lift: 0.35,
+                        origin: [0.0, 40.0, 0.0],
+                        class,
+                        count: (n / 2) as u32,
+                        speed: 6.0..15.0,
+                        lifetime: 10_000.0..10_001.0,
+                        size: 0.7..1.3,
+                        lift: 0.35,
                     },
                     &mut rng,
                 );
             }
-            samples.push(time(100, || fx.integrate(std::hint::black_box(1.0 / 60.0))) / n as f64 * 1e9);
+            samples.push(
+                time(100, || fx.integrate(std::hint::black_box(1.0 / 60.0))) / n as f64 * 1e9,
+            );
         }
         samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        println!("n={n:>8}: integrate (fresh) median {:.2} ns/particle, min {:.2}", samples[2], samples[0]);
+        println!(
+            "n={n:>8}: integrate (fresh) median {:.2} ns/particle, min {:.2}",
+            samples[2], samples[0]
+        );
     }
 }
 
@@ -946,17 +1291,33 @@ fn review_perf_worklist_kernels() {
     }
     let mut rng = Lcg(77);
     let wl: Vec<ApproxNode> = (0..2000)
-        .map(|_| ApproxNode { mass: rng.range(0.5, 2.0), com_x: rng.range(-1.0, 1.0), com_y: rng.range(-1.0, 1.0) })
+        .map(|_| ApproxNode {
+            mass: rng.range(0.5, 2.0),
+            com_x: rng.range(-1.0, 1.0),
+            com_y: rng.range(-1.0, 1.0),
+        })
         .collect();
     let wl = std::hint::black_box(wl);
-    let p = std::hint::black_box(ParticleData { x: 0.01, y: 0.02, mass: 1.0 });
+    let p = std::hint::black_box(ParticleData {
+        x: 0.01,
+        y: 0.02,
+        mass: 1.0,
+    });
     let n = wl.len() as f64;
-    let t_s = time(20_000, || { std::hint::black_box(compute_force_scalar(p, &wl, 1.0)); });
-    let t_d = time(20_000, || { std::hint::black_box(unsafe { compute_force_simd_avx(p, &wl, 1.0) }); });
-    let t_f = time(20_000, || { std::hint::black_box(unsafe { compute_force_simd_avx_low_precision(p, &wl, 1.0) }); });
+    let t_s = time(20_000, || {
+        std::hint::black_box(compute_force_scalar(p, &wl, 1.0));
+    });
+    let t_d = time(20_000, || {
+        std::hint::black_box(unsafe { compute_force_simd_avx(p, &wl, 1.0) });
+    });
+    let t_f = time(20_000, || {
+        std::hint::black_box(unsafe { compute_force_simd_avx_low_precision(p, &wl, 1.0) });
+    });
     println!(
         "scalar f64 {:.2} ns/node | avx f64 {:.2} ns/node | avx f32 {:.2} ns/node",
-        t_s / n * 1e9, t_d / n * 1e9, t_f / n * 1e9
+        t_s / n * 1e9,
+        t_d / n * 1e9,
+        t_f / n * 1e9
     );
 }
 
@@ -975,5 +1336,8 @@ fn review_simulation_accepts_invalid_mass_and_dt() {
         nan_dt.positions_x[0]
     );
     assert!(bad_mass.is_err(), "Simulation::new accepted mass = -1");
-    assert!(stepped.is_err() || nan_dt.positions_x[0].is_finite(), "NaN dt poisoned the state and returned Ok");
+    assert!(
+        stepped.is_err() || nan_dt.positions_x[0].is_finite(),
+        "NaN dt poisoned the state and returned Ok"
+    );
 }

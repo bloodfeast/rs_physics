@@ -138,17 +138,25 @@ impl GpuNBody3DSimulation {
         let workgroup_size = 256u32;
 
         // Create double buffers for ping-pong
-        let particle_buffer_a = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("NBody3D Particle Buffer A"),
-            contents: bytemuck::cast_slice(particles),
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
-        });
+        let particle_buffer_a = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("NBody3D Particle Buffer A"),
+                contents: bytemuck::cast_slice(particles),
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_SRC
+                    | wgpu::BufferUsages::COPY_DST,
+            });
 
-        let particle_buffer_b = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("NBody3D Particle Buffer B"),
-            contents: bytemuck::cast_slice(particles),
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
-        });
+        let particle_buffer_b = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("NBody3D Particle Buffer B"),
+                contents: bytemuck::cast_slice(particles),
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_SRC
+                    | wgpu::BufferUsages::COPY_DST,
+            });
 
         // Create params buffer
         let params = NBody3DParams {
@@ -159,57 +167,63 @@ impl GpuNBody3DSimulation {
             box_size: box_size.unwrap_or(0.0),
             _padding: [0.0; 3],
         };
-        let params_buffer = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("NBody3D Params Buffer"),
-            contents: bytemuck::bytes_of(&params),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let params_buffer = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("NBody3D Params Buffer"),
+                contents: bytemuck::bytes_of(&params),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
 
         // Create shader module
-        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("NBody3D Shader"),
-            source: wgpu::ShaderSource::Wgsl(NBODY_3D_SHADER.into()),
-        });
+        let shader = gpu
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("NBody3D Shader"),
+                source: wgpu::ShaderSource::Wgsl(NBODY_3D_SHADER.into()),
+            });
 
         // Create bind group layout
-        let bind_group_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("NBody3D Bind Group Layout"),
-            entries: &[
-                // Input particles (read-only)
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                // Output particles (read-write)
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                // Params uniform buffer
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
+        let bind_group_layout =
+            gpu.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("NBody3D Bind Group Layout"),
+                    entries: &[
+                        // Input particles (read-only)
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::COMPUTE,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        // Output particles (read-write)
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::COMPUTE,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: false },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        // Params uniform buffer
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::COMPUTE,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
+                });
 
         // Create bind groups for ping-pong
         let bind_group_a = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -251,21 +265,25 @@ impl GpuNBody3DSimulation {
         });
 
         // Create pipeline layout
-        let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("NBody3D Pipeline Layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
+        let pipeline_layout = gpu
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("NBody3D Pipeline Layout"),
+                bind_group_layouts: &[Some(&bind_group_layout)],
+                immediate_size: 0,
+            });
 
         // Create compute pipeline
-        let pipeline = gpu.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("NBody3D Compute Pipeline"),
-            layout: Some(&pipeline_layout),
-            module: &shader,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let pipeline = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("NBody3D Compute Pipeline"),
+                layout: Some(&pipeline_layout),
+                module: &shader,
+                entry_point: Some("main"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
 
         Self {
             particle_buffer_a,
@@ -283,9 +301,11 @@ impl GpuNBody3DSimulation {
 
     /// Run one simulation step on the GPU
     pub fn step(&mut self, gpu: &GpuContext) {
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("NBody3D Step Encoder"),
-        });
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("NBody3D Step Encoder"),
+            });
 
         {
             let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -301,8 +321,12 @@ impl GpuNBody3DSimulation {
                 compute_pass.set_bind_group(0, &self.bind_group_b, &[]);
             }
 
-            #[allow(clippy::manual_div_ceil, reason = "div_ceil cannot overflow where this sum can; kept as it was")]
-            let num_workgroups = (self.num_particles + self.workgroup_size - 1) / self.workgroup_size;
+            #[allow(
+                clippy::manual_div_ceil,
+                reason = "div_ceil cannot overflow where this sum can; kept as it was"
+            )]
+            let num_workgroups =
+                (self.num_particles + self.workgroup_size - 1) / self.workgroup_size;
             compute_pass.dispatch_workgroups(num_workgroups, 1, 1);
         }
 
@@ -339,9 +363,11 @@ impl GpuNBody3DSimulation {
             mapped_at_creation: false,
         });
 
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("NBody3D Readback Encoder"),
-        });
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("NBody3D Readback Encoder"),
+            });
         encoder.copy_buffer_to_buffer(source_buffer, 0, &staging_buffer, 0, buffer_size as u64);
         gpu.queue.submit(std::iter::once(encoder.finish()));
 
@@ -376,7 +402,8 @@ impl GpuNBody3DSimulation {
             box_size: self.box_size.unwrap_or(0.0),
             _padding: [0.0; 3],
         };
-        gpu.queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
+        gpu.queue
+            .write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
 
     /// Get the number of particles
@@ -392,10 +419,13 @@ impl GpuNBody3DSimulation {
     /// Calculate total kinetic energy of the system
     pub fn kinetic_energy(&self, gpu: &GpuContext) -> f32 {
         let particles = self.read_particles(gpu);
-        particles.iter().map(|p| {
-            let v_sq = p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2];
-            0.5 * p.mass * v_sq
-        }).sum()
+        particles
+            .iter()
+            .map(|p| {
+                let v_sq = p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2];
+                0.5 * p.mass * v_sq
+            })
+            .sum()
     }
 
     /// Calculate total potential energy of the system
@@ -604,8 +634,14 @@ mod tests {
         assert!(result[1].pos[0] < 5.0, "Right particle should move left");
 
         // Velocities should be toward each other
-        assert!(result[0].vel[0] > 0.0, "Left particle should have positive x velocity");
-        assert!(result[1].vel[0] < 0.0, "Right particle should have negative x velocity");
+        assert!(
+            result[0].vel[0] > 0.0,
+            "Left particle should have positive x velocity"
+        );
+        assert!(
+            result[1].vel[0] < 0.0,
+            "Right particle should have negative x velocity"
+        );
     }
 
     #[test]
@@ -644,7 +680,8 @@ mod tests {
         assert!(
             dist > r * 0.8 && dist < r * 1.2,
             "Orbiting body should maintain roughly circular orbit. Got distance {} (expected ~{})",
-            dist, r
+            dist,
+            r
         );
     }
 
@@ -715,26 +752,34 @@ mod tests {
 
         // Calculate initial center of mass spread
         let initial = sim.read_particles(&gpu);
-        let initial_spread: f32 = initial.iter().map(|p| {
-            (p.pos[0] * p.pos[0] + p.pos[1] * p.pos[1] + p.pos[2] * p.pos[2]).sqrt()
-        }).sum::<f32>() / n as f32;
+        let initial_spread: f32 = initial
+            .iter()
+            .map(|p| (p.pos[0] * p.pos[0] + p.pos[1] * p.pos[1] + p.pos[2] * p.pos[2]).sqrt())
+            .sum::<f32>()
+            / n as f32;
 
         // Run simulation
         sim.step_n(&gpu, 200);
 
         // Calculate final spread
         let final_particles = sim.read_particles(&gpu);
-        let final_spread: f32 = final_particles.iter().map(|p| {
-            (p.pos[0] * p.pos[0] + p.pos[1] * p.pos[1] + p.pos[2] * p.pos[2]).sqrt()
-        }).sum::<f32>() / n as f32;
+        let final_spread: f32 = final_particles
+            .iter()
+            .map(|p| (p.pos[0] * p.pos[0] + p.pos[1] * p.pos[1] + p.pos[2] * p.pos[2]).sqrt())
+            .sum::<f32>()
+            / n as f32;
 
-        println!("Initial avg radius: {}, Final avg radius: {}", initial_spread, final_spread);
+        println!(
+            "Initial avg radius: {}, Final avg radius: {}",
+            initial_spread, final_spread
+        );
 
         // System should have collapsed (average radius decreased)
         assert!(
             final_spread < initial_spread,
             "System should collapse under gravity. Initial spread: {}, Final spread: {}",
-            initial_spread, final_spread
+            initial_spread,
+            final_spread
         );
     }
 
@@ -771,8 +816,14 @@ mod tests {
 
         let energy_drift = ((final_total - initial_total) / initial_total.abs()).abs();
 
-        println!("Initial: KE={}, PE={}, Total={}", initial_ke, initial_pe, initial_total);
-        println!("Final: KE={}, PE={}, Total={}", final_ke, final_pe, final_total);
+        println!(
+            "Initial: KE={}, PE={}, Total={}",
+            initial_ke, initial_pe, initial_total
+        );
+        println!(
+            "Final: KE={}, PE={}, Total={}",
+            final_ke, final_pe, final_total
+        );
         println!("Energy drift: {:.2}%", energy_drift * 100.0);
 
         // Energy should be conserved within 10% (leapfrog is symplectic but not perfect)

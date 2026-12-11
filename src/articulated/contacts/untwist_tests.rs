@@ -27,7 +27,10 @@ fn body_and_memory(own: f64, owed: f64) -> (Gathered, RollMemory) {
         radius: 0.1,
     };
     // `owed` is how far the step began from where the memory says the body was.
-    let memory = RollMemory { orientation: about_up(-owed), hold: f64::INFINITY };
+    let memory = RollMemory {
+        orientation: about_up(-owed),
+        hold: f64::INFINITY,
+    };
     (body, memory)
 }
 
@@ -36,7 +39,16 @@ fn run(own: f64, owed: f64, normal_impulse: f64) -> (Correction, f64) {
     let mut taken = 0.0;
     // A span of 2 m is a half length of 1, so with friction 1 the budget is N / 2 (see
     // `twist_friction_limit`). Angles are small because `turned_since` is 2 sin(a / 2).
-    let out = untwist(Correction::none(), &body, UP, (2.0, 0.0, 0.0), 1.0, normal_impulse, &mut taken, memory);
+    let out = untwist(
+        Correction::none(),
+        &body,
+        UP,
+        (2.0, 0.0, 0.0),
+        1.0,
+        normal_impulse,
+        &mut taken,
+        memory,
+    );
     (out, taken)
 }
 
@@ -47,8 +59,16 @@ fn angle_of(q: Quaternion) -> f64 {
 #[test]
 fn its_own_twist_is_charged_as_motion_and_the_stored_twist_as_free() {
     let (out, taken) = run(0.02, 0.04, 100.0);
-    assert!((angle_of(out.rotation) + 0.02).abs() < 1e-5, "moving: {}", angle_of(out.rotation));
-    assert!((angle_of(out.free_rotation) + 0.04).abs() < 1e-5, "free: {}", angle_of(out.free_rotation));
+    assert!(
+        (angle_of(out.rotation) + 0.02).abs() < 1e-5,
+        "moving: {}",
+        angle_of(out.rotation)
+    );
+    assert!(
+        (angle_of(out.free_rotation) + 0.04).abs() < 1e-5,
+        "free: {}",
+        angle_of(out.free_rotation)
+    );
     assert!((taken + 0.06).abs() < 1e-5, "taken {taken}");
 }
 
@@ -57,12 +77,19 @@ fn the_two_draw_on_one_budget_and_the_step_s_own_twist_is_answered_first() {
     // Budget N / 2 = 0.03: the own 0.02 fits, the stored 0.04 gets what is left, 0.01.
     let (out, taken) = run(0.02, 0.04, 0.06);
     assert!((angle_of(out.rotation) + 0.02).abs() < 1e-5);
-    assert!((angle_of(out.free_rotation) + 0.01).abs() < 1e-5, "free: {}", angle_of(out.free_rotation));
+    assert!(
+        (angle_of(out.free_rotation) + 0.01).abs() < 1e-5,
+        "free: {}",
+        angle_of(out.free_rotation)
+    );
     assert!((taken + 0.03).abs() < 1e-5, "taken {taken}");
 
     // A budget smaller than the own twist is spent on the own twist alone.
     let (out, taken) = run(0.02, 0.04, 0.02);
     assert!((angle_of(out.rotation) + 0.01).abs() < 1e-5);
-    assert!(angle_of(out.free_rotation).abs() < 1e-5, "stored twist got budget it should not have");
+    assert!(
+        angle_of(out.free_rotation).abs() < 1e-5,
+        "stored twist got budget it should not have"
+    );
     assert!((taken + 0.01).abs() < 1e-5);
 }

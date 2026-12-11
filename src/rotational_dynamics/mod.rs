@@ -67,17 +67,20 @@
 //! ```
 
 // New unified modules (always available)
-mod inertia;
 mod angular;
+mod inertia;
 mod rigid_body_rotation;
 
-pub use inertia::*;
 pub use angular::*;
+pub use inertia::*;
 pub use rigid_body_rotation::*;
 
 // Legacy module (feature-gated for backwards compatibility)
 #[cfg(feature = "rotational_dynamics")]
-#[allow(clippy::module_inception, reason = "renaming it would move the paths dependents import from")]
+#[allow(
+    clippy::module_inception,
+    reason = "renaming it would move the paths dependents import from"
+)]
 mod rotational_dynamics;
 #[cfg(feature = "rotational_dynamics")]
 pub use rotational_dynamics::*;

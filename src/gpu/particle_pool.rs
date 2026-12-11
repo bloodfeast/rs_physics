@@ -736,8 +736,7 @@ impl GpuParticlePool {
         let table_words =
             jump_levels as usize * DIGIT_TABLES * JUMP_TABLE_WORDS + QUARTER_SINE.len();
         if (slots as u64) * 16 > limits.max_storage_buffer_binding_size
-            || ((data_words + table_words) as u64) * 4
-                > limits.max_storage_buffer_binding_size
+            || ((data_words + table_words) as u64) * 4 > limits.max_storage_buffer_binding_size
         {
             return Err(GpuPoolError::Limit(
                 "arrays past the device's storage binding size",
@@ -1353,7 +1352,10 @@ impl GpuParticlePool {
     /// pool.set_swirl(1, 1.0);
     /// assert_eq!(pool.swirl(1), 1.0);
     /// ```
-    #[allow(clippy::manual_clamp, reason = "max then min maps NaN to 0.0; clamp would return NaN")]
+    #[allow(
+        clippy::manual_clamp,
+        reason = "max then min maps NaN to 0.0; clamp would return NaN"
+    )]
     pub fn set_swirl(&mut self, index: u8, fraction: f32) {
         self.swirl[class_slot(index) as usize] = fraction.max(0.0).min(1.0);
     }
@@ -1552,14 +1554,7 @@ impl GpuParticlePool {
         class: u8,
     ) {
         let life = lifetime.max(f32::EPSILON);
-        self.stage(
-            origin,
-            velocity,
-            life,
-            life,
-            size,
-            class_slot(class),
-        );
+        self.stage(origin, velocity, life, life, size, class_slot(class));
         self.bound_staging();
     }
 

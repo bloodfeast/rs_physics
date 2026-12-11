@@ -15,9 +15,22 @@ const SIDES: [usize; 4] = [64, 128, 256, 512];
 fn river(n: usize) -> ShallowWater {
     let (slope, q, manning) = (0.002, 3.0, 0.03);
     let bed = (0..n * n).map(|k| slope * (n - k % n) as f64).collect();
-    let mut water = ShallowWater::new(n, n, 1.0, bed).unwrap().with_manning(manning).unwrap();
-    water.set_boundary(Edge::MinX, 0..n, Boundary::Inflow { discharge: q * n as f64 }).unwrap();
-    water.set_boundary(Edge::MaxX, 0..n, Boundary::Open).unwrap();
+    let mut water = ShallowWater::new(n, n, 1.0, bed)
+        .unwrap()
+        .with_manning(manning)
+        .unwrap();
+    water
+        .set_boundary(
+            Edge::MinX,
+            0..n,
+            Boundary::Inflow {
+                discharge: q * n as f64,
+            },
+        )
+        .unwrap();
+    water
+        .set_boundary(Edge::MaxX, 0..n, Boundary::Open)
+        .unwrap();
     // Start at Manning's normal depth, so every sample times the same steady river.
     let depth: f64 = (q * manning / slope.sqrt()).powf(0.6);
     for j in 0..n {

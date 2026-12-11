@@ -1,8 +1,8 @@
 // src/physics.rs
 
-use std::f64::consts::PI;
-use log::{error, warn};
 pub use crate::utils::{PhysicsConstants, PhysicsError};
+use log::{error, warn};
+use std::f64::consts::PI;
 
 /// Creates a new set of physics constants.
 /// # Arguments
@@ -28,7 +28,13 @@ pub fn create_constants(
     atmospheric_pressure: Option<f64>,
     ground_level: Option<f64>,
 ) -> PhysicsConstants {
-    PhysicsConstants::new(gravity, air_density, speed_of_sound, atmospheric_pressure, ground_level)
+    PhysicsConstants::new(
+        gravity,
+        air_density,
+        speed_of_sound,
+        atmospheric_pressure,
+        ground_level,
+    )
 }
 
 /// Defaulting to 0.0 to prevent a panic in the case of a completely unexpected error.
@@ -60,7 +66,12 @@ fn warn_about_unexpected_calculation_error() -> f64 {
 /// assert_eq!(terminal_velocity, 5.658773213843641);
 /// ```
 ///
-pub fn calculate_terminal_velocity(constants: &PhysicsConstants, mass: f64, drag_coefficient: f64, cross_sectional_area: f64) -> f64 {
+pub fn calculate_terminal_velocity(
+    constants: &PhysicsConstants,
+    mass: f64,
+    drag_coefficient: f64,
+    cross_sectional_area: f64,
+) -> f64 {
     match constants.calculate_terminal_velocity(mass, drag_coefficient, cross_sectional_area) {
         Ok(velocity) => velocity,
         Err(e) => {
@@ -68,16 +79,34 @@ pub fn calculate_terminal_velocity(constants: &PhysicsConstants, mass: f64, drag
             match e {
                 PhysicsError::InvalidMass => {
                     warn!("Using absolute value of mass");
-                    constants.calculate_terminal_velocity(mass.abs(), drag_coefficient, cross_sectional_area).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_terminal_velocity(
+                            mass.abs(),
+                            drag_coefficient,
+                            cross_sectional_area,
+                        )
+                        .unwrap_or(0.0)
+                }
                 PhysicsError::InvalidCoefficient => {
                     warn!("Using absolute value of drag coefficient");
-                    constants.calculate_terminal_velocity(mass, drag_coefficient.abs(), cross_sectional_area).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_terminal_velocity(
+                            mass,
+                            drag_coefficient.abs(),
+                            cross_sectional_area,
+                        )
+                        .unwrap_or(0.0)
+                }
                 PhysicsError::InvalidArea => {
                     warn!("Using absolute value of cross-sectional area");
-                    constants.calculate_terminal_velocity(mass, drag_coefficient, cross_sectional_area.abs()).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_terminal_velocity(
+                            mass,
+                            drag_coefficient,
+                            cross_sectional_area.abs(),
+                        )
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -105,7 +134,12 @@ pub fn calculate_terminal_velocity(constants: &PhysicsConstants, mass: f64, drag
 /// assert_eq!(air_resistance, 0.30625);
 /// ```
 ///
-pub fn calculate_air_resistance(constants: &PhysicsConstants, velocity: f64, drag_coefficient: f64, cross_sectional_area: f64) -> f64 {
+pub fn calculate_air_resistance(
+    constants: &PhysicsConstants,
+    velocity: f64,
+    drag_coefficient: f64,
+    cross_sectional_area: f64,
+) -> f64 {
     match constants.calculate_air_resistance(velocity, drag_coefficient, cross_sectional_area) {
         Ok(resistance) => resistance,
         Err(e) => {
@@ -113,12 +147,24 @@ pub fn calculate_air_resistance(constants: &PhysicsConstants, velocity: f64, dra
             match e {
                 PhysicsError::InvalidCoefficient => {
                     warn!("Using absolute value of drag coefficient");
-                    constants.calculate_air_resistance(velocity, drag_coefficient.abs(), cross_sectional_area).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_air_resistance(
+                            velocity,
+                            drag_coefficient.abs(),
+                            cross_sectional_area,
+                        )
+                        .unwrap_or(0.0)
+                }
                 PhysicsError::InvalidArea => {
                     warn!("Using absolute value of cross-sectional area");
-                    constants.calculate_air_resistance(velocity, drag_coefficient, cross_sectional_area.abs()).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_air_resistance(
+                            velocity,
+                            drag_coefficient,
+                            cross_sectional_area.abs(),
+                        )
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -153,12 +199,14 @@ pub fn calculate_acceleration(constants: &PhysicsConstants, force: f64, mass: f6
             match e {
                 PhysicsError::InvalidMass => {
                     warn!("Using absolute value of mass");
-                    constants.calculate_acceleration(force, mass.abs()).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_acceleration(force, mass.abs())
+                        .unwrap_or(0.0)
+                }
                 PhysicsError::DivisionByZero => {
                     error!("Mass cannot be zero");
                     0.0
-                },
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -217,8 +265,10 @@ pub fn calculate_force(constants: &PhysicsConstants, mass: f64, acceleration: f6
             match e {
                 PhysicsError::InvalidMass => {
                     warn!("Using absolute value of mass");
-                    constants.calculate_force(mass.abs(), acceleration).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_force(mass.abs(), acceleration)
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -253,8 +303,10 @@ pub fn calculate_momentum(constants: &PhysicsConstants, mass: f64, velocity: f64
             match e {
                 PhysicsError::InvalidMass => {
                     warn!("Using absolute value of mass");
-                    constants.calculate_momentum(mass.abs(), velocity).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_momentum(mass.abs(), velocity)
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -282,7 +334,12 @@ pub fn calculate_momentum(constants: &PhysicsConstants, mass: f64, velocity: f64
 /// assert_eq!(final_velocity, 20.0);
 /// ```
 ///
-pub fn calculate_velocity(constants: &PhysicsConstants, initial_velocity: f64, acceleration: f64, time: f64) -> f64 {
+pub fn calculate_velocity(
+    constants: &PhysicsConstants,
+    initial_velocity: f64,
+    acceleration: f64,
+    time: f64,
+) -> f64 {
     match constants.calculate_velocity(initial_velocity, acceleration, time) {
         Ok(velocity) => velocity,
         Err(e) => {
@@ -290,8 +347,10 @@ pub fn calculate_velocity(constants: &PhysicsConstants, initial_velocity: f64, a
             match e {
                 PhysicsError::InvalidTime => {
                     warn!("Using absolute value of time");
-                    constants.calculate_velocity(initial_velocity, acceleration, time.abs()).unwrap_or(initial_velocity)
-                },
+                    constants
+                        .calculate_velocity(initial_velocity, acceleration, time.abs())
+                        .unwrap_or(initial_velocity)
+                }
                 _ => initial_velocity,
             }
         }
@@ -318,17 +377,23 @@ pub fn calculate_velocity(constants: &PhysicsConstants, initial_velocity: f64, a
 /// assert_eq!(avg_velocity, 10.0);
 /// ```
 ///
-pub fn calculate_average_velocity(constants: &PhysicsConstants, displacement: f64, time: f64) -> f64 {
-    constants.calculate_average_velocity(displacement, time).unwrap_or_else(|e| {
-        error!("Error calculating average velocity: {}", e);
-        match e {
-            PhysicsError::DivisionByZero => {
-                error!("Time cannot be zero");
-                0.0
-            },
-            _ => warn_about_unexpected_calculation_error(),
-        }
-    })
+pub fn calculate_average_velocity(
+    constants: &PhysicsConstants,
+    displacement: f64,
+    time: f64,
+) -> f64 {
+    constants
+        .calculate_average_velocity(displacement, time)
+        .unwrap_or_else(|e| {
+            error!("Error calculating average velocity: {}", e);
+            match e {
+                PhysicsError::DivisionByZero => {
+                    error!("Time cannot be zero");
+                    0.0
+                }
+                _ => warn_about_unexpected_calculation_error(),
+            }
+        })
 }
 /// Calculates the kinetic energy of an object.
 /// # Arguments
@@ -358,8 +423,10 @@ pub fn calculate_kinetic_energy(constants: &PhysicsConstants, mass: f64, velocit
             match e {
                 PhysicsError::InvalidMass => {
                     warn!("Using absolute value of mass");
-                    constants.calculate_kinetic_energy(mass.abs(), velocity).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_kinetic_energy(mass.abs(), velocity)
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -396,8 +463,10 @@ pub fn calculate_potential_energy(constants: &PhysicsConstants, mass: f64, heigh
             match e {
                 PhysicsError::InvalidMass => {
                     warn!("Using absolute value of mass");
-                    constants.calculate_potential_energy(mass.abs(), height).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_potential_energy(mass.abs(), height)
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -422,12 +491,13 @@ pub fn calculate_potential_energy(constants: &PhysicsConstants, mass: f64, heigh
 /// ```
 ///
 pub fn calculate_work(constants: &PhysicsConstants, force: f64, displacement: f64) -> f64 {
-    constants.calculate_work(force, displacement).unwrap_or_else(|e| {
-        error!("Error calculating work: {}", e);
-        0.0
-    })
+    constants
+        .calculate_work(force, displacement)
+        .unwrap_or_else(|e| {
+            error!("Error calculating work: {}", e);
+            0.0
+        })
 }
-
 
 /// Calculates the power of a system.
 /// # Arguments
@@ -456,7 +526,7 @@ pub fn calculate_power(constants: &PhysicsConstants, work: f64, time: f64) -> f6
             PhysicsError::DivisionByZero => {
                 error!("Time cannot be zero");
                 0.0
-            },
+            }
             _ => warn_about_unexpected_calculation_error(),
         }
     })
@@ -490,8 +560,10 @@ pub fn calculate_impulse(constants: &PhysicsConstants, force: f64, time: f64) ->
             match e {
                 PhysicsError::InvalidTime => {
                     warn!("Using absolute value of time");
-                    constants.calculate_impulse(force, time.abs()).unwrap_or(0.0)
-                },
+                    constants
+                        .calculate_impulse(force, time.abs())
+                        .unwrap_or(0.0)
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -518,19 +590,24 @@ pub fn calculate_impulse(constants: &PhysicsConstants, force: f64, time: f64) ->
 /// assert_eq!(cor, 0.6);
 /// ```
 ///
-pub fn calculate_coefficient_of_restitution(constants: &PhysicsConstants, velocity_before: f64, velocity_after: f64) -> f64 {
-    constants.calculate_coefficient_of_restitution(velocity_before, velocity_after).unwrap_or_else(|e| {
-        error!("Error calculating coefficient of restitution: {}", e);
-        match e {
-            PhysicsError::DivisionByZero => {
-                error!("Velocity before collision cannot be zero");
-                0.0
-            },
-            _ => warn_about_unexpected_calculation_error(),
-        }
-    })
+pub fn calculate_coefficient_of_restitution(
+    constants: &PhysicsConstants,
+    velocity_before: f64,
+    velocity_after: f64,
+) -> f64 {
+    constants
+        .calculate_coefficient_of_restitution(velocity_before, velocity_after)
+        .unwrap_or_else(|e| {
+            error!("Error calculating coefficient of restitution: {}", e);
+            match e {
+                PhysicsError::DivisionByZero => {
+                    error!("Velocity before collision cannot be zero");
+                    0.0
+                }
+                _ => warn_about_unexpected_calculation_error(),
+            }
+        })
 }
-
 
 /// Calculates the time of flight for a projectile.
 /// # Arguments
@@ -555,7 +632,11 @@ pub fn calculate_coefficient_of_restitution(constants: &PhysicsConstants, veloci
 /// assert_eq!(time, 1.4430750636460152);
 /// ```
 ///
-pub fn calculate_projectile_time_of_flight(constants: &PhysicsConstants, initial_velocity: f64, angle: f64) -> f64 {
+pub fn calculate_projectile_time_of_flight(
+    constants: &PhysicsConstants,
+    initial_velocity: f64,
+    angle: f64,
+) -> f64 {
     match constants.calculate_projectile_time_of_flight(initial_velocity, angle) {
         Ok(time) => time,
         Err(e) => {
@@ -566,14 +647,14 @@ pub fn calculate_projectile_time_of_flight(constants: &PhysicsConstants, initial
                     constants
                         .calculate_projectile_time_of_flight(initial_velocity.abs(), angle)
                         .unwrap_or(0.0)
-                },
+                }
                 PhysicsError::InvalidAngle => {
                     warn!("Recovering from InvalidAngle by clamping angle to range [0, π/2].\n - The angle provided was: {:?}", angle);
                     let clamped_angle = angle.clamp(0.0, PI / 2.0);
                     constants
                         .calculate_projectile_time_of_flight(initial_velocity, clamped_angle)
                         .unwrap_or(0.0)
-                },
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -603,7 +684,11 @@ pub fn calculate_projectile_time_of_flight(constants: &PhysicsConstants, initial
 /// assert!((height - 2.551020408163265).abs() < 1e-6);
 /// ```
 ///
-pub fn calculate_projectile_max_height(constants: &PhysicsConstants, initial_velocity: f64, angle: f64) -> f64 {
+pub fn calculate_projectile_max_height(
+    constants: &PhysicsConstants,
+    initial_velocity: f64,
+    angle: f64,
+) -> f64 {
     match constants.calculate_projectile_max_height(initial_velocity, angle) {
         Ok(height) => height,
         Err(e) => {
@@ -614,14 +699,14 @@ pub fn calculate_projectile_max_height(constants: &PhysicsConstants, initial_vel
                     constants
                         .calculate_projectile_max_height(initial_velocity.abs(), angle)
                         .unwrap_or(0.0)
-                },
+                }
                 PhysicsError::InvalidAngle => {
                     warn!("Recovering from InvalidAngle by clamping angle to range [0, π/2].\n - The angle provided was: {:?}", angle);
                     let clamped_angle = angle.clamp(0.0, PI / 2.0);
                     constants
                         .calculate_projectile_max_height(initial_velocity, clamped_angle)
                         .unwrap_or(0.0)
-                },
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -649,22 +734,30 @@ pub fn calculate_projectile_max_height(constants: &PhysicsConstants, initial_vel
 /// assert_eq!(force, 12.5);
 /// ```
 ///
-pub fn calculate_centripetal_force(constants: &PhysicsConstants, mass: f64, velocity: f64, radius: f64) -> f64 {
+pub fn calculate_centripetal_force(
+    constants: &PhysicsConstants,
+    mass: f64,
+    velocity: f64,
+    radius: f64,
+) -> f64 {
     match constants.calculate_centripetal_force(mass, velocity, radius) {
         Ok(force) => force,
         Err(e) => {
             error!("Error calculating centripetal force: {}", e);
             match e {
                 PhysicsError::InvalidMass => {
-                    warn!("Invalid mass provided ({:?}), defaulting to the absolute value of mass", mass);
+                    warn!(
+                        "Invalid mass provided ({:?}), defaulting to the absolute value of mass",
+                        mass
+                    );
                     constants
                         .calculate_centripetal_force(mass.abs(), velocity, radius)
                         .unwrap_or(0.0)
-                },
+                }
                 PhysicsError::DivisionByZero => {
                     error!("Radius cannot be zero");
                     0.0
-                },
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -693,7 +786,12 @@ pub fn calculate_centripetal_force(constants: &PhysicsConstants, mass: f64, velo
 /// assert_eq!(torque, 20.0);
 /// ```
 ///
-pub fn calculate_torque(constants: &PhysicsConstants, force: f64, lever_arm: f64, angle: f64) -> f64 {
+pub fn calculate_torque(
+    constants: &PhysicsConstants,
+    force: f64,
+    lever_arm: f64,
+    angle: f64,
+) -> f64 {
     match constants.calculate_torque(force, lever_arm, angle) {
         Ok(torque) => torque,
         Err(e) => {
@@ -704,14 +802,14 @@ pub fn calculate_torque(constants: &PhysicsConstants, force: f64, lever_arm: f64
                     constants
                         .calculate_torque(force, lever_arm.abs(), angle)
                         .unwrap_or(0.0)
-                },
+                }
                 PhysicsError::InvalidAngle => {
                     warn!("Recovering from InvalidAngle by clamping angle to range [0, π].\n - The angle provided was: {:?}", angle);
                     let clamped_angle = angle.clamp(0.0, PI);
                     constants
                         .calculate_torque(force, lever_arm, clamped_angle)
                         .unwrap_or(0.0)
-                },
+                }
                 _ => warn_about_unexpected_calculation_error(),
             }
         }
@@ -738,25 +836,31 @@ pub fn calculate_torque(constants: &PhysicsConstants, force: f64, lever_arm: f64
 /// assert_eq!(angular_velocity, 5.0);
 /// ```
 ///
-pub fn calculate_angular_velocity(constants: &PhysicsConstants, linear_velocity: f64, radius: f64) -> f64 {
+pub fn calculate_angular_velocity(
+    constants: &PhysicsConstants,
+    linear_velocity: f64,
+    radius: f64,
+) -> f64 {
     if linear_velocity == 0.0 {
         warn!("Linear velocity is zero; angular velocity will also be zero.");
         return 0.0;
     }
-    constants.calculate_angular_velocity(linear_velocity, radius).unwrap_or_else(|e| {
-        error!("Error calculating angular velocity: {}", e);
-        match e {
-            PhysicsError::InvalidRadius => {
-                warn!("Recovering from InvalidRadius, using the absolute value of radius");
-                constants
-                    .calculate_angular_velocity(linear_velocity, radius.abs())
-                    .unwrap_or(0.0)
-            },
-            PhysicsError::DivisionByZero => {
-                error!("Radius cannot be zero");
-                0.0
-            },
-            _ => warn_about_unexpected_calculation_error(),
-        }
-    })
+    constants
+        .calculate_angular_velocity(linear_velocity, radius)
+        .unwrap_or_else(|e| {
+            error!("Error calculating angular velocity: {}", e);
+            match e {
+                PhysicsError::InvalidRadius => {
+                    warn!("Recovering from InvalidRadius, using the absolute value of radius");
+                    constants
+                        .calculate_angular_velocity(linear_velocity, radius.abs())
+                        .unwrap_or(0.0)
+                }
+                PhysicsError::DivisionByZero => {
+                    error!("Radius cannot be zero");
+                    0.0
+                }
+                _ => warn_about_unexpected_calculation_error(),
+            }
+        })
 }

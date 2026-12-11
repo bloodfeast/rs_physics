@@ -1,7 +1,7 @@
 // src/forces.rs
 
-use crate::utils::PhysicsConstants;
 use crate::models::{Direction2D, Direction3D, Object, Velocity2D, Velocity3D};
+use crate::utils::PhysicsConstants;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Force {
@@ -31,7 +31,9 @@ impl Force {
     pub fn apply(&self, mass: f64, velocity: f64) -> f64 {
         match *self {
             Force::Gravity(g) => mass * g,
-            Force::Drag { coefficient, area } => -0.5 * coefficient * area * velocity.abs() * velocity,
+            Force::Drag { coefficient, area } => {
+                -0.5 * coefficient * area * velocity.abs() * velocity
+            }
             Force::Spring { k, x } => -k * x,
             Force::Constant(f) => f,
             Force::Thrust { magnitude, angle } => magnitude * angle.cos(),
@@ -60,12 +62,12 @@ impl Force {
                 // The drag force vector is drag_magnitude times the unit vector in the direction of motion.
                 // Since drag opposes the velocity, we multiply by the normalized direction.
                 (drag_magnitude * direction.x, drag_magnitude * direction.y)
-            },
+            }
             Force::Spring { k, x } => (-k * x, 0.0),
             Force::Constant(f) => (f, f), // Not really directional, this is currently unused
             Force::Thrust { magnitude, angle } => {
                 (magnitude * angle.cos(), magnitude * angle.sin())
-            },
+            }
         }
     }
 
@@ -80,19 +82,28 @@ impl Force {
     /// # Returns
     /// A tuple containing the x, y, and z components of the force in Newtons.
     ///
-    pub fn apply_vector_3d(&self, mass: f64, velocity: f64, direction: &Direction3D) -> (f64, f64, f64) {
+    pub fn apply_vector_3d(
+        &self,
+        mass: f64,
+        velocity: f64,
+        direction: &Direction3D,
+    ) -> (f64, f64, f64) {
         match *self {
             Force::Gravity(g) => (0.0, -g * mass, 0.0), // Assuming gravity acts in the -y direction
             Force::Drag { coefficient, area } => {
                 let drag_magnitude = -0.25 * coefficient * area * velocity.powi(2);
-                (drag_magnitude * direction.x, drag_magnitude * direction.y, drag_magnitude * direction.z)
-            },
+                (
+                    drag_magnitude * direction.x,
+                    drag_magnitude * direction.y,
+                    drag_magnitude * direction.z,
+                )
+            }
             Force::Spring { k, x } => (-k * x, 0.0, 0.0), // Assuming spring acts along the x axis
-            Force::Constant(f) => (f, f, f), // Not really directional
+            Force::Constant(f) => (f, f, f),              // Not really directional
             Force::Thrust { magnitude, angle } => {
                 // For 3D, we'd need more angles, but for simplicity we'll assume thrust in xy plane
                 (magnitude * angle.cos(), magnitude * angle.sin(), 0.0)
-            },
+            }
         }
     }
 
@@ -114,13 +125,16 @@ impl Force {
                     return (0.0, 0.0);
                 }
                 let drag_magnitude = -0.25 * coefficient * area * speed.powi(2);
-                (drag_magnitude * velocity.x / speed, drag_magnitude * velocity.y / speed)
-            },
+                (
+                    drag_magnitude * velocity.x / speed,
+                    drag_magnitude * velocity.y / speed,
+                )
+            }
             Force::Spring { k, x } => (-k * x, 0.0),
             Force::Constant(f) => (f, f),
             Force::Thrust { magnitude, angle } => {
                 (magnitude * angle.cos(), magnitude * angle.sin())
-            },
+            }
         }
     }
 
@@ -145,14 +159,14 @@ impl Force {
                 (
                     drag_magnitude * velocity.x / speed,
                     drag_magnitude * velocity.y / speed,
-                    drag_magnitude * velocity.z / speed
+                    drag_magnitude * velocity.z / speed,
                 )
-            },
+            }
             Force::Spring { k, x } => (-k * x, 0.0, 0.0),
             Force::Constant(f) => (f, f, f),
             Force::Thrust { magnitude, angle } => {
                 (magnitude * angle.cos(), magnitude * angle.sin(), 0.0)
-            },
+            }
         }
     }
 }
@@ -162,7 +176,6 @@ pub struct PhysicsSystem {
     pub constants: PhysicsConstants,
 }
 impl PhysicsSystem {
-
     /// Creates a new `PhysicsSystem` with the given physical constants.
     /// # Arguments
     /// * `constants` - An instance of `PhysicsConstants` containing the physical constants for the simulation.
@@ -210,7 +223,9 @@ impl PhysicsSystem {
     /// ```
     pub fn update(&mut self, dt: f64) {
         for obj in &mut self.objects {
-            let total_force = obj.forces.iter()
+            let total_force = obj
+                .forces
+                .iter()
                 .map(|force| force.apply(obj.mass, obj.velocity))
                 .sum::<f64>();
 
@@ -248,7 +263,10 @@ impl PhysicsSystem {
     /// system.apply_drag(0.47, 1.0); // Apply drag with Cd = 0.47 and area = 1.0 m^2
     /// ```
     pub fn apply_drag(&mut self, drag_coefficient: f64, area: f64) {
-        let drag = Force::Drag { coefficient: drag_coefficient, area };
+        let drag = Force::Drag {
+            coefficient: drag_coefficient,
+            area,
+        };
         for obj in &mut self.objects {
             obj.add_force(drag);
         }

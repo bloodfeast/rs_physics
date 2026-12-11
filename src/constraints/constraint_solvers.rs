@@ -3,8 +3,8 @@
 //! This module provides constraint types and solvers for maintaining
 //! physical relationships between objects during simulation.
 
-use crate::utils::PhysicsError;
 use crate::models::Object;
+use crate::utils::PhysicsError;
 
 /// A rigid joint constraint between two objects.
 ///
@@ -70,7 +70,11 @@ impl Joint {
     /// let obj2 = Object::new(1.0, 5.0, 0.0).unwrap();
     /// let joint = Joint::new(obj1, obj2, 5.0).expect("Valid joint");
     /// ```
-    pub fn new(object1: Object, object2: Object, constraint_distance: f64) -> Result<Self, PhysicsError> {
+    pub fn new(
+        object1: Object,
+        object2: Object,
+        constraint_distance: f64,
+    ) -> Result<Self, PhysicsError> {
         if constraint_distance < 0.0 {
             return Err(PhysicsError::InvalidDistance);
         }
@@ -290,7 +294,6 @@ pub trait ConstraintSolver: std::any::Any {
     fn calculate_error(&self) -> f64;
 }
 
-
 impl ConstraintSolver for Joint {
     fn as_any(&mut self) -> &mut dyn std::any::Any {
         self
@@ -310,8 +313,16 @@ impl ConstraintSolver for Joint {
         }
 
         // Calculate inverse masses for mass-weighted corrections
-        let inv_mass1 = if self.object1.mass.is_infinite() { 0.0 } else { 1.0 / self.object1.mass };
-        let inv_mass2 = if self.object2.mass.is_infinite() { 0.0 } else { 1.0 / self.object2.mass };
+        let inv_mass1 = if self.object1.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object1.mass
+        };
+        let inv_mass2 = if self.object2.mass.is_infinite() {
+            0.0
+        } else {
+            1.0 / self.object2.mass
+        };
         let total_inv_mass = inv_mass1 + inv_mass2;
 
         if total_inv_mass < 1e-10 {
@@ -560,7 +571,8 @@ impl IterativeConstraintSolver {
         }
 
         Err(PhysicsError::CalculationError(format!(
-            "Iterative solver did not converge within {} iterations", self.max_iterations
+            "Iterative solver did not converge within {} iterations",
+            self.max_iterations
         )))
     }
 

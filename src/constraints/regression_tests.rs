@@ -59,7 +59,11 @@ fn period_from(samples: &[(f64, f64)]) -> f64 {
             crossings.push(t0 + (t1 - t0) * x0 / (x0 - x1));
         }
     }
-    assert!(crossings.len() >= 2, "need two crossings, got {}", crossings.len());
+    assert!(
+        crossings.len() >= 2,
+        "need two crossings, got {}",
+        crossings.len()
+    );
     crossings[1] - crossings[0]
 }
 
@@ -210,7 +214,9 @@ fn review_unified_solver_advances_hinge_by_one_dt_per_solve() {
 fn review_unified_solver_advances_spring_by_one_dt_per_solve() {
     let anchor = obj3(f64::INFINITY, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0));
     let bob = obj3(1.0, (1.1, 0.0, 0.0), (0.0, 0.0, 0.0)); // stretched 0.1 m
-    let spring = Rc::new(RefCell::new(Spring3D::new(anchor, bob, 100.0, 1.0, 0.0).unwrap()));
+    let spring = Rc::new(RefCell::new(
+        Spring3D::new(anchor, bob, 100.0, 1.0, 0.0).unwrap(),
+    ));
     let mut solver = UnifiedSolver3D::new(10, 1e-12).unwrap();
     solver.add_constraint(Box::new(Shared(spring.clone())));
 
@@ -264,7 +270,10 @@ fn review_hinge_preserves_offset_along_axis() {
     hinge.solve_with_gravity(1e-4, -G).unwrap();
 
     let x = hinge.object2.position.x;
-    assert!((x - 0.5).abs() < 1e-9, "rotation about x must not change x: expected 0.5, got {x}");
+    assert!(
+        (x - 0.5).abs() < 1e-9,
+        "rotation about x must not change x: expected 0.5, got {x}"
+    );
 }
 
 /// With a dynamic frame, the hinge reaction must act on object1: a free pivot
@@ -301,7 +310,11 @@ fn review_hinge_applies_reaction_to_dynamic_object1() {
 fn review_world_joint_hanging_bob_stays_bounded() {
     let mut world = quiet_world(120.0);
     let bob = world.add_object(ball(1.0, (0.0, 4.0, 0.0)));
-    world.add_constraint(WorldConstraint::Joint(WorldJoint3D::anchored((0.0, 5.0, 0.0), bob, 1.0)));
+    world.add_constraint(WorldConstraint::Joint(WorldJoint3D::anchored(
+        (0.0, 5.0, 0.0),
+        bob,
+        1.0,
+    )));
     for _ in 0..2000 {
         world.step();
     }
@@ -319,7 +332,11 @@ fn review_world_joint_hanging_bob_stays_bounded() {
 fn review_world_rope_hanging_bob_stays_bounded() {
     let mut world = quiet_world(120.0);
     let bob = world.add_object(ball(1.0, (0.0, 4.0, 0.0)));
-    world.add_constraint(WorldConstraint::Rope(WorldRope3D::anchored((0.0, 5.0, 0.0), bob, 1.0)));
+    world.add_constraint(WorldConstraint::Rope(WorldRope3D::anchored(
+        (0.0, 5.0, 0.0),
+        bob,
+        1.0,
+    )));
     for _ in 0..2000 {
         world.step();
     }
@@ -372,8 +389,7 @@ fn review_world_spring_period_matches_analytic() {
 /// solver iteration (8 by default).
 #[test]
 fn review_world_rope_chain_moves_v_dt_per_step() {
-    let chain =
-        RopeChain3D::from_points(&[(0.0, 0.0, 0.0), (0.5, 0.0, 0.0)], 1.0, false).unwrap();
+    let chain = RopeChain3D::from_points(&[(0.0, 0.0, 0.0), (0.5, 0.0, 0.0)], 1.0, false).unwrap();
     let mut world = PhysicsWorld::new(
         WorldConfig::default()
             .with_frequency(240.0)
@@ -388,7 +404,12 @@ fn review_world_rope_chain_moves_v_dt_per_step() {
         }
     }
     world.step();
-    let z = world.get_constraint(id).unwrap().get_particle_positions().unwrap()[0].2;
+    let z = world
+        .get_constraint(id)
+        .unwrap()
+        .get_particle_positions()
+        .unwrap()[0]
+        .2;
     let expected = 1.0 / 240.0;
     assert!(
         (z - expected).abs() / expected < 0.03,
@@ -410,7 +431,12 @@ fn review_world_rope_chain_free_fall_distance() {
     for _ in 0..240 {
         world.step();
     }
-    let y = world.get_constraint(id).unwrap().get_particle_positions().unwrap()[0].1;
+    let y = world
+        .get_constraint(id)
+        .unwrap()
+        .get_particle_positions()
+        .unwrap()[0]
+        .1;
     let fell = 10.0 - y;
     let expected = 0.5 * G;
     assert!(
@@ -440,7 +466,11 @@ fn review_rope_chain_projection_is_mass_independent() {
         ok &= (len - 1.0).abs() < 1e-9;
         report.push(format!("{mass} kg -> {len:.4} m"));
     }
-    assert!(ok, "segment length after one projection (expected 1.0 m): {}", report.join(", "));
+    assert!(
+        ok,
+        "segment length after one projection (expected 1.0 m): {}",
+        report.join(", ")
+    );
 }
 
 /// `alpha = compliance / dt^2` is 0/0 = NaN at dt = 0 with the default
@@ -452,7 +482,10 @@ fn review_rope_chain_dt_zero_does_not_nan() {
     chain.segment_lengths[0] = 1.0;
     chain.solve(0.0, 1).unwrap();
     let p = chain.get_particle_positions()[1];
-    assert!(p.0.is_finite() && p.1.is_finite() && p.2.is_finite(), "dt = 0 produced {p:?}");
+    assert!(
+        p.0.is_finite() && p.1.is_finite() && p.2.is_finite(),
+        "dt = 0 produced {p:?}"
+    );
 }
 
 /// A horizontal 10 x 0.1 m chain of 5 kg particles released under gravity with
@@ -508,8 +541,12 @@ fn review_rope3d_conserves_momentum_light_object1() {
     let heavy = obj3(10.0, (1.1, 0.0, 0.0), (0.0, 0.0, 0.0)); // stretched 0.1 m, at rest
     let mut rope = Rope3D::new(light, heavy, 1.0).unwrap();
     rope.solve(0.01).unwrap();
-    let p = rope.object1.mass * rope.object1.velocity.x + rope.object2.mass * rope.object2.velocity.x;
-    assert!(p.abs() < 1e-9, "total momentum went 0 -> {p:.3} kg m/s from one rope solve");
+    let p =
+        rope.object1.mass * rope.object1.velocity.x + rope.object2.mass * rope.object2.velocity.x;
+    assert!(
+        p.abs() < 1e-9,
+        "total momentum went 0 -> {p:.3} kg m/s from one rope solve"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -578,7 +615,10 @@ fn review_joint3d_dt_zero_does_not_nan() {
     let _ = joint.solve(0.0);
     let v1 = joint.object1.velocity.x;
     let v2 = joint.object2.velocity.x;
-    assert!(v1.is_finite() && v2.is_finite(), "dt = 0: anchor v = {v1}, bob v = {v2}");
+    assert!(
+        v1.is_finite() && v2.is_finite(),
+        "dt = 0: anchor v = {v1}, bob v = {v2}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -592,11 +632,20 @@ fn review_joint3d_dt_zero_does_not_nan() {
 fn review_contact3d_friction_does_not_act_along_normal() {
     let floor = obj3(f64::INFINITY, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0));
     let ball = obj3(1.0, (0.0, 0.5, 0.0), (0.0, -1.0, 0.0));
-    let cp = ContactPoint3D { position: (0.0, 0.0, 0.0), normal: (0.0, 1.0, 0.0), penetration: 1e-6 };
-    let mut c = Contact3D::new(floor, ball, cp, 1.0, 0.5).unwrap().with_baumgarte(0.0);
+    let cp = ContactPoint3D {
+        position: (0.0, 0.0, 0.0),
+        normal: (0.0, 1.0, 0.0),
+        penetration: 1e-6,
+    };
+    let mut c = Contact3D::new(floor, ball, cp, 1.0, 0.5)
+        .unwrap()
+        .with_baumgarte(0.0);
     c.solve(1.0 / 60.0).unwrap();
     let vy = c.object2.velocity.y;
-    assert!((vy - 1.0).abs() < 1e-9, "elastic bounce with mu = 0.5: vy = {vy}, expected 1.0");
+    assert!(
+        (vy - 1.0).abs() < 1e-9,
+        "elastic bounce with mu = 0.5: vy = {vy}, expected 1.0"
+    );
 }
 
 /// Following the documented convention ("normal points from object1 toward
@@ -615,7 +664,10 @@ fn review_contact3d_documented_normal_convention_bounces() {
     let mut c = Contact3D::new(ball, floor, cp, 0.5, 0.0).unwrap();
     c.solve(1.0 / 60.0).unwrap();
     let vy = c.object1.velocity.y;
-    assert!(vy >= 0.0, "ball approaching the floor must not keep falling: vy = {vy}");
+    assert!(
+        vy >= 0.0,
+        "ball approaching the floor must not keep falling: vy = {vy}"
+    );
 }
 
 /// Inelastic (e = 0) resting contact at 10 cm penetration. The solve both
@@ -628,7 +680,11 @@ fn review_contact3d_inelastic_contact_does_not_launch_body() {
     let pen = 0.1;
     let floor = obj3(f64::INFINITY, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0));
     let ball = obj3(1.0, (0.0, 0.5 - pen, 0.0), (0.0, -G * dt, 0.0));
-    let cp = ContactPoint3D { position: (0.0, 0.0, 0.0), normal: (0.0, 1.0, 0.0), penetration: pen };
+    let cp = ContactPoint3D {
+        position: (0.0, 0.0, 0.0),
+        normal: (0.0, 1.0, 0.0),
+        penetration: pen,
+    };
     let mut c = Contact3D::new(floor, ball, cp, 0.0, 0.0).unwrap();
     c.solve(dt).unwrap();
     let vy = c.object2.velocity.y;
@@ -649,13 +705,22 @@ fn review_contact3d_position_correction_not_reapplied_per_iteration() {
     let pen = 0.05;
     let floor = obj3(f64::INFINITY, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0));
     let ball = obj3(1.0, (0.0, 0.5 - pen, 0.0), (0.0, 0.0, 0.0));
-    let cp = ContactPoint3D { position: (0.0, 0.0, 0.0), normal: (0.0, 1.0, 0.0), penetration: pen };
-    let mut c = Contact3D::new(floor, ball, cp, 0.0, 0.0).unwrap().with_baumgarte(0.0);
+    let cp = ContactPoint3D {
+        position: (0.0, 0.0, 0.0),
+        normal: (0.0, 1.0, 0.0),
+        penetration: pen,
+    };
+    let mut c = Contact3D::new(floor, ball, cp, 0.0, 0.0)
+        .unwrap()
+        .with_baumgarte(0.0);
     for _ in 0..10 {
         Constraint3D::solve(&mut c, 1.0 / 60.0).unwrap();
     }
     let moved = c.object2.position.y - (0.5 - pen);
-    assert!(moved <= pen + 1e-9, "penetration {pen} m, but the body was pushed out {moved:.3} m");
+    assert!(
+        moved <= pen + 1e-9,
+        "penetration {pen} m, but the body was pushed out {moved:.3} m"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -697,7 +762,10 @@ fn review_spring3d_critical_damping_with_static_anchor() {
     let s = Spring3D::new(anchor, bob, 50.0, 1.0, 0.0).unwrap();
     let c = s.critical_damping();
     let expected = 2.0 * (50.0_f64 * 2.0).sqrt();
-    assert!((c - expected).abs() < 1e-9, "critical damping {c}, expected {expected}");
+    assert!(
+        (c - expected).abs() < 1e-9,
+        "critical damping {c}, expected {expected}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -714,7 +782,9 @@ fn review_warm_starting_has_an_effect() {
         let anchor = obj3(f64::INFINITY, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0));
         let bob = obj3(1.0, (1.0, 0.0, 0.0), (0.0, 0.0, 0.0));
         let j = Rc::new(RefCell::new(Joint3D::new(anchor, bob, 1.0).unwrap()));
-        let mut solver = UnifiedSolver3D::new(4, 1e-9).unwrap().with_warm_starting(warm);
+        let mut solver = UnifiedSolver3D::new(4, 1e-9)
+            .unwrap()
+            .with_warm_starting(warm);
         solver.add_constraint(Box::new(Shared(j.clone())));
         let dt = 1.0 / 60.0;
         for _ in 0..120 {
@@ -730,5 +800,8 @@ fn review_warm_starting_has_an_effect() {
     };
     let cold = run(false);
     let warm = run(true);
-    assert!(cold != warm, "warm starting on and off produced bit-identical trajectories: {cold:?}");
+    assert!(
+        cold != warm,
+        "warm starting on and off produced bit-identical trajectories: {cold:?}"
+    );
 }

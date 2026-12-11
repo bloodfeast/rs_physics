@@ -52,7 +52,10 @@ fn review_absorption_matches_every_row_of_iso_9613_2_table_2() {
 #[test]
 fn review_absorption_follows_iso_9613_1_off_standard_pressure() {
     let air = Air::from_celsius(10.0, 0.30, 80_000.0).unwrap();
-    for (hz, expected) in [(1_000.0, 0.006_240_957_540_911_371), (4_000.0, 0.073_468_193_178_785_31)] {
+    for (hz, expected) in [
+        (1_000.0, 0.006_240_957_540_911_371),
+        (4_000.0, 0.073_468_193_178_785_31),
+    ] {
         let got = air.absorption_db_per_m(hz);
         assert!(
             ((got - expected) / expected).abs() < 1e-9,
@@ -66,8 +69,12 @@ fn review_absorption_follows_iso_9613_1_off_standard_pressure() {
 #[test]
 fn review_humidity_raises_the_speed_of_sound_by_cramers_amount() {
     for (celsius, cramer) in [(20.0, 1.25), (30.0, 2.31)] {
-        let dry = Air::from_celsius(celsius, 0.0, REFERENCE_PRESSURE).unwrap().speed_of_sound();
-        let wet = Air::from_celsius(celsius, 1.0, REFERENCE_PRESSURE).unwrap().speed_of_sound();
+        let dry = Air::from_celsius(celsius, 0.0, REFERENCE_PRESSURE)
+            .unwrap()
+            .speed_of_sound();
+        let wet = Air::from_celsius(celsius, 1.0, REFERENCE_PRESSURE)
+            .unwrap()
+            .speed_of_sound();
         assert!(
             (wet - dry - cramer).abs() < 0.1,
             "saturation at {celsius} C raised c by {:.3} m/s against Cramer's {cramer}",
@@ -128,7 +135,10 @@ fn review_every_solid_preset_reflects_more_than_99_7_percent() {
     ] {
         let r = reflection_coefficient(&material);
         assert!(r > 0.997, "{name} reflected {r:.5} of the pressure");
-        assert!(-20.0 * r.log10() < 0.03, "{name} lost more than 0.03 dB per bounce");
+        assert!(
+            -20.0 * r.log10() < 0.03,
+            "{name} lost more than 0.03 dB per bounce"
+        );
     }
 }
 
@@ -146,7 +156,10 @@ fn review_doppler_is_never_negative_for_a_receding_listener() {
             ratio.is_finite() && ratio > 0.0,
             "a listener receding at {listener:.0} m/s got a ratio of {ratio}",
         );
-        assert!(ratio <= previous + 1e-12, "receding faster raised the pitch");
+        assert!(
+            ratio <= previous + 1e-12,
+            "receding faster raised the pitch"
+        );
         previous = ratio;
     }
 }

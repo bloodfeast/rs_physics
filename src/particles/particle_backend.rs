@@ -339,11 +339,7 @@ impl BackendPolicy {
 /// deserves to be overwritten; later ones settle into a steady smoothing factor so
 /// one slow frame does not move the decision.
 fn blend(current: f32, sample: f32, samples_so_far: u32) -> f32 {
-    let alpha = if samples_so_far < 4 {
-        0.5
-    } else {
-        EWMA_ALPHA
-    };
+    let alpha = if samples_so_far < 4 { 0.5 } else { EWMA_ALPHA };
     current * (1.0 - alpha) + sample * alpha
 }
 
@@ -496,7 +492,10 @@ mod tests {
     fn predictions_are_ordered_the_way_the_model_claims() {
         let p = ready();
         let (cpu_small, gpu_small) = p.predict(100);
-        assert!(cpu_small < gpu_small, "launch overhead should dominate at n=100");
+        assert!(
+            cpu_small < gpu_small,
+            "launch overhead should dominate at n=100"
+        );
 
         let (cpu_big, gpu_big) = p.predict(50_000_000);
         assert!(gpu_big < cpu_big, "bandwidth should dominate at n=50M");

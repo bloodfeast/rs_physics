@@ -1,8 +1,8 @@
 //! Physics thread spawning and main loop
 
+use crossbeam::channel::{bounded, unbounded, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
-use crossbeam::channel::{bounded, unbounded, Receiver, Sender, TryRecvError};
 
 use super::config::WorldConfig;
 use super::handle::{PhysicsCommand, PhysicsHandle};
@@ -225,20 +225,23 @@ fn physics_thread_main(
     // Held for the life of the thread; restores the OS setting on the way out.
     let _timer_guard = TimerResolutionGuard::acquire();
 
-    let mut pacer = Pacer::new(
-        Duration::from_secs_f64(timestep),
-        config.max_catchup_ticks,
-    );
+    let mut pacer = Pacer::new(Duration::from_secs_f64(timestep), config.max_catchup_ticks);
 
     let mut tick_counter = 0usize;
     let mut running = true;
 
     if real_time {
-        log::info!("Physics thread started at {:.1} Hz (timestep {:.4}s), paced to wall clock",
-                   1.0 / timestep, timestep);
+        log::info!(
+            "Physics thread started at {:.1} Hz (timestep {:.4}s), paced to wall clock",
+            1.0 / timestep,
+            timestep
+        );
     } else {
-        log::info!("Physics thread started at {:.1} Hz (timestep {:.4}s), running unpaced",
-                   1.0 / timestep, timestep);
+        log::info!(
+            "Physics thread started at {:.1} Hz (timestep {:.4}s), running unpaced",
+            1.0 / timestep,
+            timestep
+        );
     }
 
     while running {
@@ -279,9 +282,7 @@ fn physics_thread_main(
             // Publish for readers. A panicking reader poisons the lock, but the
             // simulation is still valid and other readers still want it, so
             // recover the guard rather than silently stopping all updates.
-            let mut buffer = latest_state
-                .write()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut buffer = latest_state.write().unwrap_or_else(|e| e.into_inner());
             buffer.publish(state);
         }
 
@@ -300,7 +301,10 @@ fn physics_thread_main(
         }
     }
 
-    log::info!("Physics thread shutting down after {} ticks", world.current_tick());
+    log::info!(
+        "Physics thread shutting down after {} ticks",
+        world.current_tick()
+    );
 }
 
 /// Process a single command, returns false if shutdown requested
@@ -367,35 +371,78 @@ fn process_command(world: &mut PhysicsWorld, cmd: PhysicsCommand) -> bool {
         PhysicsCommand::RemoveForcesOnObject(target) => {
             world.remove_forces_on_object(target);
         }
-        PhysicsCommand::AddDrag { target, coefficient, response } => {
+        PhysicsCommand::AddDrag {
+            target,
+            coefficient,
+            response,
+        } => {
             let id = world.add_drag(target, coefficient);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddSpring { target, rest_position, stiffness, response } => {
+        PhysicsCommand::AddSpring {
+            target,
+            rest_position,
+            stiffness,
+            response,
+        } => {
             let id = world.add_spring(target, rest_position, stiffness);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddDampedSpring { target, rest_position, stiffness, damping, response } => {
+        PhysicsCommand::AddDampedSpring {
+            target,
+            rest_position,
+            stiffness,
+            damping,
+            response,
+        } => {
             let id = world.add_damped_spring(target, rest_position, stiffness, damping);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddAttraction { target, point, strength, duration, response } => {
+        PhysicsCommand::AddAttraction {
+            target,
+            point,
+            strength,
+            duration,
+            response,
+        } => {
             let id = world.add_attraction(target, point, strength, duration);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddBuoyancy { target, surface_y, fluid_density, response } => {
+        PhysicsCommand::AddBuoyancy {
+            target,
+            surface_y,
+            fluid_density,
+            response,
+        } => {
             let id = world.add_buoyancy(target, surface_y, fluid_density);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddConstantForce { target, force, response } => {
+        PhysicsCommand::AddConstantForce {
+            target,
+            force,
+            response,
+        } => {
             let id = world.add_constant_force(target, force);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddRepulsion { target, point, strength, duration, response } => {
+        PhysicsCommand::AddRepulsion {
+            target,
+            point,
+            strength,
+            duration,
+            response,
+        } => {
             let id = world.add_repulsion(target, point, strength, duration);
             let _ = response.send(id);
         }
-        PhysicsCommand::AddVortex { target, center, axis, strength, duration, response } => {
+        PhysicsCommand::AddVortex {
+            target,
+            center,
+            axis,
+            strength,
+            duration,
+            response,
+        } => {
             let id = world.add_vortex(target, center, axis, strength, duration);
             let _ = response.send(id);
         }
@@ -408,7 +455,10 @@ fn process_command(world: &mut PhysicsWorld, cmd: PhysicsCommand) -> bool {
         }
         // Constraint commands (requires "constraints" feature)
         #[cfg(feature = "constraints")]
-        PhysicsCommand::AddConstraint { constraint, response } => {
+        PhysicsCommand::AddConstraint {
+            constraint,
+            response,
+        } => {
             let id = world.add_constraint(constraint);
             let _ = response.send(id);
         }
@@ -458,13 +508,13 @@ mod tests {
 
     fn create_test_sphere(pos: (f64, f64, f64), vel: (f64, f64, f64)) -> PhysicalObject3D {
         PhysicalObject3D::new(
-            1.0,  // mass
+            1.0, // mass
             vel,
             pos,
             Shape3D::Sphere(0.5),
-            None,  // material
-            (0.0, 0.0, 0.0),  // angular_velocity
-            (0.0, 0.0, 0.0),  // orientation
+            None,            // material
+            (0.0, 0.0, 0.0), // angular_velocity
+            (0.0, 0.0, 0.0), // orientation
             PhysicsConstants::default(),
         )
     }
@@ -535,8 +585,7 @@ mod tests {
 
     #[test]
     fn test_pause_resume() {
-        let config = WorldConfig::default()
-            .with_gravity(0.0, -10.0, 0.0);
+        let config = WorldConfig::default().with_gravity(0.0, -10.0, 0.0);
 
         let physics = spawn_physics_thread(config);
 
@@ -558,8 +607,10 @@ mod tests {
 
         // Position should be (nearly) the same
         let still_paused_pos = physics.get_position(id).expect("Should have position");
-        assert!((paused_pos.1 - still_paused_pos.1).abs() < 0.01,
-                "Position should not change while paused");
+        assert!(
+            (paused_pos.1 - still_paused_pos.1).abs() < 0.01,
+            "Position should not change while paused"
+        );
 
         // Resume and wait
         physics.resume().ok();
@@ -567,7 +618,10 @@ mod tests {
 
         // Position should have changed
         let resumed_pos = physics.get_position(id).expect("Should have position");
-        assert!(resumed_pos.1 < paused_pos.1, "Object should fall after resume");
+        assert!(
+            resumed_pos.1 < paused_pos.1,
+            "Object should fall after resume"
+        );
 
         physics.shutdown().ok();
     }
@@ -609,7 +663,8 @@ mod tests {
         let id = physics.add_object(sphere).expect("Failed to add object");
 
         // Add damped spring toward origin
-        let spring_id = physics.add_damped_spring(id, (0.0, 0.0, 0.0), 10.0, 2.0)
+        let spring_id = physics
+            .add_damped_spring(id, (0.0, 0.0, 0.0), 10.0, 2.0)
             .expect("Failed to add spring");
 
         // Let simulation run
@@ -617,7 +672,11 @@ mod tests {
 
         // Check object moved toward rest position
         let pos = physics.get_position(id).expect("Should have position");
-        assert!(pos.0 < 5.0, "Spring should pull object toward rest. Got x={}", pos.0);
+        assert!(
+            pos.0 < 5.0,
+            "Spring should pull object toward rest. Got x={}",
+            pos.0
+        );
 
         physics.remove_continuous_force(spring_id).ok();
         physics.shutdown().ok();
@@ -633,7 +692,8 @@ mod tests {
         let id = physics.add_object(sphere).expect("Failed to add object");
 
         // Add attraction toward origin
-        let _force_id = physics.add_attraction(id, (0.0, 0.0, 0.0), 100.0, None)
+        let _force_id = physics
+            .add_attraction(id, (0.0, 0.0, 0.0), 100.0, None)
             .expect("Failed to add attraction");
 
         // Let simulation run
@@ -641,7 +701,11 @@ mod tests {
 
         // Check object moving toward attractor
         let vel = physics.get_velocity(id).expect("Should have velocity");
-        assert!(vel.0 < 0.0, "Attraction should pull object toward point. Got vx={}", vel.0);
+        assert!(
+            vel.0 < 0.0,
+            "Attraction should pull object toward point. Got vx={}",
+            vel.0
+        );
 
         physics.shutdown().ok();
     }
@@ -656,7 +720,8 @@ mod tests {
         let id = physics.add_object(sphere).expect("Failed to add object");
 
         // Add repulsion from origin
-        let _force_id = physics.add_repulsion(id, (0.0, 0.0, 0.0), 100.0, None)
+        let _force_id = physics
+            .add_repulsion(id, (0.0, 0.0, 0.0), 100.0, None)
             .expect("Failed to add repulsion");
 
         // Let simulation run
@@ -664,10 +729,18 @@ mod tests {
 
         // Check object moving away from repulsion point
         let vel = physics.get_velocity(id).expect("Should have velocity");
-        assert!(vel.0 > 0.0, "Repulsion should push object away. Got vx={}", vel.0);
+        assert!(
+            vel.0 > 0.0,
+            "Repulsion should push object away. Got vx={}",
+            vel.0
+        );
 
         let pos = physics.get_position(id).expect("Should have position");
-        assert!(pos.0 > 5.0, "Object should have moved away. Got x={}", pos.0);
+        assert!(
+            pos.0 > 5.0,
+            "Object should have moved away. Got x={}",
+            pos.0
+        );
 
         physics.shutdown().ok();
     }
@@ -682,7 +755,8 @@ mod tests {
         let id = physics.add_object(sphere).expect("Failed to add object");
 
         // Add vortex around Y axis centered at origin
-        let _force_id = physics.add_vortex(id, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), 100.0, None)
+        let _force_id = physics
+            .add_vortex(id, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), 100.0, None)
             .expect("Failed to add vortex");
 
         // Let simulation run
@@ -690,7 +764,11 @@ mod tests {
 
         // Check object has tangential velocity (should be in -Z direction)
         let vel = physics.get_velocity(id).expect("Should have velocity");
-        assert!(vel.2 < 0.0, "Vortex should create tangential velocity. Got vz={}", vel.2);
+        assert!(
+            vel.2 < 0.0,
+            "Vortex should create tangential velocity. Got vz={}",
+            vel.2
+        );
 
         physics.shutdown().ok();
     }
@@ -707,7 +785,8 @@ mod tests {
         let id = physics.add_object(sphere).expect("Failed to add object");
 
         // Add buoyancy (surface at y=0) with high fluid density to overcome gravity
-        let _force_id = physics.add_buoyancy(id, 0.0, 2000.0)
+        let _force_id = physics
+            .add_buoyancy(id, 0.0, 2000.0)
             .expect("Failed to add buoyancy");
 
         // Let simulation run (longer time to ensure physics processes)
@@ -715,7 +794,11 @@ mod tests {
 
         // Check object has upward velocity (buoyancy - gravity should be positive)
         let vel = physics.get_velocity(id).expect("Should have velocity");
-        assert!(vel.1 > 0.0, "Buoyancy should push object up. Got vy={}", vel.1);
+        assert!(
+            vel.1 > 0.0,
+            "Buoyancy should push object up. Got vy={}",
+            vel.1
+        );
 
         let pos = physics.get_position(id).expect("Should have position");
         assert!(pos.1 > -5.0, "Object should have risen. Got y={}", pos.1);
@@ -733,7 +816,8 @@ mod tests {
         let id = physics.add_object(sphere).expect("Failed to add object");
 
         // Add constant force (like wind)
-        let force_id = physics.add_constant_force(id, (10.0, 0.0, 0.0))
+        let force_id = physics
+            .add_constant_force(id, (10.0, 0.0, 0.0))
             .expect("Failed to add constant force");
 
         // Let simulation run
@@ -741,7 +825,11 @@ mod tests {
 
         // Check object accelerating
         let vel = physics.get_velocity(id).expect("Should have velocity");
-        assert!(vel.0 > 0.0, "Constant force should accelerate object. Got vx={}", vel.0);
+        assert!(
+            vel.0 > 0.0,
+            "Constant force should accelerate object. Got vx={}",
+            vel.0
+        );
 
         // Remove force
         physics.remove_continuous_force(force_id).ok();
@@ -760,7 +848,9 @@ mod tests {
 
         // Add multiple forces
         physics.add_drag(id, 0.5).expect("Failed to add drag");
-        physics.add_constant_force(id, (1.0, 0.0, 0.0)).expect("Failed to add constant force");
+        physics
+            .add_constant_force(id, (1.0, 0.0, 0.0))
+            .expect("Failed to add constant force");
 
         // Let simulation run briefly
         std::thread::sleep(Duration::from_millis(100));
@@ -778,7 +868,12 @@ mod tests {
 
         // With damping enabled, velocity should decrease over time (not increase)
         // The damping causes exponential decay, so vel2 should be less than vel1
-        assert!(vel2.0 <= vel1.0, "Velocity should decrease or stay same due to damping. vel1={}, vel2={}", vel1.0, vel2.0);
+        assert!(
+            vel2.0 <= vel1.0,
+            "Velocity should decrease or stay same due to damping. vel1={}, vel2={}",
+            vel1.0,
+            vel2.0
+        );
 
         physics.shutdown().ok();
     }
@@ -795,8 +890,11 @@ mod tests {
         let id2 = physics.add_object(sphere2).expect("Failed to add object 2");
 
         // Add different forces to each
-        physics.add_drag(id1, 0.5).expect("Failed to add drag to object 1");
-        physics.add_attraction(id2, (0.0, 0.0, 0.0), 50.0, None)
+        physics
+            .add_drag(id1, 0.5)
+            .expect("Failed to add drag to object 1");
+        physics
+            .add_attraction(id2, (0.0, 0.0, 0.0), 50.0, None)
             .expect("Failed to add attraction to object 2");
 
         // Let simulation run
@@ -804,11 +902,19 @@ mod tests {
 
         // Check object 1 slowed down (drag)
         let vel1 = physics.get_velocity(id1).expect("Should have velocity");
-        assert!(vel1.0 < 10.0, "Drag should slow object 1. Got vx={}", vel1.0);
+        assert!(
+            vel1.0 < 10.0,
+            "Drag should slow object 1. Got vx={}",
+            vel1.0
+        );
 
         // Check object 2 moving toward origin (attraction)
         let vel2 = physics.get_velocity(id2).expect("Should have velocity");
-        assert!(vel2.0 < 0.0, "Attraction should pull object 2 toward origin. Got vx={}", vel2.0);
+        assert!(
+            vel2.0 < 0.0,
+            "Attraction should pull object 2 toward origin. Got vx={}",
+            vel2.0
+        );
 
         physics.shutdown().ok();
     }
@@ -860,7 +966,9 @@ mod tests {
         const HZ: f64 = 240.0;
 
         let physics = spawn_physics_thread(
-            WorldConfig::default().with_frequency(HZ).with_real_time(false),
+            WorldConfig::default()
+                .with_frequency(HZ)
+                .with_real_time(false),
         );
 
         let started = Instant::now();
@@ -884,7 +992,8 @@ mod tests {
     #[test]
     fn test_undrained_state_channel_is_bounded() {
         let physics = spawn_physics_thread(WorldConfig::default().with_frequency(240.0));
-        physics.add_object(create_test_sphere((0.0, 10.0, 0.0), (0.0, 0.0, 0.0)))
+        physics
+            .add_object(create_test_sphere((0.0, 10.0, 0.0), (0.0, 0.0, 0.0)))
             .expect("Failed to add object");
 
         // Far more ticks than the channel can hold, with no consumer.
@@ -900,14 +1009,19 @@ mod tests {
         }
         physics.shutdown().ok();
 
-        assert!(drained > 0, "expected the channel to hold some buffered states");
+        assert!(
+            drained > 0,
+            "expected the channel to hold some buffered states"
+        );
     }
 
     /// Interpolated reads must stay within the bracket of real simulated states.
     #[test]
     fn test_interpolated_state_is_bracketed_by_simulation() {
         let physics = spawn_physics_thread(
-            WorldConfig::default().with_frequency(120.0).with_gravity(0.0, -10.0, 0.0),
+            WorldConfig::default()
+                .with_frequency(120.0)
+                .with_gravity(0.0, -10.0, 0.0),
         );
         let id = physics
             .add_object(create_test_sphere((0.0, 100.0, 0.0), (0.0, 0.0, 0.0)))

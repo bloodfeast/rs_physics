@@ -144,7 +144,11 @@ impl Particle {
 
         // If drag parameters are provided, calculate air resistance and apply deceleration.
         if let Some((drag_coefficient, cross_sectional_area)) = drag {
-            let drag_force = constants.calculate_air_resistance(current_speed, drag_coefficient, cross_sectional_area)?;
+            let drag_force = constants.calculate_air_resistance(
+                current_speed,
+                drag_coefficient,
+                cross_sectional_area,
+            )?;
             let drag_acceleration = drag_force / self.mass;
             let drag_velocity = drag_acceleration * dt;
 

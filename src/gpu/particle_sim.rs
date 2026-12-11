@@ -90,11 +90,15 @@ impl GpuParticleSimulation {
         let workgroup_size = 256u32;
 
         // Create particle buffer
-        let particle_buffer = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Particle Buffer"),
-            contents: bytemuck::cast_slice(particles),
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
-        });
+        let particle_buffer = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Particle Buffer"),
+                contents: bytemuck::cast_slice(particles),
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_SRC
+                    | wgpu::BufferUsages::COPY_DST,
+            });
 
         // Create params buffer
         let params = SimParams {
@@ -103,46 +107,52 @@ impl GpuParticleSimulation {
             num_particles,
             _padding: 0,
         };
-        let params_buffer = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Params Buffer"),
-            contents: bytemuck::bytes_of(&params),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let params_buffer = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Params Buffer"),
+                contents: bytemuck::bytes_of(&params),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
 
         // Create shader module
-        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Particle Integration Shader"),
-            source: wgpu::ShaderSource::Wgsl(PARTICLE_SHADER.into()),
-        });
+        let shader = gpu
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Particle Integration Shader"),
+                source: wgpu::ShaderSource::Wgsl(PARTICLE_SHADER.into()),
+            });
 
         // Create bind group layout
-        let bind_group_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Particle Bind Group Layout"),
-            entries: &[
-                // Particles storage buffer
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                // Params uniform buffer
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
+        let bind_group_layout =
+            gpu.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("Particle Bind Group Layout"),
+                    entries: &[
+                        // Particles storage buffer
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::COMPUTE,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: false },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        // Params uniform buffer
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::COMPUTE,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
+                });
 
         // Create bind group
         let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -161,21 +171,25 @@ impl GpuParticleSimulation {
         });
 
         // Create pipeline layout
-        let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Particle Pipeline Layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
+        let pipeline_layout = gpu
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("Particle Pipeline Layout"),
+                bind_group_layouts: &[Some(&bind_group_layout)],
+                immediate_size: 0,
+            });
 
         // Create compute pipeline
-        let pipeline = gpu.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("Particle Compute Pipeline"),
-            layout: Some(&pipeline_layout),
-            module: &shader,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let pipeline = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("Particle Compute Pipeline"),
+                layout: Some(&pipeline_layout),
+                module: &shader,
+                entry_point: Some("main"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
 
         Self {
             particle_buffer,
@@ -189,9 +203,11 @@ impl GpuParticleSimulation {
 
     /// Run one simulation step on the GPU
     pub fn step(&self, gpu: &GpuContext) {
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Particle Step Encoder"),
-        });
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("Particle Step Encoder"),
+            });
 
         {
             let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -203,8 +219,12 @@ impl GpuParticleSimulation {
             compute_pass.set_bind_group(0, &self.bind_group, &[]);
 
             // Dispatch enough workgroups to cover all particles
-            #[allow(clippy::manual_div_ceil, reason = "div_ceil cannot overflow where this sum can; kept as it was")]
-            let num_workgroups = (self.num_particles + self.workgroup_size - 1) / self.workgroup_size;
+            #[allow(
+                clippy::manual_div_ceil,
+                reason = "div_ceil cannot overflow where this sum can; kept as it was"
+            )]
+            let num_workgroups =
+                (self.num_particles + self.workgroup_size - 1) / self.workgroup_size;
             compute_pass.dispatch_workgroups(num_workgroups, 1, 1);
         }
 
@@ -238,10 +258,18 @@ impl GpuParticleSimulation {
         });
 
         // Copy from particle buffer to staging buffer
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Readback Encoder"),
-        });
-        encoder.copy_buffer_to_buffer(&self.particle_buffer, 0, &staging_buffer, 0, buffer_size as u64);
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("Readback Encoder"),
+            });
+        encoder.copy_buffer_to_buffer(
+            &self.particle_buffer,
+            0,
+            &staging_buffer,
+            0,
+            buffer_size as u64,
+        );
         gpu.queue.submit(std::iter::once(encoder.finish()));
 
         // Map the staging buffer and read data
@@ -274,7 +302,8 @@ impl GpuParticleSimulation {
             num_particles: self.num_particles,
             _padding: 0,
         };
-        gpu.queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
+        gpu.queue
+            .write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
 
     /// Get the number of particles in the simulation
@@ -380,19 +409,35 @@ mod tests {
 
         // Read initial state
         let initial = sim.read_particles(&gpu);
-        println!("Initial particle 0: pos={:?} vel={:?}", initial[0].pos, initial[0].vel);
+        println!(
+            "Initial particle 0: pos={:?} vel={:?}",
+            initial[0].pos, initial[0].vel
+        );
 
         // Run 10 steps
         sim.step_n(&gpu, 10);
 
         // Read back
         let result = sim.read_particles(&gpu);
-        println!("After 10 steps particle 0: pos={:?} vel={:?}", result[0].pos, result[0].vel);
+        println!(
+            "After 10 steps particle 0: pos={:?} vel={:?}",
+            result[0].pos, result[0].vel
+        );
 
         // Check that particles have fallen (y decreased due to gravity)
         for (i, p) in result.iter().enumerate() {
-            assert!(p.pos[1] < 100.0, "Particle {} should have fallen due to gravity. pos={:?} vel={:?}", i, p.pos, p.vel);
-            assert!(p.vel[1] < 0.0, "Particle {} should have downward velocity", i);
+            assert!(
+                p.pos[1] < 100.0,
+                "Particle {} should have fallen due to gravity. pos={:?} vel={:?}",
+                i,
+                p.pos,
+                p.vel
+            );
+            assert!(
+                p.vel[1] < 0.0,
+                "Particle {} should have downward velocity",
+                i
+            );
         }
     }
 }

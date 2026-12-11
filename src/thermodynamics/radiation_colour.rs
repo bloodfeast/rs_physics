@@ -186,7 +186,10 @@ mod tests {
     #[test]
     fn the_reaction_zone_is_bluer_than_any_flame_temperature() {
         let swan = swan_band_rgb();
-        assert!(swan[2] > swan[0], "the reaction zone should be blue-dominant");
+        assert!(
+            swan[2] > swan[0],
+            "the reaction zone should be blue-dominant"
+        );
 
         // A sooting flame tops out well under 2000 K, and is orange all the way.
         for t in [1200.0, 1500.0, 1900.0] {
@@ -234,12 +237,20 @@ mod tests {
         let arc = blueness(11000.0);
 
         assert!(ember < flame, "ember bluer than flame: {ember} vs {flame}");
-        assert!(flame < daylight, "flame bluer than daylight: {flame} vs {daylight}");
-        assert!(daylight < arc, "daylight bluer than an arc: {daylight} vs {arc}");
+        assert!(
+            flame < daylight,
+            "flame bluer than daylight: {flame} vs {daylight}"
+        );
+        assert!(
+            daylight < arc,
+            "daylight bluer than an arc: {daylight} vs {arc}"
+        );
 
         let ember_rgb = blackbody_rgb(900.0).unwrap();
-        assert!(ember_rgb[0] > ember_rgb[1], "an ember should be red-dominant");
-
+        assert!(
+            ember_rgb[0] > ember_rgb[1],
+            "an ember should be red-dominant"
+        );
     }
 
     #[test]

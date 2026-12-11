@@ -438,8 +438,12 @@ mod tests {
     fn test_gas_constant_relationship() {
         // R = k_B × N_A
         let calculated_r = K_B * N_A;
-        assert!((calculated_r - R).abs() < 1e-6,
-            "R = k_B × N_A should hold, got {} vs {}", calculated_r, R);
+        assert!(
+            (calculated_r - R).abs() < 1e-6,
+            "R = k_B × N_A should hold, got {} vs {}",
+            calculated_r,
+            R
+        );
     }
 
     #[test]
@@ -469,12 +473,18 @@ mod tests {
     fn test_heat_capacity_relationships() {
         // C_p - C_v = R for ideal gases
         let diff_monatomic = CP_MONATOMIC - CV_MONATOMIC;
-        assert!((diff_monatomic - R).abs() < 1e-10,
-            "C_p - C_v = R for monatomic gas: got {}", diff_monatomic);
+        assert!(
+            (diff_monatomic - R).abs() < 1e-10,
+            "C_p - C_v = R for monatomic gas: got {}",
+            diff_monatomic
+        );
 
         let diff_diatomic = CP_DIATOMIC - CV_DIATOMIC;
-        assert!((diff_diatomic - R).abs() < 1e-10,
-            "C_p - C_v = R for diatomic gas: got {}", diff_diatomic);
+        assert!(
+            (diff_diatomic - R).abs() < 1e-10,
+            "C_p - C_v = R for diatomic gas: got {}",
+            diff_diatomic
+        );
     }
 
     #[test]
@@ -482,7 +492,7 @@ mod tests {
         // γ = C_p / C_v
         let gamma_mono_calc = CP_MONATOMIC / CV_MONATOMIC;
         assert!((gamma_mono_calc - GAMMA_MONATOMIC).abs() < 1e-10);
-        assert!((GAMMA_MONATOMIC - 5.0/3.0).abs() < 1e-10);
+        assert!((GAMMA_MONATOMIC - 5.0 / 3.0).abs() < 1e-10);
 
         let gamma_di_calc = CP_DIATOMIC / CV_DIATOMIC;
         assert!((gamma_di_calc - GAMMA_DIATOMIC).abs() < 1e-10);
@@ -544,8 +554,10 @@ mod tests {
         // Wien's law: λ_max = b/T
         // For the sun (~5778 K), peak should be around 500 nm
         let sun_peak_wavelength = WIEN_DISPLACEMENT / 5778.0;
-        assert!((sun_peak_wavelength - 500e-9).abs() < 50e-9,
+        assert!(
+            (sun_peak_wavelength - 500e-9).abs() < 50e-9,
             "Sun peak wavelength should be around 500 nm, got {} nm",
-            sun_peak_wavelength * 1e9);
+            sun_peak_wavelength * 1e9
+        );
     }
 }

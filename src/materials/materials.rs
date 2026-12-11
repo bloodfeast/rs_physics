@@ -481,7 +481,10 @@ impl Material {
     /// * Specific heat capacity is not positive
     /// * Yield strength is negative
     /// * Ultimate strength is less than yield strength
-    #[allow(clippy::too_many_arguments, reason = "public signature; grouping the arguments would break every caller")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "public signature; grouping the arguments would break every caller"
+    )]
     pub fn new(
         density: f64,
         youngs_modulus: f64,
@@ -495,16 +498,52 @@ impl Material {
         ultimate_strength: f64,
     ) -> Result<Self, PhysicsError> {
         // Validate inputs
-        if density <= 0.0 { return Err(PhysicsError::CalculationError("Density must be positive".to_string())); }
-        if youngs_modulus <= 0.0 { return Err(PhysicsError::CalculationError("Young's modulus must be positive".to_string())); }
-        if poisson_ratio <= -1.0 || poisson_ratio >= 0.5 { return Err(PhysicsError::CalculationError("Poisson's ratio must be between -1 and 0.5".to_string())); }
-        if friction_coefficient < 0.0 { return Err(PhysicsError::InvalidCoefficient); }
-        if restitution_coefficient < 0.0 || restitution_coefficient > 1.0 { return Err(PhysicsError::CalculationError("Coefficient of restitution must be between 0 and 1".to_string())); }
-        if rolling_resistance_coefficient < 0.0 { return Err(PhysicsError::CalculationError("Rolling resistance coefficient must be non-negative".to_string())); }
-        if thermal_conductivity < 0.0 { return Err(PhysicsError::InvalidCoefficient); }
-        if specific_heat_capacity <= 0.0 { return Err(PhysicsError::CalculationError("Specific heat capacity must be positive".to_string())); }
-        if yield_strength < 0.0 { return Err(PhysicsError::CalculationError("Yield strength must be non-negative".to_string())); }
-        if ultimate_strength < yield_strength { return Err(PhysicsError::CalculationError("Ultimate strength must be greater than or equal to yield strength".to_string())); }
+        if density <= 0.0 {
+            return Err(PhysicsError::CalculationError(
+                "Density must be positive".to_string(),
+            ));
+        }
+        if youngs_modulus <= 0.0 {
+            return Err(PhysicsError::CalculationError(
+                "Young's modulus must be positive".to_string(),
+            ));
+        }
+        if poisson_ratio <= -1.0 || poisson_ratio >= 0.5 {
+            return Err(PhysicsError::CalculationError(
+                "Poisson's ratio must be between -1 and 0.5".to_string(),
+            ));
+        }
+        if friction_coefficient < 0.0 {
+            return Err(PhysicsError::InvalidCoefficient);
+        }
+        if restitution_coefficient < 0.0 || restitution_coefficient > 1.0 {
+            return Err(PhysicsError::CalculationError(
+                "Coefficient of restitution must be between 0 and 1".to_string(),
+            ));
+        }
+        if rolling_resistance_coefficient < 0.0 {
+            return Err(PhysicsError::CalculationError(
+                "Rolling resistance coefficient must be non-negative".to_string(),
+            ));
+        }
+        if thermal_conductivity < 0.0 {
+            return Err(PhysicsError::InvalidCoefficient);
+        }
+        if specific_heat_capacity <= 0.0 {
+            return Err(PhysicsError::CalculationError(
+                "Specific heat capacity must be positive".to_string(),
+            ));
+        }
+        if yield_strength < 0.0 {
+            return Err(PhysicsError::CalculationError(
+                "Yield strength must be non-negative".to_string(),
+            ));
+        }
+        if ultimate_strength < yield_strength {
+            return Err(PhysicsError::CalculationError(
+                "Ultimate strength must be greater than or equal to yield strength".to_string(),
+            ));
+        }
 
         Ok(Self {
             density,
@@ -567,17 +606,18 @@ impl Material {
     /// ```
     pub fn steel() -> Self {
         Self::new(
-            7850.0,             // density (kg/m³)
-            200.0e9,            // Young's modulus (Pa)
-            0.3,                // Poisson's ratio
-            0.74,               // friction coefficient
-            0.85,               // restitution coefficient
-            0.002,              // rolling resistance coefficient (steel on steel)
-            43.0,               // thermal conductivity (W/(m·K))
-            490.0,              // specific heat capacity (J/(kg·K))
-            250.0e6,            // yield strength (Pa)
-            400.0e6,            // ultimate strength (Pa)
-        ).expect("Failed to create steel material")
+            7850.0,  // density (kg/m³)
+            200.0e9, // Young's modulus (Pa)
+            0.3,     // Poisson's ratio
+            0.74,    // friction coefficient
+            0.85,    // restitution coefficient
+            0.002,   // rolling resistance coefficient (steel on steel)
+            43.0,    // thermal conductivity (W/(m·K))
+            490.0,   // specific heat capacity (J/(kg·K))
+            250.0e6, // yield strength (Pa)
+            400.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create steel material")
     }
 
     /// Creates a new Material instance with properties of aluminum.
@@ -606,17 +646,18 @@ impl Material {
     /// ```
     pub fn aluminum() -> Self {
         Self::new(
-            2700.0,             // density (kg/m³)
-            69.0e9,             // Young's modulus (Pa)
-            0.33,               // Poisson's ratio
-            0.61,               // friction coefficient
-            0.75,               // restitution coefficient
-            0.001,              // rolling resistance coefficient (aluminum on aluminum)
-            237.0,              // thermal conductivity (W/(m·K))
-            900.0,              // specific heat capacity (J/(kg·K))
-            95.0e6,             // yield strength (Pa)
-            110.0e6,            // ultimate strength (Pa)
-        ).expect("Failed to create aluminum material")
+            2700.0,  // density (kg/m³)
+            69.0e9,  // Young's modulus (Pa)
+            0.33,    // Poisson's ratio
+            0.61,    // friction coefficient
+            0.75,    // restitution coefficient
+            0.001,   // rolling resistance coefficient (aluminum on aluminum)
+            237.0,   // thermal conductivity (W/(m·K))
+            900.0,   // specific heat capacity (J/(kg·K))
+            95.0e6,  // yield strength (Pa)
+            110.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create aluminum material")
     }
 
     /// Creates a new Material instance with properties of rubber.
@@ -645,17 +686,18 @@ impl Material {
     /// ```
     pub fn rubber() -> Self {
         Self::new(
-            1100.0,             // density (kg/m³)
-            0.01e9,             // Young's modulus (Pa)
-            0.49,               // Poisson's ratio
-            0.9,                // friction coefficient
-            0.7,                // restitution coefficient (reduced from 0.95)
-            0.02,               // rolling resistance coefficient (rubber deforms significantly)
-            0.16,               // thermal conductivity (W/(m·K))
-            2000.0,             // specific heat capacity (J/(kg·K))
-            7.0e6,              // yield strength (Pa)
-            15.0e6,             // ultimate strength (Pa)
-        ).expect("Failed to create rubber material")
+            1100.0, // density (kg/m³)
+            0.01e9, // Young's modulus (Pa)
+            0.49,   // Poisson's ratio
+            0.9,    // friction coefficient
+            0.7,    // restitution coefficient (reduced from 0.95)
+            0.02,   // rolling resistance coefficient (rubber deforms significantly)
+            0.16,   // thermal conductivity (W/(m·K))
+            2000.0, // specific heat capacity (J/(kg·K))
+            7.0e6,  // yield strength (Pa)
+            15.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create rubber material")
         // Burns dirty and long: a high heat of combustion with a slow flux, which is the
         // combination that makes a tyre fire last for days.
         .burning(Combustion {
@@ -694,17 +736,18 @@ impl Material {
     /// ```
     pub fn polyurethane() -> Self {
         Self::new(
-            1200.0,             // density (kg/m³)
-            0.02e9,             // Young's modulus (Pa)
-            0.45,               // Poisson's ratio
-            0.8,                // friction coefficient
-            0.7,                // restitution coefficient
-            0.015,              // rolling resistance coefficient (softer than rubber)
-            0.2,                // thermal conductivity (W/(m·K))
-            1800.0,             // specific heat capacity (J/(kg·K))
-            35.0e6,             // yield strength (Pa)
-            55.0e6,             // ultimate strength (Pa)
-        ).expect("Failed to create polyurethane material")
+            1200.0, // density (kg/m³)
+            0.02e9, // Young's modulus (Pa)
+            0.45,   // Poisson's ratio
+            0.8,    // friction coefficient
+            0.7,    // restitution coefficient
+            0.015,  // rolling resistance coefficient (softer than rubber)
+            0.2,    // thermal conductivity (W/(m·K))
+            1800.0, // specific heat capacity (J/(kg·K))
+            35.0e6, // yield strength (Pa)
+            55.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create polyurethane material")
         // Foam plastics are the fastest common fuel there is: little mass, enormous
         // surface area, almost nothing left behind.
         .burning(Combustion {
@@ -746,17 +789,18 @@ impl Material {
     /// ```
     pub fn rope() -> Self {
         Self::new(
-            1500.0,             // density (kg/m³) - dense natural fiber
-            1.0e9,              // Young's modulus (Pa) - flexible but strong
-            0.35,               // Poisson's ratio
-            0.6,                // friction coefficient - rough fiber surface
-            0.15,               // restitution coefficient - absorbs energy when taut
-            0.05,               // rolling resistance coefficient
-            0.04,               // thermal conductivity (W/(m·K)) - poor conductor
-            1400.0,             // specific heat capacity (J/(kg·K))
-            30.0e6,             // yield strength (Pa)
-            50.0e6,             // ultimate strength (Pa)
-        ).expect("Failed to create rope material")
+            1500.0, // density (kg/m³) - dense natural fiber
+            1.0e9,  // Young's modulus (Pa) - flexible but strong
+            0.35,   // Poisson's ratio
+            0.6,    // friction coefficient - rough fiber surface
+            0.15,   // restitution coefficient - absorbs energy when taut
+            0.05,   // rolling resistance coefficient
+            0.04,   // thermal conductivity (W/(m·K)) - poor conductor
+            1400.0, // specific heat capacity (J/(kg·K))
+            30.0e6, // yield strength (Pa)
+            50.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create rope material")
     }
 
     /// Creates a new Material instance with properties of wood (hardwood).
@@ -785,23 +829,24 @@ impl Material {
     /// ```
     pub fn wood() -> Self {
         Self::new(
-            700.0,              // density (kg/m³)
-            12.0e9,             // Young's modulus (Pa)
-            0.3,                // Poisson's ratio
-            0.5,                // friction coefficient
-            0.5,                // restitution coefficient
-            0.01,               // rolling resistance coefficient (wood on wood)
-            0.15,               // thermal conductivity (W/(m·K))
-            1700.0,             // specific heat capacity (J/(kg·K))
-            40.0e6,             // yield strength (Pa)
-            70.0e6,             // ultimate strength (Pa)
-        ).expect("Failed to create wood material")
+            700.0,  // density (kg/m³)
+            12.0e9, // Young's modulus (Pa)
+            0.3,    // Poisson's ratio
+            0.5,    // friction coefficient
+            0.5,    // restitution coefficient
+            0.01,   // rolling resistance coefficient (wood on wood)
+            0.15,   // thermal conductivity (W/(m·K))
+            1700.0, // specific heat capacity (J/(kg·K))
+            40.0e6, // yield strength (Pa)
+            70.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create wood material")
         // Softwood, as measured in a cone calorimeter. The residue fraction is why a
         // wood fire ends as embers and a charred stump rather than as bare ground.
         .burning(Combustion {
-            ignition_temperature: 623.0,      // ~350 C piloted
-            heat_of_combustion: 16.0e6,       // J/kg, effective
-            mass_burning_flux: 0.011,         // kg/(m2 s)
+            ignition_temperature: 623.0, // ~350 C piloted
+            heat_of_combustion: 16.0e6,  // J/kg, effective
+            mass_burning_flux: 0.011,    // kg/(m2 s)
             residue_fraction: 0.20,
             // Seasoned structural timber, not a living tree.
             moisture_fraction: 0.12,
@@ -822,17 +867,18 @@ impl Material {
     /// question.
     pub fn dry_vegetation() -> Self {
         Self::new(
-            120.0,              // density (kg/m³), loosely packed standing fuel
-            0.4e9,              // Young's modulus (Pa), across the stems
-            0.35,               // Poisson's ratio
-            0.6,                // friction coefficient
-            0.15,               // restitution coefficient
-            0.05,               // rolling resistance coefficient
-            0.07,               // thermal conductivity (W/(m·K)), mostly trapped air
-            1800.0,             // specific heat capacity (J/(kg·K))
-            0.4e6,              // yield strength (Pa)
-            1.0e6,              // ultimate strength (Pa)
-        ).expect("Failed to create dry vegetation material")
+            120.0,  // density (kg/m³), loosely packed standing fuel
+            0.4e9,  // Young's modulus (Pa), across the stems
+            0.35,   // Poisson's ratio
+            0.6,    // friction coefficient
+            0.15,   // restitution coefficient
+            0.05,   // rolling resistance coefficient
+            0.07,   // thermal conductivity (W/(m·K)), mostly trapped air
+            1800.0, // specific heat capacity (J/(kg·K))
+            0.4e6,  // yield strength (Pa)
+            1.0e6,  // ultimate strength (Pa)
+        )
+        .expect("Failed to create dry vegetation material")
         .burning(Combustion {
             // Lower than wood: fine fuels have almost no thermal mass to heat through.
             ignition_temperature: 573.0,
@@ -867,17 +913,18 @@ impl Material {
     /// fifty kelvin under anything a battlefield sees.
     pub fn napalm() -> Self {
         Self::new(
-            900.0,              // density (kg/m³), a little under water, like the petroleum it is
-            5.0e3,              // Young's modulus (Pa) - a gel, not a solid
-            0.499,              // Poisson's ratio - essentially incompressible
-            0.9,                // friction coefficient - it sticks
-            0.05,               // restitution coefficient - it splats
-            0.3,                // rolling resistance coefficient
-            0.13,               // thermal conductivity (W/(m·K))
-            2100.0,             // specific heat capacity (J/(kg·K))
-            2.0e2,              // yield strength (Pa) - the gel's yield stress, and it is tiny
-            5.0e2,              // ultimate strength (Pa)
-        ).expect("Failed to create napalm material")
+            900.0,  // density (kg/m³), a little under water, like the petroleum it is
+            5.0e3,  // Young's modulus (Pa) - a gel, not a solid
+            0.499,  // Poisson's ratio - essentially incompressible
+            0.9,    // friction coefficient - it sticks
+            0.05,   // restitution coefficient - it splats
+            0.3,    // rolling resistance coefficient
+            0.13,   // thermal conductivity (W/(m·K))
+            2100.0, // specific heat capacity (J/(kg·K))
+            2.0e2,  // yield strength (Pa) - the gel's yield stress, and it is tiny
+            5.0e2,  // ultimate strength (Pa)
+        )
+        .expect("Failed to create napalm material")
         .burning(Combustion {
             // The *fire point* of the petrol carrier, and it is below freezing. A napalm
             // pool does not need warming up to be ignitable, which is the single fact
@@ -936,17 +983,18 @@ impl Material {
     /// ```
     pub fn copper() -> Self {
         Self::new(
-            8960.0,             // density (kg/m³)
-            110.0e9,            // Young's modulus (Pa)
-            0.34,               // Poisson's ratio
-            0.4,                // friction coefficient
-            0.75,               // restitution coefficient
-            0.002,              // rolling resistance coefficient (copper on copper)
-            401.0,              // thermal conductivity (W/(m·K))
-            385.0,              // specific heat capacity (J/(kg·K))
-            70.0e6,             // yield strength (Pa) - annealed
-            220.0e6,            // ultimate strength (Pa)
-        ).expect("Failed to create copper material")
+            8960.0,  // density (kg/m³)
+            110.0e9, // Young's modulus (Pa)
+            0.34,    // Poisson's ratio
+            0.4,     // friction coefficient
+            0.75,    // restitution coefficient
+            0.002,   // rolling resistance coefficient (copper on copper)
+            401.0,   // thermal conductivity (W/(m·K))
+            385.0,   // specific heat capacity (J/(kg·K))
+            70.0e6,  // yield strength (Pa) - annealed
+            220.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create copper material")
     }
 
     /// Creates a new Material instance with properties of titanium (Ti-6Al-4V).
@@ -983,17 +1031,18 @@ impl Material {
     /// ```
     pub fn titanium() -> Self {
         Self::new(
-            4430.0,             // density (kg/m³)
-            114.0e9,            // Young's modulus (Pa)
-            0.34,               // Poisson's ratio
-            0.36,               // friction coefficient
-            0.8,                // restitution coefficient
-            0.002,              // rolling resistance coefficient (titanium on titanium)
-            6.7,                // thermal conductivity (W/(m·K))
-            526.0,              // specific heat capacity (J/(kg·K))
-            880.0e6,            // yield strength (Pa)
-            950.0e6,            // ultimate strength (Pa)
-        ).expect("Failed to create titanium material")
+            4430.0,  // density (kg/m³)
+            114.0e9, // Young's modulus (Pa)
+            0.34,    // Poisson's ratio
+            0.36,    // friction coefficient
+            0.8,     // restitution coefficient
+            0.002,   // rolling resistance coefficient (titanium on titanium)
+            6.7,     // thermal conductivity (W/(m·K))
+            526.0,   // specific heat capacity (J/(kg·K))
+            880.0e6, // yield strength (Pa)
+            950.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create titanium material")
     }
 
     /// Creates a new Material instance with properties of concrete.
@@ -1025,17 +1074,18 @@ impl Material {
     /// ```
     pub fn concrete() -> Self {
         Self::new(
-            2400.0,             // density (kg/m³)
-            30.0e9,             // Young's modulus (Pa)
-            0.2,                // Poisson's ratio
-            0.6,                // friction coefficient
-            0.2,                // restitution coefficient (low - absorbs energy)
-            0.015,              // rolling resistance coefficient (rough surface)
-            1.7,                // thermal conductivity (W/(m·K))
-            880.0,              // specific heat capacity (J/(kg·K))
-            25.0e6,             // yield strength (Pa) - compressive
-            40.0e6,             // ultimate strength (Pa) - compressive
-        ).expect("Failed to create concrete material")
+            2400.0, // density (kg/m³)
+            30.0e9, // Young's modulus (Pa)
+            0.2,    // Poisson's ratio
+            0.6,    // friction coefficient
+            0.2,    // restitution coefficient (low - absorbs energy)
+            0.015,  // rolling resistance coefficient (rough surface)
+            1.7,    // thermal conductivity (W/(m·K))
+            880.0,  // specific heat capacity (J/(kg·K))
+            25.0e6, // yield strength (Pa) - compressive
+            40.0e6, // ultimate strength (Pa) - compressive
+        )
+        .expect("Failed to create concrete material")
     }
 
     /// Creates a new Material instance with properties of glass (soda-lime).
@@ -1068,17 +1118,18 @@ impl Material {
     /// ```
     pub fn glass() -> Self {
         Self::new(
-            2500.0,             // density (kg/m³)
-            70.0e9,             // Young's modulus (Pa)
-            0.22,               // Poisson's ratio
-            0.4,                // friction coefficient
-            0.65,               // restitution coefficient
-            0.003,              // rolling resistance coefficient (smooth, hard surface)
-            1.0,                // thermal conductivity (W/(m·K))
-            840.0,              // specific heat capacity (J/(kg·K))
-            33.0e6,             // yield strength (Pa) - practical strength
-            33.0e6,             // ultimate strength (Pa) - same as yield (brittle)
-        ).expect("Failed to create glass material")
+            2500.0, // density (kg/m³)
+            70.0e9, // Young's modulus (Pa)
+            0.22,   // Poisson's ratio
+            0.4,    // friction coefficient
+            0.65,   // restitution coefficient
+            0.003,  // rolling resistance coefficient (smooth, hard surface)
+            1.0,    // thermal conductivity (W/(m·K))
+            840.0,  // specific heat capacity (J/(kg·K))
+            33.0e6, // yield strength (Pa) - practical strength
+            33.0e6, // ultimate strength (Pa) - same as yield (brittle)
+        )
+        .expect("Failed to create glass material")
     }
 
     /// Creates a new Material instance with properties of brass (70/30).
@@ -1112,17 +1163,18 @@ impl Material {
     /// ```
     pub fn brass() -> Self {
         Self::new(
-            8530.0,             // density (kg/m³)
-            110.0e9,            // Young's modulus (Pa)
-            0.34,               // Poisson's ratio
-            0.35,               // friction coefficient
-            0.6,                // restitution coefficient
-            0.002,              // rolling resistance coefficient (brass on brass)
-            109.0,              // thermal conductivity (W/(m·K))
-            380.0,              // specific heat capacity (J/(kg·K))
-            200.0e6,            // yield strength (Pa)
-            400.0e6,            // ultimate strength (Pa)
-        ).expect("Failed to create brass material")
+            8530.0,  // density (kg/m³)
+            110.0e9, // Young's modulus (Pa)
+            0.34,    // Poisson's ratio
+            0.35,    // friction coefficient
+            0.6,     // restitution coefficient
+            0.002,   // rolling resistance coefficient (brass on brass)
+            109.0,   // thermal conductivity (W/(m·K))
+            380.0,   // specific heat capacity (J/(kg·K))
+            200.0e6, // yield strength (Pa)
+            400.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create brass material")
     }
 
     /// Creates a new Material instance with properties of ice (at 0°C).
@@ -1154,17 +1206,18 @@ impl Material {
     /// ```
     pub fn ice() -> Self {
         Self::new(
-            917.0,              // density (kg/m³)
-            9.3e9,              // Young's modulus (Pa)
-            0.33,               // Poisson's ratio
-            0.03,               // friction coefficient (very low)
-            0.3,                // restitution coefficient
-            0.001,              // rolling resistance coefficient (very smooth surface)
-            2.2,                // thermal conductivity (W/(m·K))
-            2090.0,             // specific heat capacity (J/(kg·K))
-            1.0e6,              // yield strength (Pa)
-            2.0e6,              // ultimate strength (Pa)
-        ).expect("Failed to create ice material")
+            917.0,  // density (kg/m³)
+            9.3e9,  // Young's modulus (Pa)
+            0.33,   // Poisson's ratio
+            0.03,   // friction coefficient (very low)
+            0.3,    // restitution coefficient
+            0.001,  // rolling resistance coefficient (very smooth surface)
+            2.2,    // thermal conductivity (W/(m·K))
+            2090.0, // specific heat capacity (J/(kg·K))
+            1.0e6,  // yield strength (Pa)
+            2.0e6,  // ultimate strength (Pa)
+        )
+        .expect("Failed to create ice material")
     }
 
     /// Creates a new Material instance with properties of stainless steel (304).
@@ -1200,17 +1253,18 @@ impl Material {
     /// ```
     pub fn stainless_steel() -> Self {
         Self::new(
-            8000.0,             // density (kg/m³)
-            193.0e9,            // Young's modulus (Pa)
-            0.29,               // Poisson's ratio
-            0.5,                // friction coefficient
-            0.8,                // restitution coefficient
-            0.002,              // rolling resistance coefficient (stainless steel on stainless steel)
-            16.2,               // thermal conductivity (W/(m·K))
-            500.0,              // specific heat capacity (J/(kg·K))
-            215.0e6,            // yield strength (Pa)
-            505.0e6,            // ultimate strength (Pa)
-        ).expect("Failed to create stainless steel material")
+            8000.0,  // density (kg/m³)
+            193.0e9, // Young's modulus (Pa)
+            0.29,    // Poisson's ratio
+            0.5,     // friction coefficient
+            0.8,     // restitution coefficient
+            0.002,   // rolling resistance coefficient (stainless steel on stainless steel)
+            16.2,    // thermal conductivity (W/(m·K))
+            500.0,   // specific heat capacity (J/(kg·K))
+            215.0e6, // yield strength (Pa)
+            505.0e6, // ultimate strength (Pa)
+        )
+        .expect("Failed to create stainless steel material")
     }
 
     /// Calculates the shear modulus of the material.
@@ -1234,7 +1288,6 @@ impl Material {
         self.youngs_modulus / (2.0 * (1.0 + self.poisson_ratio))
     }
 
-
     /// Calculates the bulk modulus of the material.
     ///
     /// The bulk modulus (K) is calculated from Young's modulus (E) and
@@ -1255,7 +1308,6 @@ impl Material {
     pub fn bulk_modulus(&self) -> f64 {
         self.youngs_modulus / (3.0 * (1.0 - 2.0 * self.poisson_ratio))
     }
-
 
     /// Calculates the strain energy density at a given strain.
     ///
@@ -1356,8 +1408,7 @@ impl Material {
             return BreakageResult {
                 will_break: false,
                 breakage_type: BreakageType::Plastic,
-                safety_factor: (self.yield_strength / stress)
-                    .min(yield_strain / effective_strain),
+                safety_factor: (self.yield_strength / stress).min(yield_strain / effective_strain),
             };
         }
 
@@ -1377,8 +1428,7 @@ impl Material {
         BreakageResult {
             will_break: false,
             breakage_type: BreakageType::None,
-            safety_factor: (self.yield_strength / stress)
-                .min(yield_strain / effective_strain),
+            safety_factor: (self.yield_strength / stress).min(yield_strain / effective_strain),
         }
     }
 
@@ -1579,10 +1629,14 @@ impl PartialEq for Material {
         const EPSILON: f64 = 1e-10;
 
         fn approx_eq(a: f64, b: f64) -> bool {
-            if a == b { return true; }
+            if a == b {
+                return true;
+            }
             let diff = (a - b).abs();
             let max = a.abs().max(b.abs());
-            if max == 0.0 { return diff < EPSILON; }
+            if max == 0.0 {
+                return diff < EPSILON;
+            }
             diff / max < EPSILON
         }
 
@@ -1591,7 +1645,10 @@ impl PartialEq for Material {
             && approx_eq(self.poisson_ratio, other.poisson_ratio)
             && approx_eq(self.friction_coefficient, other.friction_coefficient)
             && approx_eq(self.restitution_coefficient, other.restitution_coefficient)
-            && approx_eq(self.rolling_resistance_coefficient, other.rolling_resistance_coefficient)
+            && approx_eq(
+                self.rolling_resistance_coefficient,
+                other.rolling_resistance_coefficient,
+            )
             && approx_eq(self.thermal_conductivity, other.thermal_conductivity)
             && approx_eq(self.specific_heat_capacity, other.specific_heat_capacity)
             && approx_eq(self.yield_strength, other.yield_strength)
@@ -1849,10 +1906,12 @@ pub fn calculate_collision_response(
     contact_angle: f64,
 ) -> (f64, f64) {
     // Calculate effective coefficient of restitution
-    let effective_restitution = (material1.restitution_coefficient + material2.restitution_coefficient) / 2.0;
+    let effective_restitution =
+        (material1.restitution_coefficient + material2.restitution_coefficient) / 2.0;
 
     // Calculate effective coefficient of friction
-    let effective_friction = (material1.friction_coefficient * material2.friction_coefficient).sqrt();
+    let effective_friction =
+        (material1.friction_coefficient * material2.friction_coefficient).sqrt();
 
     // Calculate normal and tangential components
     let normal_velocity = relative_velocity * contact_angle.cos();
@@ -1907,8 +1966,12 @@ pub fn calculate_collision_heat_generation(
     relative_velocity: f64,
     contact_area: f64,
 ) -> f64 {
-    let effective_restitution = (material1.restitution_coefficient + material2.restitution_coefficient) / 2.0;
-    let energy_loss = 0.5 * (1.0 - effective_restitution * effective_restitution) * relative_velocity * relative_velocity;
+    let effective_restitution =
+        (material1.restitution_coefficient + material2.restitution_coefficient) / 2.0;
+    let energy_loss = 0.5
+        * (1.0 - effective_restitution * effective_restitution)
+        * relative_velocity
+        * relative_velocity;
 
     // Convert lost kinetic energy to heat
     energy_loss * contact_area
@@ -1967,9 +2030,10 @@ pub fn calculate_stress(material: &Material, strain: f64) -> f64 {
         strain * material.youngs_modulus
     } else {
         // Simple plastic deformation model
-        material.yield_strength +
-            (material.ultimate_strength - material.yield_strength) *
-                (1.0 - (-5.0 * (strain - material.yield_strength / material.youngs_modulus)).exp())
+        material.yield_strength
+            + (material.ultimate_strength - material.yield_strength)
+                * (1.0
+                    - (-5.0 * (strain - material.yield_strength / material.youngs_modulus)).exp())
     }
 }
 #[cfg(test)]
@@ -1979,10 +2043,23 @@ mod combustion_tests {
     /// The materials that burn say so, and the ones that cannot stay silent.
     #[test]
     fn only_combustible_materials_carry_combustion() {
-        for m in [Material::wood(), Material::rubber(), Material::polyurethane(), Material::dry_vegetation()] {
-            assert!(m.is_combustible(), "a combustible material reported no combustion");
+        for m in [
+            Material::wood(),
+            Material::rubber(),
+            Material::polyurethane(),
+            Material::dry_vegetation(),
+        ] {
+            assert!(
+                m.is_combustible(),
+                "a combustible material reported no combustion"
+            );
         }
-        for m in [Material::steel(), Material::concrete(), Material::glass(), Material::ice()] {
+        for m in [
+            Material::steel(),
+            Material::concrete(),
+            Material::glass(),
+            Material::ice(),
+        ] {
             assert!(
                 !m.is_combustible(),
                 "a non-combustible material was given combustion properties, so something \
@@ -2005,7 +2082,10 @@ mod combustion_tests {
 
         // Twice the fuel is twice the time: flux is a property of the substance.
         let double = brush.burn_duration(2.0);
-        assert!((double - quick * 2.0).abs() < 1e-9, "duration is not linear in fuel load");
+        assert!(
+            (double - quick * 2.0).abs() < 1e-9,
+            "duration is not linear in fuel load"
+        );
 
         // Char is left behind rather than burned, so wood outlasts grass per kilogram
         // by more than the flux ratio alone.
@@ -2236,9 +2316,8 @@ mod ignition_tests {
         let trunk_material = Material::wood();
         let trunk = trunk_material.combustion.unwrap();
 
-        let thin_at = |q| {
-            leaf.ignition_delay_thin(0.05, leaf_material.specific_heat_capacity, AMBIENT, q)
-        };
+        let thin_at =
+            |q| leaf.ignition_delay_thin(0.05, leaf_material.specific_heat_capacity, AMBIENT, q);
         let thick_at = |q| {
             trunk.ignition_delay_thick(
                 trunk_material.thermal_conductivity,
@@ -2253,8 +2332,14 @@ mod ignition_tests {
         let leaf_ratio = thin_at(FRONT_FLUX / 2.0) / thin_at(FRONT_FLUX);
         let trunk_ratio = thick_at(FRONT_FLUX / 2.0) / thick_at(FRONT_FLUX);
 
-        assert!((leaf_ratio - 2.0).abs() < 1e-9, "thin ignition is not linear in flux");
-        assert!((trunk_ratio - 4.0).abs() < 1e-9, "thick ignition is not inverse-square");
+        assert!(
+            (leaf_ratio - 2.0).abs() < 1e-9,
+            "thin ignition is not linear in flux"
+        );
+        assert!(
+            (trunk_ratio - 4.0).abs() < 1e-9,
+            "thick ignition is not inverse-square"
+        );
     }
 
     /// Water is a real bill, and it is the larger one for anything living.
