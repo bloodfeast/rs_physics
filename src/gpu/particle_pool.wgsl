@@ -28,6 +28,9 @@ const GROUND_FRICTION: f32 = 0.55;
 // `place_overwrite` never replaces a particle placed the same frame; the integrate
 // clears it.
 const BORN: u32 = 0x80000000u;
+// Set in the class word while a particle rests on the ground since its last landing, so a
+// resting particle is not reported again; cleared when it is seen above the ground.
+const GROUNDED: u32 = 0x40000000u;
 
 const FLAG_AIR: u32 = 1u;
 const FLAG_GROUND: u32 = 2u;
@@ -281,8 +284,14 @@ fn integrate(@builtin(global_invocation_id) gid: vec3<u32>) {
     if ((frame.flags & FLAG_GROUND) != 0u) {
         let floor_y = ground_height(a.x, a.z);
         if (a.y < floor_y) {
-            // Reported before the bounce, so the speed is the one it arrived at.
-            let k = atomicAdd(&state.landings, 1u);
+            // Reported before the bounce, so the speed is the one it arrived at. Only an
+            // arrival counts: a particle that began the step on or below the floor is
+            // resting on it, and does not land again.
+            var k = frame.landing_capacity;
+            if ((m.x & GROUNDED) == 0u) {
+                k = atomicAdd(&state.landings, 1u);
+                class_size[i].x = (m.x & ~BORN) | GROUNDED;
+            }
             if (k < frame.landing_capacity) {
                 let b = k * LANDING_WORDS;
                 landings[b] = bitcast<u32>(a.x);
@@ -296,6 +305,8 @@ fn integrate(@builtin(global_invocation_id) gid: vec3<u32>) {
             v.y = -v.y * restitution_of(c);
             v.x = v.x * GROUND_FRICTION;
             v.z = v.z * GROUND_FRICTION;
+        } else if ((m.x & GROUNDED) != 0u) {
+            class_size[i].x = m.x & ~(BORN | GROUNDED);
         }
     }
 
