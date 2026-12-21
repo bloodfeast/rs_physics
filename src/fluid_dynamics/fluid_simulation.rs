@@ -142,6 +142,9 @@ pub struct FluidGrid {
     precon: Vec<f64>,
     workspace: Workspace,
     last_pressure_iterations: usize,
+    /// Solid cells (row-major, `width * height`), or empty for none. See
+    /// [`FluidGrid::set_obstacles`].
+    obstacles: Vec<bool>,
 }
 
 impl FluidGrid {
@@ -237,6 +240,7 @@ impl FluidGrid {
             precon: vec![0.0; size],
             workspace: Workspace::default(),
             last_pressure_iterations: 0,
+            obstacles: Vec::new(),
         };
         grid.build_preconditioner();
         Ok(grid)
@@ -400,7 +404,9 @@ impl FluidGrid {
             self.lin_solve(BoundaryType::VelocityY, &mut ws.velocity_y0, &velocity_y, a, 1.0 + 4.0 * a, &mut ws.solve.jacobi);
         }
 
-        // Project velocity
+        // Project velocity (obstacle cells held still first, so the projection routes
+        // the flow around them)
+        self.still_obstacles(&mut ws.velocity_x0, &mut ws.velocity_y0);
         let mut pressure_iterations =
             self.project(&mut ws.velocity_x0, &mut ws.velocity_y0, &mut pressure, &mut ws.solve);
 
@@ -433,8 +439,10 @@ impl FluidGrid {
         }
 
         // Project again
+        self.still_obstacles(&mut velocity_x, &mut velocity_y);
         pressure_iterations +=
             self.project(&mut velocity_x, &mut velocity_y, &mut pressure_after_advection, &mut ws.solve);
+        self.still_obstacles(&mut velocity_x, &mut velocity_y);
 
         // Diffuse density
         {
@@ -470,6 +478,121 @@ impl FluidGrid {
     /// means the tolerance was not reached.
     pub fn get_last_pressure_iterations(&self) -> usize {
         self.last_pressure_iterations
+    }
+
+    /// Marks solid cells: `mask` is row-major (`mask[y * width + x]`), `width * height` long, `true` for a
+    /// solid cell. Replaces any earlier mask; the buffer is reused, so a mask that
+    /// moves every frame does not allocate after the first call.
+    ///
+    /// Obstacles are imposed by penalisation: every step holds the velocity of a
+    /// solid cell at zero before each pressure projection (so the projection sends
+    /// the flow around the solid instead of through it) and once more after the
+    /// last one. The flow stays divergence-free outside the solids up to the
+    /// projection's tolerance; density is not blocked, only carried by the flow,
+    /// which does not enter a solid. [`FluidGrid::reset`] keeps the mask.
+    ///
+    /// # Errors
+    /// [`PhysicsError::InvalidDimension`] if `mask.len() != width * height`.
+    ///
+    /// # Examples
+    /// ```
+    /// use rs_physics::fluid_dynamics::FluidGrid;
+    ///
+    /// let mut fluid = FluidGrid::new(20, 10, 0.0, 0.0001, 0.016).unwrap();
+    /// let mut mask = vec![false; 20 * 10];
+    /// mask[5 * 20 + 10] = true; // one solid cell at (10, 5)
+    /// fluid.set_obstacles(&mask).unwrap();
+    /// fluid.add_velocity(10, 5, 1.0, 0.0).unwrap();
+    /// fluid.step();
+    /// assert_eq!(fluid.get_velocity(10, 5).unwrap(), (0.0, 0.0));
+    /// assert!(fluid.set_obstacles(&[true; 3]).is_err());
+    /// ```
+    pub fn set_obstacles(&mut self, mask: &[bool]) -> Result<(), PhysicsError> {
+        if mask.len() != self.width * self.height {
+            return Err(PhysicsError::InvalidDimension);
+        }
+        self.obstacles.clear();
+        if mask.iter().any(|&s| s) {
+            // The grid stores column-major (`x * height + y`); the mask is row-major.
+            self.obstacles.resize(mask.len(), false);
+            for y in 0..self.height {
+                for x in 0..self.width {
+                    let idx = self.get_index(x, y);
+                    self.obstacles[idx] = mask[y * self.width + x];
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes every obstacle (keeps the buffer for the next [`FluidGrid::set_obstacles`]).
+    pub fn clear_obstacles(&mut self) {
+        self.obstacles.clear();
+    }
+
+    /// True if `(x, y)` is a solid cell. Off-grid positions are not solid.
+    pub fn is_obstacle(&self, x: usize, y: usize) -> bool {
+        x < self.width && y < self.height && self.obstacles.get(self.get_index(x, y)).copied().unwrap_or(false)
+    }
+
+    fn still_obstacles(&self, vx: &mut [f64], vy: &mut [f64]) {
+        if self.obstacles.is_empty() {
+            return;
+        }
+        for (i, _) in self.obstacles.iter().enumerate().filter(|(_, s)| **s) {
+            vx[i] = 0.0;
+            vy[i] = 0.0;
+        }
+    }
+
+    /// Writes the velocity field into `out` as `f32` pairs `(vx, vy)`, row-major
+    /// (`out[2 * (y * width + x)]`), boundary ring included, without allocating: for
+    /// uploading to a GPU texture or a typed array every frame. Units as
+    /// [`FluidGrid::get_velocity`].
+    ///
+    /// # Errors
+    /// [`PhysicsError::InvalidDimension`] if `out.len() != 2 * width * height`.
+    ///
+    /// # Examples
+    /// ```
+    /// use rs_physics::fluid_dynamics::FluidGrid;
+    ///
+    /// let mut fluid = FluidGrid::new(8, 8, 0.0, 0.0, 0.016).unwrap();
+    /// fluid.add_velocity(3, 4, 0.5, -0.25).unwrap();
+    /// let mut out = vec![0.0f32; 2 * 8 * 8];
+    /// fluid.write_velocity_f32(&mut out).unwrap();
+    /// assert_eq!((out[2 * (4 * 8 + 3)], out[2 * (4 * 8 + 3) + 1]), (0.5, -0.25));
+    /// ```
+    pub fn write_velocity_f32(&self, out: &mut [f32]) -> Result<(), PhysicsError> {
+        if out.len() != 2 * self.width * self.height {
+            return Err(PhysicsError::InvalidDimension);
+        }
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let idx = self.get_index(x, y);
+                let o = 2 * (y * self.width + x);
+                out[o] = self.velocity_x[idx] as f32;
+                out[o + 1] = self.velocity_y[idx] as f32;
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes the density field into `out` as `f32`, row-major
+    /// (`out[y * width + x]`), boundary ring included, without allocating.
+    ///
+    /// # Errors
+    /// [`PhysicsError::InvalidDimension`] if `out.len() != width * height`.
+    pub fn write_density_f32(&self, out: &mut [f32]) -> Result<(), PhysicsError> {
+        if out.len() != self.width * self.height {
+            return Err(PhysicsError::InvalidDimension);
+        }
+        for y in 0..self.height {
+            for x in 0..self.width {
+                out[y * self.width + x] = self.density[self.get_index(x, y)] as f32;
+            }
+        }
+        Ok(())
     }
 
     /// Gets the density value at a specific grid position.

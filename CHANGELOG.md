@@ -5,6 +5,16 @@ Notable changes to `rs_physics`. Versions before 0.3.0 are recorded only in the 
 
 ## Unreleased
 
+### Added
+
+- **`FluidGrid` obstacles**: `set_obstacles(&[bool])` (row-major, `width * height`),
+  `clear_obstacles`, `is_obstacle`. Solids are imposed by penalisation: a step holds a solid
+  cell's velocity at zero before each pressure projection, so the projection routes the flow
+  around it, and once more after the last. The mask buffer is reused, so a mask that moves
+  every frame does not allocate. No mask (or an all-clear one) leaves a step bit-identical.
+- **`FluidGrid::write_velocity_f32` / `write_density_f32`**: the fields as row-major `f32`
+  into a caller's buffer, without allocating, for a per-frame GPU texture or typed-array upload.
+
 ### Changed
 
 - **`particles::MAX_CLASSES` is 16, was 8**, on the CPU pool and the resident GPU pool alike,

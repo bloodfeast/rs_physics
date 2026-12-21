@@ -270,6 +270,9 @@ mod fluid_dynamics_tests;
 #[cfg(feature = "fluid_simulation")]
 mod fluid_simulation_tests;
 #[cfg(test)]
+#[cfg(feature = "fluid_simulation")]
+mod obstacle_tests;
+#[cfg(test)]
 #[cfg(feature = "fluid_dynamics")]
 mod analytic_regression_tests;
 #[cfg(test)]
